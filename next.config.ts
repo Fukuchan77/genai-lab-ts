@@ -13,6 +13,14 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: false,
   },
+  // Tailwind CSS through its Turbopack loader (no PostCSS config; the bundled docs show this path for Turbopack).
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+      },
+    },
+  },
 };
 
 export default nextConfig;

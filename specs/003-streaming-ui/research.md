@@ -518,3 +518,38 @@ API は full discovery の手順で確かめた。前提の分析は [gap-analys
 - **まだ確かめていないこと（後のタスクの範囲）**: `next dev` のルートハンドラで `request.signal` が切断で発火するか
   （R1、タスク 7）、Ollama の実際の応答のテキスト部品に `providerMetadata` か `citations` が付くか（R2、タスク 7）、
   Tailwind の CSS が `next dev` で生成されるか（R3、タスク 1.2 の R-6）。
+
+### R-6 Tailwind の CSS の生成（タスク 1.2、10.1、Risks の R3）
+
+確認日: 2026-11-28（UTC 10:40 ごろ）。Node 26.13.1、pnpm 12.22.0、`next` 16.5.0-canary.66（Turbopack）、
+`tailwindcss`・`@tailwindcss/turbopack` 4.3.5。手順は同梱の `node_modules/next/dist/docs/01-app/01-getting-started/11-css.md`
+の「Tailwind CSS」節のとおり: `next.config.ts` の `turbopack.rules` に `'*.css': { loaders: ['@tailwindcss/turbopack'] }`、
+`src/app/globals.css` は `@import "tailwindcss";` の 1 行、`src/app/layout.tsx` が `./globals.css` を import して
+`<html lang="en">` にし、確認用に `<body>` へユーティリティクラス `min-h-screen` を 1 つ付けた。
+
+- **確かめた方法**: リポジトリの外（スクラッチ）に置いたスクリプト（コミットしない）が、`next dev` を空いているポート
+  （61801〜61803。3000 と E2E の 3100 は使わない）で起動し、`/` を取得して `<link rel="stylesheet">` の `href` を
+  すべて取り、開発サーバーからその CSS を取得して、ユーティリティクラスの規則を `grep` する。終わりにサーバーを止め、
+  ポートが解放されたことを確かめた。
+- **(1) `next dev` がローダーつきでエラーなく起動する**: 起動の出力は `Ready in 211ms`、`Running next.config.ts took 76ms`、
+  `Cache Components enabled`、`GET / 200`。エラーも警告もない（`⨯ agentUpgrade` は `experimental.agentUpgrade: false`
+  を示す既存の表示）。既存の `@smoke`（`mise run e2e`）は、このタスクの担当ではないため、`/sdd-fleet` の統合 gate
+  （`tasks.md`「波と並列化」の E2E の担当の規則）で確かめる。
+- **(2) 開発サーバーが返す CSS にユーティリティクラスの規則がある**: `/` の HTML の `<body class="min-h-screen">` と、
+  `<link>` が指す `/_next/static/chunks/src_app_globals_<hash>.css`。その CSS に `.min-h-screen { min-height: 100vh; }`
+  の規則があった。`next dev` の起動は拒否されなかったので、`next build` での代替は使っていない。
+- **RED（ローダーと CSS の import の前）**: `layout.tsx` にクラスだけを付け、`globals.css` の import も
+  `turbopack.rules` もない状態で同じ確認を実行した。`<link rel="stylesheet">` が 1 つもなく、規則は見つからなかった
+  （終了コード 1）。
+- **PROVE**: `next.config.ts` から `turbopack` の項目だけを外し（`layout.tsx` と `globals.css` はそのまま）、同じ確認を
+  実行した。stylesheet は 1 つ返るが 117 バイトで、本文は先頭のコメント（`/* [project]/src/app/globals.css
+  [app-client] (css) */`）と sourceMappingURL だけ。`@import "tailwindcss"` は展開されず、`.min-h-screen` の規則は
+  CSS から消えた（終了コード 1）。`turbopack.rules` を戻すと CSS は再び 1 万バイト台になり、`.min-h-screen` の規則が出た（最終の状態で 10050
+  バイト）。戻したあとの `next.config.ts` は、外す前に取っておいた写しと `cmp` で一致した。
+- **見つけたこと（自動の取り込み）**: Tailwind v4 は、設定なしでリポジトリのテキストファイルを走査してクラス名を探す。
+  `layout.tsx` から外したクラス名を、この R-6 の本文にいったん書いたところ、`layout.tsx` が使っていなくても
+  その規則が CSS に残り（10419 バイト）、本文から消すと消えた（10050 バイト）。後のタスクで文書にクラス名を
+  書くと、その規則が CSS に入る（害はないが、CSS の確認で「このクラスの規則がある」ことを根拠にするときは、
+  文書にそのクラス名がないことを確かめる）。
+- **R3 の結論**: Tailwind の CSS は `next dev`（Turbopack）で生成される。R-7 の末尾の「Tailwind の CSS が `next dev` で
+  生成されるか」はここで確かめ済み。
