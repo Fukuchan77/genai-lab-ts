@@ -442,3 +442,79 @@ API は full discovery の手順で確かめた。前提の分析は [gap-analys
   出すことは、`vi.useFakeTimers` で待ちを進めて 1 件確かめる。
 - ✅ **用語集と 2.6（ADR-3、ADR-7）** — `/sdd-remediate`（2026-11-28）で利用者が選んだ: 2.6 は `start-step` を
   取り除いて文字どおり守り、SSE モックは憲章 1.1.1 の PATCH 改正で手段を広げた。spec の Clarifications に記録した。
+
+## 実装時の記録
+
+タスク 1.1 が書く節（R-1、R-7）。R-2〜R-6 は tasks.md の「記録の置き場」のとおり、後のタスクが足す。上の
+「Risks & open questions」の R1〜R5 とは別の番号である。
+
+### R-1 版と security（タスク 1.1、10.1〜10.3）
+
+確認日: 2026-11-28（UTC。`date -u` は 10:01 ごろ）。Node 26.13.1、pnpm 12.22.0。
+
+| 依存 | 区分 | 採用版 | 公開日時（`pnpm view <pkg> time --json`） | 公開からの経過（確認時） |
+|------|------|--------|------------------------------------------|--------------------------|
+| `@ai-sdk/react` | dependencies | 4.0.188 | 2026-11-26T04:34:19.833Z | 約 54 時間 |
+| `tailwindcss` | devDependencies | 4.3.5 | 2026-11-06T15:16:02.164Z | 約 22 日 |
+| `@tailwindcss/turbopack` | devDependencies | 4.3.5 | 2026-11-06T15:16:40.212Z | 約 22 日 |
+
+- **版の選び方**: `pnpm view @ai-sdk/react@4.0.188 dependencies.ai` は `7.0.183` で、`package.json` の `ai` と同じ。
+  より新しい 4.0.189 は `ai` 7.0.184 に依存し（公開 2026-11-27T23:26:46.493Z、24 時間未満）、採用すると `ai` が
+  2 版並ぶので選ばない。`dist-tags.latest` は `tailwindcss` が 4.3.5。`ai` の版は上げていない。
+- **導入**: `pnpm add -E @ai-sdk/react@4.0.188`、`pnpm add -E -D tailwindcss@4.3.5 @tailwindcss/turbopack@4.3.5`。
+  どちらも `✓ Lockfile passes supply-chain policies` で成功し、`minimumReleaseAge: 1440` を満たした。
+  `pnpm-workspace.yaml` は変えていない。「Ignored build scripts」と「Agent skills awaiting approval」は出なかった
+  （`pnpm install --frozen-lockfile` の出力を `ignored|skills|awaiting|warn` で検索して該当なし）。
+- **lockfile の差分**: 追加は `@ai-sdk/react` 4.0.188（`@ai-sdk/mcp`、`swr`、`throttleit` などを含む）と
+  `tailwindcss`・`@tailwindcss/turbopack` 4.3.5（`@tailwindcss/node`、`@tailwindcss/oxide` とその platform 別の
+  optional パッケージ、`jiti` などを含む）。`vite` 8.3.8 と `vitest` 5.1.2 の版は変わらず、キーに peer の `jiti`
+  が付いただけ（`vite@8.3.8(@types/node@26.6.11)(jiti@2.7.0)`）。`postcss` と `@tailwindcss/postcss` は
+  `package.json` に入っていない（ADR-1）。
+- **`pnpm install --frozen-lockfile`**: 終了コード 0。`Lockfile is up to date, resolution step is skipped`。
+- **`mise run security`**（2026-11-28、終了コード 0）:
+  - `security:osv`（`osv-scanner scan source --lockfile=pnpm-lock.yaml`）: `found 231 packages` / `No issues found`。
+  - `security:audit`（`pnpm audit --audit-level=high`）: `No known vulnerabilities found`。
+  - advisory は出なかったので、`main` にもあるものと段 3 の依存で新しく出たものを分ける作業は要らず、除外の設定も
+    加えていない。
+- **テスト**: `tests/unit/repo-policy.test.ts` の「versions and supply chain」に 2 件を足した。依存の名前の集合が
+  「段 2 までの既存の依存 + 3 つ」と一致すること（10.2）と、shadcn/ui とその部品の名前（`shadcn`、`@radix-ui/`、
+  `class-variance-authority`、`tailwind-merge`、`clsx`、`lucide-react`）がないこと（10.4）。exact pin（10.3）は
+  既存の検査が 3 つにも効く。
+
+### R-7 採用版での API の確認（タスク 1.1、10.5）
+
+確認日: 2026-11-28。採用版は `ai` 7.0.183、`@ai-sdk/react` 4.0.188（`pnpm why ai` は `Found 1 version of ai`）、
+`next` 16.5.0-canary.66。同梱文書は `node_modules/ai/docs/` と `node_modules/next/dist/docs/`、実装は
+`node_modules/ai/dist/index.js` と `node_modules/@ai-sdk/react/dist/`。実行の確認は、リポジトリの外
+（スクラッチのディレクトリ）に置いたスクリプトを、インストール済みの `ai` に向けて Node で実行した（モックモデルだけ。
+ネットワークなし、コミットしない）。**research.md の I-3〜I-7、I-11、I-13 の主張はすべて採用版で成り立った。
+変わった主張はなく、plan.md の直しは要らない。**
+
+| 主張（research.md） | 同梱文書 | 型定義・実装・実行の結果 |
+|---------------------|----------|--------------------------|
+| I-3: UI message stream の応答は `createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) })`。`await convertToModelMessages(messages)` | `04-ai-sdk-ui/02-chatbot.mdx` の `app/api/chat/route.ts`（`streamText({ instructions, messages: await convertToModelMessages(messages) })`） | `convertToModelMessages` は `Promise<ModelMessage[]>`（`index-D1zb0Eh5.d.ts:6848`）。実行で応答は 200、`content-type: text/event-stream` |
+| I-3: SSE の並び | 同梱文書に並びの記述はない | 実行（モック、断片 `Hel`・`lo`）: `start` → `start-step` → `text-start` → `text-delta` ×2 → `text-end` → `finish-step` → `finish`（`finishReason: "stop"`）→ `[DONE]`。各行は `data: <JSON>` |
+| I-3: 生成要求（`instructions`・履歴の順序・`tools`・`abortSignal`） | `07-reference/01-ai-sdk-core/02-stream-text.mdx`（`instructions`） | 実行: モックが受け取った `prompt` は `system` → `user` → `assistant` → `user`、`tools` は `undefined`、`abortSignal` を渡さなければ `undefined` |
+| I-3: モックで断片を流す | `03-ai-sdk-core/55-testing.mdx`（`MockLanguageModelV4` と `simulateReadableStream`、`text-delta` の例） | `ai/test` の export に `MockLanguageModelV4`、`ai` の export に `simulateReadableStream`（`ai/package.json` の `exports["./test"]`） |
+| I-4: `useChat` の既定は `DefaultChatTransport` で、`/api/chat` を使う | `07-reference/02-ai-sdk-ui/01-use-chat.mdx`（`api` の既定は `/api/chat`） | `@ai-sdk/react/dist/index.js:308`（`transport ?? new DefaultChatTransport()`）、`ai/dist/index.js:17903`（`api = "/api/chat"`）。`useChat` は `status`・`sendMessage`・`stop`・`regenerate` を返す（`@ai-sdk/react/dist/index.d.ts:112` の `Pick<AbstractChat, 'sendMessage' \| 'regenerate' \| 'stop' \| 'status' \| …>`） |
+| I-4: 本文は `{ id, messages, trigger, messageId? }` | `01-use-chat.mdx`（`trigger` は `'submit-message' \| 'regenerate-message'`、`messageId`） | `ai/dist/index.js:17936`（`prepareSendMessagesRequest` なしなら `{ ...body, id, messages, trigger, messageId }` を `JSON.stringify`）。実行（本物の `AbstractChat` + `DefaultChatTransport`、プロセスの中）: 本文のキーは `id,messages,trigger`（`messageId` は `undefined` で JSON に現れない）、`trigger` は `submit-message`。利用者のメッセージは `{ parts: [{ type: "text", text }], id, role: "user" }` |
+| I-4: アシスタントのメッセージに `step-start` が入り、2 ターン目で戻る | 記述なし | 実行: アシスタントの部品は `[{ type: "step-start" }, { type: "text", text: "Hello", state: "done" }]`。2 回目の送信の本文に戻るアシスタントの部品の型は `["step-start", "text"]`。`ai/dist/index.js:3653`（`case "start-step"` が `step-start` を足す） |
+| I-5: `toUIMessageStream` の `onError` の既定は `"An error occurred."` | `02-stream-text.mdx` の `toUIMessageStream` の `onError`（「Defaults to () => "An error occurred."」） | `ai/dist/index.js:3831`、`:4187`。実行: `onError` に固定の文を渡すと、`error` の部品の `errorText` はその文で、本文に SDK のエラーのメッセージ（`boom SECRET-PROMPT`）は入らなかった |
+| I-5: `streamText` に `onError` を渡さないと SDK が `console.error` に出す | `02-stream-text.mdx` の `onError`（「Callback that is called when an error occurs during streaming」） | 実行: `onError` なしでは `console.error` が 1 回呼ばれ、文字列に `AI_APICallError: boom SECRET-PROMPT`（エラーのメッセージと prompt）を含んだ。`streamText` に `onError` を渡すと、渡した関数だけが `error.name`（`AI_APICallError`）つきで呼ばれた |
+| I-6: 中断は `abortSignal` で伝わる | `06-advanced/02-stopping-streams.mdx`（`abortSignal: req.signal`。「サーバーのランタイムが切断を `AbortSignal` に伝える場合に限りサーバー側も止まる」） | 実行: `streamText` の `abortSignal` を発火させると、モックの `doStream` が受け取った `abortSignal` は `aborted: false` → `true`、`onAbort` が呼ばれ、以後の `enqueue` は `TypeError`、遅れて押し込んだ断片はクライアントに届かなかった。`next dev` での切断の伝わり方は未確認のまま（Risks R1。タスク 7 で確かめる） |
+| I-7: `status` の値 | `04-ai-sdk-ui/02-chatbot.mdx` の「Status」節（`submitted` / `streaming` / `ready` / `error`） | `index-D1zb0Eh5.d.ts:7028` の `ChatStatus`。実行の遷移: `submitted → streaming → ready` |
+| I-7: `stop()` のあと `ready` に戻り、`error` は設定されない | `02-stopping-streams.mdx`（`stop()` は進行中の要求を中断する） | `ai/dist/index.js:18269`（`stop`）と `:18278`（`activeResponse?.abortController.abort()`）、`:18566` 以降（中断の分岐で `setStatus({ status: "ready" })`）。実行: 応答の途中で `stop()` → `status` は `ready`、`error` は `undefined`、遷移は `submitted → streaming → ready` |
+| I-7: `regenerate()`（引数なし）は最後のアシスタントを除き、`trigger: "regenerate-message"` で送る | `01-use-chat.mdx`（`trigger` の型）。`02-chatbot.mdx:712` の `regenerate-assistant-message` は `prepareSendMessagesRequest` の独自の振り分けの例の綴りで、SDK が送る値ではない | `ai/dist/index.js:18156`（`trigger: "regenerate-message"`）、`:18154`（`slice(0, role === "assistant" ? messageIndex : messageIndex + 1)`）。実行: 4 件の履歴から `regenerate()` すると本文は `trigger: "regenerate-message"`、`messageId` なし、`messages` は 3 件 |
+| I-7: 成功以外の応答・失敗は `status: "error"` と `error` | `02-chatbot.mdx` の「Status」節（`error`） | `ai/dist/index.js:17955`（`sendMessages` で `!response.ok` なら `createUIApiCallError` を投げる）、`:18600`（`setStatus({ status: "error", error })`）。実行は 6.1 のタスクの範囲 |
+| I-11: `start-step` を取り除くと `step-start` が入らない | 記述なし | 実行（`toUIMessageStream` の出力を `type !== "start-step"` で `TransformStream` に通し、`readUIMessageStream` で組み立て）: 部品は `[{ type: "text", text: "Hi", state: "done" }]`。`finish-step` はクライアントで何もしない（`ai/dist/index.js:3656` の `case "finish-step": break;`） |
+| I-13: `TextUIPart` の項目 | 記述なし | `index-D1zb0Eh5.d.ts:2164`: `type`・`citations?`・`text`・`state?: 'streaming' \| 'done'`・`providerMetadata?`。`ai/dist/index.js:3351`（`text-end` の `citations` を部品に付ける）、`:3352`（`providerMetadata`） |
+| I-2: Turbopack では `tailwindcss` と `@tailwindcss/turbopack` を devDependencies に入れ、`turbopack.rules` に `'*.css': { loaders: ['@tailwindcss/turbopack'] }` を足す | `node_modules/next/dist/docs/01-app/01-getting-started/11-css.md` の「Tailwind CSS」節 | `@tailwindcss/turbopack@4.3.5` の依存は `tailwindcss`、`@alloc/quick-lru`、`@tailwindcss/node`、`@tailwindcss/oxide` で `postcss` を含まない（`pnpm view`）。`package.json` に `postcss` はなく、install も警告なし |
+
+- **文書の綴りの違い（変更なし）**: `04-ai-sdk-ui/02-chatbot.mdx` の「トリガーによる振り分け」の例だけが
+  `regenerate-assistant-message` と綴る。SDK が実際に送る値は `regenerate-message`（実装と型定義と
+  `01-use-chat.mdx`）で、I-4・I-7 の主張どおり。plan と spec は `regenerate-message` を使っているので直しは要らない。
+- **`ai` の版**: `pnpm why ai` は `ai@7.0.183` を 1 版だけ示し、`@ai-sdk/react@4.0.188` が依存として `ai` を参照する。
+  `@ai-sdk/react` の `dependencies.ai` は `7.0.183`。
+- **まだ確かめていないこと（後のタスクの範囲）**: `next dev` のルートハンドラで `request.signal` が切断で発火するか
+  （R1、タスク 7）、Ollama の実際の応答のテキスト部品に `providerMetadata` か `citations` が付くか（R2、タスク 7）、
+  Tailwind の CSS が `next dev` で生成されるか（R3、タスク 1.2 の R-6）。
