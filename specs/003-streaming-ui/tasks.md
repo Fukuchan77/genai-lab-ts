@@ -101,7 +101,7 @@ plan C1 の表が段 3 の依存の宣言の正本。入れるのは「`package.
 devDependencies に `tailwindcss` と `@tailwindcss/turbopack`」の 3 つだけで、`postcss`、`@tailwindcss/postcss`、
 shadcn/ui とその部品は入れない（ADR-1、10.4）。
 
-- [ ] 1.1 (P) 宣言した依存の集合の検査を先に書き、3 つの依存を exact 版で入れて、採用版で API の前提を確かめる
+- [x] 1.1 (P) 宣言した依存の集合の検査を先に書き、3 つの依存を exact 版で入れて、採用版で API の前提を確かめる
   - RED: `tests/unit/repo-policy.test.ts` の「versions and supply chain」節に、`package.json` の `dependencies` と
     `devDependencies` の名前の集合が「段 2 までの既存の依存 + C1 の 3 つ」と一致すること（10.2）と、shadcn/ui と
     その部品の依存（`shadcn`、`@radix-ui/` で始まる名前、`class-variance-authority`、`tailwind-merge`、`clsx`、
@@ -159,14 +159,13 @@ shadcn/ui とその部品は入れない（ADR-1、10.4）。
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after
-completing this major task. -->
+- RED: `repo-policy.test.ts` の 10.2 が `expected [ '@ai-sdk/openai-compatible', …(6) ] to deeply equal [ …(7) ]` で失敗（10.4 は RED で通り、PROVE で検出を確認）。GREEN: `pnpm exec vitest run tests/unit/repo-policy.test.ts`（50 件緑）。版は `@ai-sdk/react@4.0.188`、`tailwindcss`・`@tailwindcss/turbopack` は `4.3.5`。コミット `a50b39d`（統合 `a7c6c72`）。
 
 ---
 
 ## 2. E2E のガードが同じオリジンの `/api/chat` を違反にする
 
-- [ ] 2 (P) モックなしの `/api/chat` を落とす自己検査を先に書き、ガードを直す
+- [x] 2 (P) モックなしの `/api/chat` を落とす自己検査を先に書き、ガードを直す
   - 決定（ADR-11）: ガードは「context のルートに届いた同じオリジンの `/api/chat`（パスの前方一致）を、他のオリジンと
     同じく abort して記録し、teardown でテストを落とす」。`page.route` は context のルートより先に応答するので、
     モック済みの要求はガードに届かない。違反の文に出すのは固定のパス `/api/chat` だけで、クエリや本文は出さない
@@ -191,14 +190,13 @@ completing this major task. -->
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after
-completing this major task. -->
+- RED: (f-1) `status should be non-zero: expected +0 not to be +0`、(f-2) `expected [ '/', '/api/chat' ] to not include '/api/chat'`。GREEN: `pnpm exec vitest run tests/unit/gate-self-check.test.ts`。ガードは同一オリジンの `/api/chat` を未モックなら落とす。Codex 指摘（許可側の正の制御なし）を受け、(f-4) を追加（`page.route` のモックは通り、実サーバーに届かない）。コミット `8737713`、`76f9468`（統合 `95adcb3`、`d6a215d`）。
 
 ---
 
 ## 3. Ollama の接続先とモデルの生成を 1 か所にまとめる
 
-- [ ] 3 (P) `ollama.ts` の契約テストを先に書き、hello の接続先とモデルの生成を `ollama.ts` へ移す
+- [x] 3 (P) `ollama.ts` の契約テストを先に書き、hello の接続先とモデルの生成を `ollama.ts` へ移す
   - RED: `tests/unit/chat-contract.test.ts` を作り、次を検査する。
     - 7.2: `src/`・`scripts/`・`tests/` を走査し、`createOpenAICompatible(` と `11434` が `src/lib/ai/ollama.ts` の外に
       ないこと。探す文字列を持つこの検査のテスト自身と `tests/fixtures/` は走査から外す（plan レビュー r2 L9）。
@@ -231,8 +229,7 @@ completing this major task. -->
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after
-completing this major task. -->
+- RED: `src/lib/ai/ollama.ts must exist: expected false to be true`、7.2 の走査が `ollama.ts` に届かない。GREEN: `pnpm exec vitest run tests/unit/chat-contract.test.ts tests/unit/hello-task.test.ts`（105 件緑）。`hello-task` は規則変更と同時の変更で独立の RED は取れず、対照（規則を戻すと `constant not safe: MODEL_ID`）で検査。コミット `a6caf5c`（統合 `67345dc`）。
 
 ---
 
