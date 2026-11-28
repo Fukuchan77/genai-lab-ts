@@ -1,0 +1,341 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
+import type { Node, SourceFile } from "typescript/ast";
+import {
+  isElementAccessExpression,
+  isIdentifier,
+  isImportDeclaration,
+  isMetaProperty,
+  isNamedImports,
+  isNumericLiteral,
+  isPropertyAccessExpression,
+  isStringLiteral,
+  isVariableStatement,
+} from "typescript/ast/is";
+import { API } from "typescript/sync";
+import { afterAll, describe, expect, it } from "vitest";
+import { resolveTool, runCommand } from "./helpers/sandbox";
+
+/**
+ * Contract of the Ollama connection that a behavior test cannot show (spec 003, 1.7, 7.1, 7.2, 7.3):
+ * it is defined in one file, its model ID comes from the allowlist and nowhere else, it reads no
+ * environment variable, and it carries the `server-only` mark. The checks read the source as text or as a
+ * syntax tree. Nothing here imports `ollama.ts` into the test process or calls a model.
+ */
+
+const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
+const OLLAMA_PATH = "src/lib/ai/ollama.ts";
+const HELLO_PATH = "scripts/hello.ts";
+const SELF_PATH = "tests/unit/chat-contract.test.ts";
+
+function readText(path: string): string {
+  return readFileSync(join(REPO_ROOT, path), "utf8");
+}
+
+/** The text of `ollama.ts`. A missing file is the first thing to report, not a read error. */
+function readOllama(): string {
+  expect(existsSync(join(REPO_ROOT, OLLAMA_PATH)), `${OLLAMA_PATH} must exist`).toBe(true);
+  return readText(OLLAMA_PATH);
+}
+
+// The syntax checks parse source text with the TypeScript compiler API that the `typescript` package already
+// ships (`typescript/sync` talks to the native compiler over a pipe, so it needs neither the network nor a new
+// dependency). The files are only read as text: they are never imported into this process.
+let sharedApi: API | undefined;
+let sourceCount = 0;
+
+afterAll(() => {
+  sharedApi?.close();
+});
+
+/** Parses `source` and hands its syntax tree to `use`. The tree is only valid while `use` runs. */
+function withSourceFile<T>(source: string, use: (file: SourceFile) => T): T {
+  sharedApi ??= new API({ cwd: REPO_ROOT });
+  sourceCount += 1;
+  using lease = sharedApi.createSourceFile(`/virtual/chat-contract-${sourceCount}.ts`, source);
+  return use(lease.sourceFile);
+}
+
+function* walk(node: Node): Generator<Node> {
+  yield node;
+  for (const child of node.childrenIter()) yield* walk(child);
+}
+
+/** The value imports (not `import type`, not renamed) that `file` takes from `moduleName`. */
+function namedImports(file: SourceFile, moduleName: string): string[] {
+  const names: string[] = [];
+  for (const statement of file.statements) {
+    if (!isImportDeclaration(statement)) continue;
+    const specifier = statement.moduleSpecifier;
+    if (!isStringLiteral(specifier) || specifier.text !== moduleName) continue;
+    const clause = statement.importClause;
+    if (clause === undefined || clause.phaseModifier !== undefined) continue;
+    const bindings = clause.namedBindings;
+    if (bindings === undefined || !isNamedImports(bindings)) continue;
+    for (const element of bindings.elements) {
+      if (!element.isTypeOnly && element.propertyName === undefined) names.push(element.name.text);
+    }
+  }
+  return names;
+}
+
+// Where the Ollama definition lives (7.2). The two marks are what only `ollama.ts` may contain.
+const SCANNED_DIRECTORIES = ["src", "scripts", "tests"] as const;
+// The fixtures hold inputs for the gate self-checks, which may name anything (plan review r2 L9). This test
+// file holds the marks as the strings it searches for.
+const UNSCANNED_PREFIXES = ["tests/fixtures/"] as const;
+const DEFINITION_MARKS = ["createOpenAICompatible(", "11434"] as const;
+
+function marksIn(text: string): string[] {
+  return DEFINITION_MARKS.filter((mark) => text.includes(mark));
+}
+
+/** Every file under src, scripts and tests, as a repository-relative path with `/` separators. */
+function scannedFiles(): string[] {
+  const files: string[] = [];
+  for (const directory of SCANNED_DIRECTORIES) {
+    for (const entry of readdirSync(join(REPO_ROOT, directory), {
+      recursive: true,
+      withFileTypes: true,
+    })) {
+      if (!entry.isFile()) continue;
+      files.push(relative(REPO_ROOT, join(entry.parentPath, entry.name)).split(sep).join("/"));
+    }
+  }
+  return files.filter(
+    (file) => file !== SELF_PATH && !UNSCANNED_PREFIXES.some((prefix) => file.startsWith(prefix)),
+  );
+}
+
+describe("the Ollama definition is in one file (7.2)", () => {
+  it("keeps the address and the model factory out of every other file in src, scripts and tests", () => {
+    const files = scannedFiles();
+    const offenders = files
+      .filter((file) => file !== OLLAMA_PATH)
+      .flatMap((file) => marksIn(readText(file)).map((mark) => `${file}: ${mark}`));
+    expect(offenders).toEqual([]);
+
+    // The scan must actually reach the two files it is about, or the empty list above proves nothing.
+    expect(files, "the scan must reach the Ollama file").toContain(OLLAMA_PATH);
+    expect(files, "the scan must reach the hello script").toContain(HELLO_PATH);
+  });
+
+  it("finds both marks in ollama.ts, so that the scan is not looking for text that nothing has", () => {
+    expect(marksIn(readOllama())).toEqual([...DEFINITION_MARKS]);
+  });
+
+  it("finds each mark in a file that has it, and none in a file that has not (control)", () => {
+    expect(marksIn('createOpenAICompatible({ baseURL: "http://localhost:11434/v1" })')).toEqual([
+      ...DEFINITION_MARKS,
+    ]);
+    expect(marksIn('const url = "http://localhost:11434/v1";')).toEqual(["11434"]);
+    expect(marksIn("const model = createOpenAICompatible({});")).toEqual([
+      "createOpenAICompatible(",
+    ]);
+    expect(marksIn("export const model = createOllamaModel();")).toEqual([]);
+  });
+
+  it("is used by the hello script, which takes the model and its ID from ollama.ts", () => {
+    const names = withSourceFile(readText(HELLO_PATH), (file) =>
+      namedImports(file, "../src/lib/ai/ollama.ts"),
+    );
+    expect(names).toEqual(expect.arrayContaining(["createOllamaModel", "OLLAMA_MODEL_ID"]));
+  });
+});
+
+/** Why `source` does not define OLLAMA_MODEL_ID as exactly `MODEL_ALLOWLIST.ollama[0]` from the allowlist file. */
+function modelIdProblems(source: string): string[] {
+  return withSourceFile(source, (file) => {
+    const declarations = file.statements
+      .filter(isVariableStatement)
+      .flatMap((statement) => [...statement.declarationList.declarations])
+      .filter(
+        (declaration) =>
+          isIdentifier(declaration.name) && declaration.name.text === "OLLAMA_MODEL_ID",
+      );
+    if (declarations.length !== 1) return ["OLLAMA_MODEL_ID must be declared exactly once"];
+
+    const problems: string[] = [];
+    const initializer = declarations[0]?.initializer;
+    const isAllowlistEntry =
+      initializer !== undefined &&
+      isElementAccessExpression(initializer) &&
+      isNumericLiteral(initializer.argumentExpression) &&
+      initializer.argumentExpression.text === "0" &&
+      isPropertyAccessExpression(initializer.expression) &&
+      initializer.expression.name.text === "ollama" &&
+      isIdentifier(initializer.expression.expression) &&
+      initializer.expression.expression.text === "MODEL_ALLOWLIST";
+    if (!isAllowlistEntry) problems.push("the initializer is not MODEL_ALLOWLIST.ollama[0]");
+    if (!namedImports(file, "./model-allowlist.ts").includes("MODEL_ALLOWLIST")) {
+      problems.push("MODEL_ALLOWLIST is not imported from ./model-allowlist.ts");
+    }
+    return problems;
+  });
+}
+
+describe("the model ID comes from the allowlist only (7.1, 7.2)", () => {
+  it("initializes OLLAMA_MODEL_ID with MODEL_ALLOWLIST.ollama[0] and nothing else", () => {
+    expect(modelIdProblems(readOllama())).toEqual([]);
+  });
+
+  const ALLOWLIST_IMPORT = 'import { MODEL_ALLOWLIST } from "./model-allowlist.ts";';
+  it.each([
+    [
+      "a model ID typed by hand",
+      `${ALLOWLIST_IMPORT}\nexport const OLLAMA_MODEL_ID = "typed-by-hand";`,
+      "the initializer is not MODEL_ALLOWLIST.ollama[0]",
+    ],
+    [
+      "an entry of another provider",
+      `${ALLOWLIST_IMPORT}\nexport const OLLAMA_MODEL_ID = MODEL_ALLOWLIST.openai[0];`,
+      "the initializer is not MODEL_ALLOWLIST.ollama[0]",
+    ],
+    [
+      "another entry of the ollama list",
+      `${ALLOWLIST_IMPORT}\nexport const OLLAMA_MODEL_ID = MODEL_ALLOWLIST.ollama[1];`,
+      "the initializer is not MODEL_ALLOWLIST.ollama[0]",
+    ],
+    [
+      "an assertion around the entry",
+      `${ALLOWLIST_IMPORT}\nexport const OLLAMA_MODEL_ID = MODEL_ALLOWLIST.ollama[0] as string;`,
+      "the initializer is not MODEL_ALLOWLIST.ollama[0]",
+    ],
+    [
+      "a fallback after the entry",
+      `${ALLOWLIST_IMPORT}\nexport const OLLAMA_MODEL_ID = MODEL_ALLOWLIST.ollama[0] ?? "x";`,
+      "the initializer is not MODEL_ALLOWLIST.ollama[0]",
+    ],
+    [
+      "a local list that shadows the allowlist",
+      'const MODEL_ALLOWLIST = { ollama: ["x"] };\nexport const OLLAMA_MODEL_ID = MODEL_ALLOWLIST.ollama[0];',
+      "MODEL_ALLOWLIST is not imported from ./model-allowlist.ts",
+    ],
+    [
+      "an allowlist imported from another file",
+      'import { MODEL_ALLOWLIST } from "./other.ts";\nexport const OLLAMA_MODEL_ID = MODEL_ALLOWLIST.ollama[0];',
+      "MODEL_ALLOWLIST is not imported from ./model-allowlist.ts",
+    ],
+    [
+      "an allowlist imported as a type only",
+      'import type { MODEL_ALLOWLIST } from "./model-allowlist.ts";\nexport const OLLAMA_MODEL_ID = MODEL_ALLOWLIST.ollama[0];',
+      "MODEL_ALLOWLIST is not imported from ./model-allowlist.ts",
+    ],
+    [
+      "an allowlist imported under another name",
+      'import { MODEL_ALLOWLIST as LIST } from "./model-allowlist.ts";\nexport const OLLAMA_MODEL_ID = LIST.ollama[0];',
+      "the initializer is not MODEL_ALLOWLIST.ollama[0]",
+    ],
+    [
+      "no declaration",
+      `${ALLOWLIST_IMPORT}\nexport const OTHER = MODEL_ALLOWLIST.ollama[0];`,
+      "OLLAMA_MODEL_ID must be declared exactly once",
+    ],
+    [
+      "two declarations",
+      `${ALLOWLIST_IMPORT}\nconst OLLAMA_MODEL_ID = "x";\nexport { OLLAMA_MODEL_ID as ID };\nexport const OLLAMA_MODEL_ID = MODEL_ALLOWLIST.ollama[0];`,
+      "OLLAMA_MODEL_ID must be declared exactly once",
+    ],
+  ])("refuses %s", (_name, source, reason) => {
+    expect(modelIdProblems(source)).toContain(reason);
+  });
+
+  it("accepts the declared shape, with or without a type annotation (control)", () => {
+    const annotated = [
+      'import { type AllowedModelId, MODEL_ALLOWLIST } from "./model-allowlist.ts";',
+      'export const OLLAMA_MODEL_ID: AllowedModelId<"ollama"> = MODEL_ALLOWLIST.ollama[0];',
+    ].join("\n");
+    expect(modelIdProblems(annotated)).toEqual([]);
+    expect(
+      modelIdProblems(
+        `${ALLOWLIST_IMPORT}\nexport const OLLAMA_MODEL_ID = MODEL_ALLOWLIST.ollama[0];`,
+      ),
+    ).toEqual([]);
+  });
+});
+
+// What reads the environment in a module: `process.env`, `import.meta.env`, and the runtimes' own handles
+// (`Deno.env`, `Bun.env`). Comments do not count, because the syntax tree has no comment nodes to walk.
+const ENVIRONMENT_NAMES = new Set(["process", "env", "globalThis", "Deno", "Bun"]);
+
+function environmentReads(source: string): string[] {
+  return withSourceFile(source, (file) => {
+    const reads = new Set<string>();
+    for (const node of walk(file)) {
+      if (isMetaProperty(node)) reads.add("import.meta");
+      if (isIdentifier(node) && ENVIRONMENT_NAMES.has(node.text)) reads.add(node.text);
+    }
+    return [...reads];
+  });
+}
+
+describe("ollama.ts reads no environment variable (7.3)", () => {
+  it("has no process, env, import.meta, globalThis, Deno, or Bun in its code", () => {
+    expect(environmentReads(readOllama())).toEqual([]);
+  });
+
+  it.each([
+    ["process.env", "const url = process.env.OLLAMA_URL;", "process"],
+    ["a destructured env", "const { env } = process;", "env"],
+    ["import.meta.env", "const url = import.meta.env.OLLAMA_URL;", "import.meta"],
+    ["globalThis", "const url = globalThis.process;", "globalThis"],
+    ["Deno.env", 'const url = Deno.env.get("OLLAMA_URL");', "Deno"],
+    ["Bun.env", "const url = Bun.env.OLLAMA_URL;", "Bun"],
+  ])("finds %s (control)", (_name, source, read) => {
+    expect(environmentReads(source)).toContain(read);
+  });
+
+  it("finds nothing in a module that reads no environment, and ignores the words in comments (control)", () => {
+    const source = [
+      "// process.env is not read here.",
+      "/** import.meta.env neither. */",
+      'export const OLLAMA_BASE_URL = "http://example.test/v1";',
+    ].join("\n");
+    expect(environmentReads(source)).toEqual([]);
+  });
+});
+
+describe("server-only mark of ollama.ts (1.7)", { timeout: 120_000 }, () => {
+  it('has `import "server-only"` as a statement of its own', () => {
+    const marked = withSourceFile(readOllama(), (file) =>
+      file.statements.some(
+        (statement) =>
+          isImportDeclaration(statement) &&
+          statement.importClause === undefined &&
+          isStringLiteral(statement.moduleSpecifier) &&
+          statement.moduleSpecifier.text === "server-only",
+      ),
+    );
+    expect(marked).toBe(true);
+  });
+
+  /** Imports ollama.ts in a child Node process. The child runs Node's type stripping, as hello does. */
+  function importOllama(extraArgs: readonly string[]) {
+    expect(existsSync(join(REPO_ROOT, OLLAMA_PATH)), `${OLLAMA_PATH} must exist`).toBe(true);
+    return runCommand(
+      [
+        resolveTool("node"),
+        ...extraArgs,
+        "--input-type=module",
+        "--eval",
+        `await import(${JSON.stringify(`./${OLLAMA_PATH}`)});`,
+      ],
+      { cwd: REPO_ROOT },
+    );
+  }
+
+  it("fails to load under the default conditions, and the output names server-only", () => {
+    const result = importOllama([]);
+
+    expect(result.spawnError).toBeNull();
+    expect(result.status, "default conditions: status").not.toBe(0);
+    expect(`${result.stdout}${result.stderr}`).toContain("server-only");
+  });
+
+  it("loads under the react-server condition", () => {
+    const result = importOllama(["--conditions=react-server"]);
+
+    expect(result.spawnError).toBeNull();
+    expect(result.status, `react-server: status (stderr: ${result.stderr.slice(0, 500)})`).toBe(0);
+  });
+});
