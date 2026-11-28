@@ -19,7 +19,7 @@ import {
 } from "typescript/ast/is";
 import { API } from "typescript/sync";
 import { afterAll, describe, expect, it } from "vitest";
-import { resolveTool, runCommand } from "./helpers/sandbox";
+import { expectGateSuccess, resolveTool, runCommand, taskRun } from "./helpers/sandbox";
 
 /**
  * Contract of the Ollama connection and of the chat modules that a behavior test cannot show (spec 003,
@@ -28,6 +28,10 @@ import { resolveTool, runCommand } from "./helpers/sandbox";
  * `chat.ts` creates no provider and no model; `chat.ts` and `chat-request.ts` carry the `server-only`
  * mark. The checks read the source as text or as a syntax tree, or load a module in a child Node process.
  * Nothing here imports one of these modules into the test process or calls a model.
+ *
+ * It also checks the two mise tasks of stage 3, `dev` and `e2e:all`, and where they are and are not
+ * reachable from (7.6, 7.7, 8.5, 8.6). The CI step that runs `e2e:all` is checked in
+ * `hooks-config.test.ts`, next to the other CI checks.
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
@@ -477,5 +481,103 @@ describe.each([
 
     expect(result.spawnError).toBeNull();
     expect(result.status, `react-server: status (stderr: ${result.stderr.slice(0, 500)})`).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The two stage-3 mise tasks (requirements 7.6, 7.7, 8.5, 8.6). `dev` starts the development server
+// for a learner (ADR-10). `e2e:all` runs every E2E spec, `@smoke` included, and CI runs it as one step of
+// the verify job (ADR-8; that step is checked in hooks-config.test.ts). Neither task joins `verify` or
+// `security`, and no git hook calls either; CI never starts `dev`.
+// ---------------------------------------------------------------------------------------------
+
+const WORKFLOW_DIRECTORY = join(REPO_ROOT, ".github", "workflows");
+
+/** The description of a mise task. Throws when the task does not exist. */
+function descriptionOf(name: string): string {
+  const result = runCommand([resolveTool("mise"), "tasks", "ls", "--json"]);
+  expectGateSuccess(result);
+  const tasks: unknown = JSON.parse(result.stdout);
+  if (!Array.isArray(tasks)) throw new Error("mise tasks ls --json: expected an array");
+  const task = tasks.find(
+    (candidate): candidate is { name: string; description?: unknown } =>
+      typeof candidate === "object" &&
+      candidate !== null &&
+      "name" in candidate &&
+      candidate.name === name,
+  );
+  if (task === undefined) throw new Error(`mise task "${name}" does not exist`);
+  return typeof task.description === "string" ? task.description : "";
+}
+
+/** Every task that `name` reaches through `{ task }` entries or `mise run` lines, and the leaf commands on the way. */
+function reachedFrom(
+  name: string,
+  tasks = new Set<string>(),
+  commands: string[] = [],
+): { tasks: Set<string>; commands: string[] } {
+  for (const entry of taskRun(name)) {
+    const reference =
+      typeof entry === "string" ? /^mise run (\S+)$/.exec(entry.trim())?.[1] : entry.task;
+    if (reference !== undefined) {
+      if (!tasks.has(reference)) {
+        tasks.add(reference);
+        reachedFrom(reference, tasks, commands);
+      }
+    } else if (typeof entry === "string") {
+      commands.push(entry);
+    }
+  }
+  return { tasks, commands };
+}
+
+// Child processes run mise (spec 001 convention).
+describe("dev and e2e:all tasks (7.6, 7.7, 8.5, 8.6)", { timeout: 120_000 }, () => {
+  it("starts the development server with one command, `pnpm exec next dev` (7.6)", () => {
+    expect(taskRun("dev")).toEqual(["pnpm exec next dev"]);
+  });
+
+  it("runs every E2E spec with one command and no tag filter, `pnpm exec playwright test` (8.5)", () => {
+    expect(taskRun("e2e:all")).toEqual(["pnpm exec playwright test"]);
+  });
+
+  it.each(["dev", "e2e:all"])("gives %s a description (7.6, 8.5)", (name) => {
+    expect(descriptionOf(name).trim()).not.toBe("");
+  });
+
+  it.each(["verify", "security"])(
+    "does not reach dev or e2e:all from the %s task (7.7, 8.6)",
+    (name) => {
+      // Both tasks must exist first: a missing task is also unreachable, which would pass for the wrong reason.
+      const devCommand = taskRun("dev")[0];
+      const e2eAllCommand = taskRun("e2e:all")[0];
+      const { tasks, commands } = reachedFrom(name);
+
+      expect(tasks.size, `${name} must reach real tasks`).toBeGreaterThan(0);
+      expect([...tasks]).not.toContain("dev");
+      expect([...tasks]).not.toContain("e2e:all");
+      expect(commands).not.toContain(devCommand);
+      expect(commands).not.toContain(e2eAllCommand);
+    },
+  );
+
+  it("is not called from lefthook.yml, so no git hook starts the server or the full E2E run (7.7, 8.6)", () => {
+    taskRun("dev");
+    taskRun("e2e:all");
+    const text = readText("lefthook.yml");
+    expect(text).not.toMatch(/mise run dev\b/);
+    expect(text).not.toMatch(/next dev\b/);
+    expect(text).not.toContain("e2e:all");
+  });
+
+  it("is not started by any workflow: CI never runs the development server (7.7)", () => {
+    taskRun("dev");
+    const files = readdirSync(WORKFLOW_DIRECTORY).filter((name) => /\.ya?ml$/.test(name));
+    expect(files, "the workflows must be found").toContain("ci.yml");
+    for (const file of files) {
+      const text = readText(join(".github", "workflows", file));
+      expect(text, `${file} must not run the dev task`).not.toMatch(/mise run dev\b/);
+      expect(text, `${file} must not run next dev`).not.toMatch(/next dev\b/);
+    }
   });
 });

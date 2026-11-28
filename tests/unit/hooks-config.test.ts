@@ -586,6 +586,28 @@ describe("CI workflow", { timeout: 120_000 }, () => {
     expect(steps).not.toContain("mise run security");
   });
 
+  // Spec 003, 8.5 (plan C7, ADR-8): the E2E specs without `@smoke` run in the required verify job, once,
+  // after the network checks and before the check that no tracked file changed.
+  it("runs e2e:all once in the verify job, after security and before the git status check (8.5)", () => {
+    const steps = runSteps(jobBlock(ciText(), "verify"));
+    const e2eAll = steps.indexOf("mise run e2e:all");
+    const security = steps.indexOf("mise run security");
+    const status = steps.findIndex((step) => step.includes("git status --porcelain"));
+
+    expect(e2eAll, "the verify job needs a `mise run e2e:all` step").toBeGreaterThan(-1);
+    expect(steps.filter((step) => step === "mise run e2e:all")).toHaveLength(1);
+    expect(security, "the verify job runs security").toBeGreaterThan(-1);
+    expect(status, "the verify job checks git status --porcelain").toBeGreaterThan(-1);
+    expect(e2eAll, "e2e:all comes after security").toBeGreaterThan(security);
+    expect(e2eAll, "e2e:all comes before the git status check").toBeLessThan(status);
+  });
+
+  it("does not run e2e:all in the Node 27 job, which keeps running verify only (8.5, ADR-8)", () => {
+    const steps = runSteps(jobBlock(ciText(), "verify-node27"));
+    expect(steps).toContain("mise run verify");
+    expect(steps).not.toContain("mise run e2e:all");
+  });
+
   it("lets only the Node 27 job fail without failing the workflow (10.4)", () => {
     const text = ciText();
     expect(jobBlock(text, "verify-node27")).toMatch(/^ {4}continue-on-error: true\s*$/m);
