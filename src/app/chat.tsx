@@ -4,19 +4,28 @@ import { useChat } from "@ai-sdk/react";
 import { type FormEvent, useState } from "react";
 
 /**
+ * The one text the screen shows for every failure (6.1, 6.2). It is this module's own constant, not an
+ * import of the server's text (ADR-6: no server-only module here), and the screen never renders
+ * `error.message`, which can carry the body of a failed response.
+ */
+const ERROR_TEXT = "The response could not be generated.";
+
+/**
  * The chat screen (spec 003, plan C6). The one client component of the app (3.8): it holds the input
  * text and calls `useChat`, which owns the conversation in browser memory only (3.9). It imports no
  * server-only module. The elements and their names follow the table "チャット画面の要素" in plan.md,
  * which the E2E tests use to find them by role and name.
  */
 export function Chat() {
-  const { messages, status, sendMessage, stop } = useChat();
+  const { messages, status, sendMessage, stop, regenerate } = useChat();
   const [input, setInput] = useState("");
 
   const isResponding = status === "submitted" || status === "streaming";
   // A new message is accepted only when no response is in progress (3.6). After a failure the screen
   // accepts one again.
   const canSend = status === "ready" || status === "error";
+  // Regenerate needs a user message to answer; with none there is nothing to resend (5.1).
+  const canRegenerate = canSend && messages.some((message) => message.role === "user");
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,6 +63,14 @@ export function Chat() {
         {isResponding ? "Generating…" : ""}
       </output>
 
+      {/* Rendered only on `error`, so it is announced when it appears (6.6). A new request leaves
+          `error`, which removes it (6.3). */}
+      {status === "error" ? (
+        <p role="alert" className="text-sm text-red-700">
+          {ERROR_TEXT}
+        </p>
+      ) : null}
+
       <form onSubmit={handleSubmit} className="flex gap-2">
         <input
           type="text"
@@ -78,6 +95,16 @@ export function Chat() {
           className="rounded border border-neutral-400 px-4 py-2 disabled:opacity-50"
         >
           Stop
+        </button>
+        <button
+          type="button"
+          disabled={!canRegenerate}
+          onClick={() => {
+            void regenerate();
+          }}
+          className="rounded border border-neutral-400 px-4 py-2 disabled:opacity-50"
+        >
+          Regenerate
         </button>
       </form>
     </section>
