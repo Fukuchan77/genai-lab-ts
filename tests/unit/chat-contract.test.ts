@@ -1,12 +1,17 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import type { Node, SourceFile } from "typescript/ast";
+import { SyntaxKind } from "typescript/ast";
 import {
+  isCallExpression,
   isElementAccessExpression,
+  isExportDeclaration,
+  isExternalModuleReference,
   isIdentifier,
   isImportDeclaration,
   isMetaProperty,
   isNamedImports,
+  isNoSubstitutionTemplateLiteral,
   isNumericLiteral,
   isPropertyAccessExpression,
   isStringLiteral,
@@ -17,10 +22,12 @@ import { afterAll, describe, expect, it } from "vitest";
 import { resolveTool, runCommand } from "./helpers/sandbox";
 
 /**
- * Contract of the Ollama connection that a behavior test cannot show (spec 003, 1.7, 7.1, 7.2, 7.3):
- * it is defined in one file, its model ID comes from the allowlist and nowhere else, it reads no
- * environment variable, and it carries the `server-only` mark. The checks read the source as text or as a
- * syntax tree. Nothing here imports `ollama.ts` into the test process or calls a model.
+ * Contract of the Ollama connection and of the chat modules that a behavior test cannot show (spec 003,
+ * 1.1, 1.7, 7.1, 7.2, 7.3): the Ollama connection is defined in one file, its model ID comes from the
+ * allowlist and nowhere else, it reads no environment variable, and it carries the `server-only` mark;
+ * `chat.ts` creates no provider and no model; `chat.ts` and `chat-request.ts` carry the `server-only`
+ * mark. The checks read the source as text or as a syntax tree, or load a module in a child Node process.
+ * Nothing here imports one of these modules into the test process or calls a model.
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
@@ -334,6 +341,139 @@ describe("server-only mark of ollama.ts (1.7)", { timeout: 120_000 }, () => {
 
   it("loads under the react-server condition", () => {
     const result = importOllama(["--conditions=react-server"]);
+
+    expect(result.spawnError).toBeNull();
+    expect(result.status, `react-server: status (stderr: ${result.stderr.slice(0, 500)})`).toBe(0);
+  });
+});
+
+const CHAT_PATH = "src/lib/ai/chat.ts";
+const CHAT_REQUEST_PATH = "src/lib/ai/chat-request.ts";
+
+/** The text of a source file under src. A missing file is the first thing to report, not a read error. */
+function readSource(path: string): string {
+  expect(existsSync(join(REPO_ROOT, path)), `${path} must exist`).toBe(true);
+  return readText(path);
+}
+
+/**
+ * Every module name that `file` loads or re-exports: static imports (type-only ones too), `export ... from`,
+ * `import x = require(...)`, `import(...)` and `require(...)` calls whose argument is a plain string.
+ */
+function moduleSpecifiers(file: SourceFile): string[] {
+  const names: string[] = [];
+  const add = (node: Node | undefined): void => {
+    if (node !== undefined && (isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node))) {
+      names.push(node.text);
+    }
+  };
+  for (const node of walk(file)) {
+    if (isImportDeclaration(node) || isExportDeclaration(node)) {
+      add(node.moduleSpecifier);
+    } else if (isExternalModuleReference(node)) {
+      add(node.expression);
+    } else if (isCallExpression(node)) {
+      const callee = node.expression;
+      const loadsModule =
+        callee.kind === SyntaxKind.ImportKeyword ||
+        (isIdentifier(callee) && callee.text === "require");
+      if (loadsModule) add(node.arguments[0]);
+    }
+  }
+  return names;
+}
+
+/** What the model-injection rule refuses: a provider package, or the module that builds the Ollama model. */
+function modelCreationImports(source: string): string[] {
+  return withSourceFile(source, (file) =>
+    moduleSpecifiers(file).filter(
+      (name) => name.startsWith("@ai-sdk/") || /(^|\/)ollama(\.ts)?$/.test(name),
+    ),
+  );
+}
+
+describe("chat.ts does not create the model (1.1)", () => {
+  it("imports no provider package and not ollama.ts", () => {
+    expect(modelCreationImports(readSource(CHAT_PATH))).toEqual([]);
+  });
+
+  it("does import something, so that the check above is not reading an empty module list (control)", () => {
+    const names = withSourceFile(readSource(CHAT_PATH), moduleSpecifiers);
+    expect(names).toEqual(expect.arrayContaining(["ai", "server-only"]));
+  });
+
+  it.each([
+    [
+      "a static import of a provider",
+      'import { createOpenAICompatible } from "@ai-sdk/openai-compatible";',
+    ],
+    ["a type import of a provider", 'import type { X } from "@ai-sdk/provider";'],
+    ["a re-export from a provider", 'export * from "@ai-sdk/openai-compatible";'],
+    ["a dynamic import of a provider", 'const mod = await import("@ai-sdk/openai-compatible");'],
+    ["a require of a provider", 'const mod = require("@ai-sdk/openai-compatible");'],
+    ["an import of ollama.ts", 'import { createOllamaModel } from "./ollama.ts";'],
+    ["an import of ollama without the extension", 'import { createOllamaModel } from "./ollama";'],
+    [
+      "an import of ollama by its alias path",
+      'import { createOllamaModel } from "@/lib/ai/ollama";',
+    ],
+  ])("finds %s (control)", (_name, source) => {
+    expect(modelCreationImports(source)).not.toEqual([]);
+  });
+
+  it("accepts the modules that chat.ts is meant to use (control)", () => {
+    const source = [
+      'import "server-only";',
+      'import { streamText } from "ai";',
+      'import type { ModelObject } from "./basics.ts";',
+      'import type { ChatMessage } from "./chat-request.ts";',
+    ].join("\n");
+    expect(modelCreationImports(source)).toEqual([]);
+  });
+});
+
+describe.each([
+  ["chat.ts", CHAT_PATH],
+  ["chat-request.ts", CHAT_REQUEST_PATH],
+])("server-only mark of %s (1.7)", { timeout: 120_000 }, (_name, path) => {
+  it('has `import "server-only"` as a statement of its own', () => {
+    const marked = withSourceFile(readSource(path), (file) =>
+      file.statements.some(
+        (statement) =>
+          isImportDeclaration(statement) &&
+          statement.importClause === undefined &&
+          isStringLiteral(statement.moduleSpecifier) &&
+          statement.moduleSpecifier.text === "server-only",
+      ),
+    );
+    expect(marked).toBe(true);
+  });
+
+  /** Imports the module in a child Node process. The child runs Node's type stripping, as hello does. */
+  function importModule(extraArgs: readonly string[]) {
+    expect(existsSync(join(REPO_ROOT, path)), `${path} must exist`).toBe(true);
+    return runCommand(
+      [
+        resolveTool("node"),
+        ...extraArgs,
+        "--input-type=module",
+        "--eval",
+        `await import(${JSON.stringify(`./${path}`)});`,
+      ],
+      { cwd: REPO_ROOT },
+    );
+  }
+
+  it("fails to load under the default conditions, and the output names server-only", () => {
+    const result = importModule([]);
+
+    expect(result.spawnError).toBeNull();
+    expect(result.status, "default conditions: status").not.toBe(0);
+    expect(`${result.stdout}${result.stderr}`).toContain("server-only");
+  });
+
+  it("loads under the react-server condition", () => {
+    const result = importModule(["--conditions=react-server"]);
 
     expect(result.spawnError).toBeNull();
     expect(result.status, `react-server: status (stderr: ${result.stderr.slice(0, 500)})`).toBe(0);
