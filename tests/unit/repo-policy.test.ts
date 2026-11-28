@@ -100,6 +100,33 @@ function git(args: readonly string[]) {
 // Child processes run mise, git and tsc (spec 001, C6).
 describe("repo policy", { timeout: 120_000 }, () => {
   describe("versions and supply chain", () => {
+    /** The dependency names declared before stage 3 (spec 002). Stage 3 adds only the names in plan C1. */
+    const STAGE2_DEPENDENCIES = [
+      "@ai-sdk/openai-compatible",
+      "ai",
+      "next",
+      "react",
+      "react-dom",
+      "server-only",
+      "zod",
+    ];
+    const STAGE2_DEV_DEPENDENCIES = [
+      "@biomejs/biome",
+      "@playwright/test",
+      "@types/node",
+      "@types/react",
+      "@types/react-dom",
+      "typescript",
+      "vitest",
+    ];
+
+    /** The sorted names of one dependency field of package.json. */
+    function dependencyNames(field: "dependencies" | "devDependencies"): string[] {
+      const deps = readJson("package.json")[field];
+      if (!isRecord(deps)) throw new Error(`package.json: "${field}" is missing`);
+      return Object.keys(deps).sort();
+    }
+
     it("pins every dependency in package.json to an exact version (1.2)", () => {
       const pkg = readJson("package.json");
       for (const field of ["dependencies", "devDependencies"]) {
@@ -109,6 +136,32 @@ describe("repo policy", { timeout: 120_000 }, () => {
           expect(version, `${field}.${name}`).toMatch(EXACT_VERSION);
         }
       }
+    });
+
+    it("declares exactly the stage 2 dependencies plus the three that stage 3 adds (10.2)", () => {
+      expect(dependencyNames("dependencies")).toEqual(
+        [...STAGE2_DEPENDENCIES, "@ai-sdk/react"].sort(),
+      );
+      expect(dependencyNames("devDependencies")).toEqual(
+        [...STAGE2_DEV_DEPENDENCIES, "tailwindcss", "@tailwindcss/turbopack"].sort(),
+      );
+    });
+
+    it("declares no shadcn/ui package or component package (10.4)", () => {
+      // Names that shadcn/ui and its components depend on (spec 003 10.4, plan ADR-1). A name matches by
+      // exact spelling, or by the @radix-ui/ scope.
+      const banned = [
+        "shadcn",
+        "class-variance-authority",
+        "tailwind-merge",
+        "clsx",
+        "lucide-react",
+      ];
+      const names = [...dependencyNames("dependencies"), ...dependencyNames("devDependencies")];
+      const offenders = names.filter(
+        (name) => banned.includes(name) || name.startsWith("@radix-ui/"),
+      );
+      expect(offenders).toEqual([]);
     });
 
     it("pins the five tools in mise.toml to exact versions (1.1)", () => {
