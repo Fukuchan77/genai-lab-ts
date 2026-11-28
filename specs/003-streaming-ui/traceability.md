@@ -1,0 +1,39 @@
+# 003-streaming-ui — Traceability
+
+`/sdd-tasks` が骨格を生成し、`/sdd-ship` がテストとコミットの列を埋める。1 つの要件に 1 行。
+Task 列が空の行は網羅の欠落である。
+
+ID の規約（`~/.claude/sdd/rules/analysis.md`）: `REQ-###` は spec.md の Requirement 番号、`T-#.#` は
+tasks.md のタスク番号（サブタスクを持たない major タスクは `T-2` のように番号だけ）。`DES-#.#` は plan.md の
+見出しに ID として書いてある。
+
+- `DES-3.n` — plan.md「Components」の C`n`（DES-3.1 = C1 DependencyDeclaration、DES-3.2 = C2 OllamaModel、
+  DES-3.3 = C3 ChatRequestSchema、DES-3.4 = C4 StreamChat、DES-3.5 = C5 ChatRoute、DES-3.6 = C6 ChatScreen、
+  DES-3.7 = C7 TasksAndCI、DES-3.8 = C8 AcceptanceTests、DES-3.9 = C9 StageGuide、DES-3.10 = C10 GovernanceSync）
+
+**Design 列の正本は tasks.md の `_Traces:_`**（spec 001・002 と同じ決定）: その要件を持つタスクが触れる設計の
+和集合を本表が再掲する。plan.md の各 C 節の `Requirements:` は「設計上の所有者」という別の観点で、本表とは
+一致しない。DES ID で影響範囲を引くときは、tasks.md の `_Traces:_` を使う。
+
+受け入れ基準（1.1 など）ごとの対応は tasks.md の `_Requirements:_`、検証方法は plan.md の
+「Requirements Traceability」にある。
+
+| Requirement | Design | Task | Test | Commit |
+|-------------|--------|------|------|--------|
+| REQ-001 | DES-3.2, DES-3.3, DES-3.4, DES-3.8 | T-3, T-4.1 |  |  |
+| REQ-002 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8, DES-3.9, DES-3.10 | T-4.1, T-4.2, T-5.2, T-7 |  |  |
+| REQ-003 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8 | T-4.2, T-5.2, T-6.1, T-6.2 |  |  |
+| REQ-004 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8, DES-3.9, DES-3.10 | T-4.1, T-4.2, T-5.2, T-6.1, T-6.2, T-6.3, T-7 |  |  |
+| REQ-005 | DES-3.3, DES-3.4, DES-3.6, DES-3.8 | T-4.2, T-6.3 |  |  |
+| REQ-006 | DES-3.3, DES-3.4, DES-3.6, DES-3.8 | T-4.1, T-6.3 |  |  |
+| REQ-007 | DES-3.2, DES-3.5, DES-3.6, DES-3.7, DES-3.8, DES-3.9, DES-3.10 | T-2, T-3, T-5.1, T-5.2, T-7, T-8, T-10.2 |  |  |
+| REQ-008 | DES-3.2, DES-3.3, DES-3.4, DES-3.6, DES-3.7, DES-3.8, DES-3.10 | T-2, T-3, T-4.1, T-4.2, T-5.1, T-6.1, T-6.2, T-6.3, T-10.1, T-10.2 |  |  |
+| REQ-009 | DES-3.9 | T-8 |  |  |
+| REQ-010 | DES-3.1, DES-3.6, DES-3.8, DES-3.10 | T-1.1, T-1.2, T-9.1, T-9.2, T-10.2 |  |  |
+
+## Gaps
+
+- None. 要件 10 件・受け入れ基準 72 件のすべてが 1 つ以上のタスクを持ち、要件を持たないタスクはない。
+- 注記: 8.9（テストを先に書き RED を記録する）は全タスクの規約（tasks.md「規約」）で守り、記録のまとめを T-10.1 が
+  持つ。9.2〜9.5・9.8 と 10.5・10.7・10.8 は自動テストでなく `/sdd-ship` のレビューで照合する（plan.md
+  「Requirements Traceability」）。
