@@ -86,6 +86,16 @@ describe("gate self-check: Playwright", { timeout: 120_000 }, () => {
   });
 });
 
+/** The pathnames a fixture's loopback server received, from the line the fixture prints. */
+function serverReceivedPaths(result: CommandResult): readonly string[] {
+  const output = `${result.stdout}${result.stderr}`;
+  const match = /^server-received-paths: (\[.*\])$/m.exec(output);
+  expect(match, `the fixture printed no server-received-paths line:\n${output}`).not.toBeNull();
+  const parsed: unknown = JSON.parse(match?.[1] ?? "null");
+  expect(Array.isArray(parsed) && parsed.every((path) => typeof path === "string")).toBe(true);
+  return parsed as string[];
+}
+
 // The guard also fails a test that reaches the SAME origin's /api/chat without a mock (spec 003, 7.7,
 // 8.3, 8.8; plan ADR-11). The fixture serves its own loopback origin as `baseURL`, opens `/`, then
 // POSTs to `/api/chat?token=...` with a body. One nested run feeds (f-1) to (f-3).
@@ -99,16 +109,6 @@ describe("gate self-check: unmocked /api/chat", { timeout: 120_000 }, () => {
       "tests/fixtures/gate/e2e/unmocked-chat.fixture.ts",
     ]);
     return cached;
-  }
-
-  /** The pathnames the fixture's server received, from the line the fixture prints. */
-  function serverReceivedPaths(result: CommandResult): readonly string[] {
-    const output = `${result.stdout}${result.stderr}`;
-    const match = /^server-received-paths: (\[.*\])$/m.exec(output);
-    expect(match, `the fixture printed no server-received-paths line:\n${output}`).not.toBeNull();
-    const parsed: unknown = JSON.parse(match?.[1] ?? "null");
-    expect(Array.isArray(parsed) && parsed.every((path) => typeof path === "string")).toBe(true);
-    return parsed as string[];
   }
 
   it("(f-1) fails the test in teardown and names the /api/chat violation, never the query or the body", () => {
@@ -128,5 +128,27 @@ describe("gate self-check: unmocked /api/chat", { timeout: 120_000 }, () => {
 
   it("(f-3) lets another path of the same origin through: the server receives /", () => {
     expect(serverReceivedPaths(unmockedChatRun())).toContain("/");
+  });
+});
+
+// The other side of (f): a same-origin /api/chat that `page.route` answers is served before the
+// guard's context-level route, so the guard neither flags it nor aborts it, and the real loopback
+// server never sees it (spec 003, 8.3: the E2E mock path must stay usable).
+describe("gate self-check: mocked /api/chat", { timeout: 120_000 }, () => {
+  it("(f-4) passes when page.route answers /api/chat, and the server receives no /api/chat", () => {
+    const result = runNested([
+      ...editArgv(taskArgv("e2e"), {
+        config: "tests/fixtures/gate/e2e/playwright.fixture.config.ts",
+      }),
+      "tests/fixtures/gate/e2e/mocked-chat.fixture.ts",
+    ]);
+    // exit 0: neither the test body nor the guard's teardown failed
+    expectGateSuccess(result);
+    const output = `${result.stdout}${result.stderr}`;
+    expect(output).not.toContain("without a mock");
+    const paths = serverReceivedPaths(result);
+    // `/` proves the server was reachable and recorded requests; /api/chat must be absent
+    expect(paths).toContain("/");
+    expect(paths).not.toContain("/api/chat");
   });
 });
