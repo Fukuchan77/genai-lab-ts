@@ -1,33 +1,44 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
-import type { Node, SourceFile } from "typescript/ast";
-import { SyntaxKind } from "typescript/ast";
+import { join, posix, relative, resolve, sep } from "node:path";
+import type { CallExpression, Node, SourceFile } from "typescript/ast";
+import { ModifierFlags, SyntaxKind } from "typescript/ast";
 import {
   isCallExpression,
   isElementAccessExpression,
+  isExportAssignment,
   isExportDeclaration,
+  isExpressionStatement,
   isExternalModuleReference,
+  isFunctionDeclaration,
   isIdentifier,
   isImportDeclaration,
   isMetaProperty,
+  isNamedExports,
   isNamedImports,
   isNoSubstitutionTemplateLiteral,
   isNumericLiteral,
   isPropertyAccessExpression,
+  isReturnStatement,
   isStringLiteral,
+  isTemplateHead,
+  isTemplateMiddleOrTemplateTail,
+  isTypeReferenceNode,
   isVariableStatement,
 } from "typescript/ast/is";
 import { API } from "typescript/sync";
 import { afterAll, describe, expect, it } from "vitest";
+import { MODEL_ALLOWLIST, PROVIDERS } from "@/lib/ai/model-allowlist";
 import { expectGateSuccess, resolveTool, runCommand, taskRun } from "./helpers/sandbox";
 
 /**
  * Contract of the Ollama connection and of the chat modules that a behavior test cannot show (spec 003,
- * 1.1, 1.7, 7.1, 7.2, 7.3): the Ollama connection is defined in one file, its model ID comes from the
+ * 1.1, 1.7, 3.8, 7.1, 7.2, 7.3): the Ollama connection is defined in one file, its model ID comes from the
  * allowlist and nowhere else, it reads no environment variable, and it carries the `server-only` mark;
  * `chat.ts` creates no provider and no model; `chat.ts` and `chat-request.ts` carry the `server-only`
- * mark. The checks read the source as text or as a syntax tree, or load a module in a child Node process.
- * Nothing here imports one of these modules into the test process or calls a model.
+ * mark; the chat route only hands the request and the Ollama model to `handleChatRequest`; and no file
+ * under `src/` but the chat screen has the `"use client"` directive. The checks read the source as text or
+ * as a syntax tree, or load a module in a child Node process. Nothing here imports one of these modules
+ * into the test process or calls a model.
  *
  * It also checks the two mise tasks of stage 3, `dev` and `e2e:all`, and where they are and are not
  * reachable from (7.6, 7.7, 8.5, 8.6). The CI step that runs `e2e:all` is checked in
@@ -60,10 +71,17 @@ afterAll(() => {
 });
 
 /** Parses `source` and hands its syntax tree to `use`. The tree is only valid while `use` runs. */
-function withSourceFile<T>(source: string, use: (file: SourceFile) => T): T {
+function withSourceFile<T>(
+  source: string,
+  use: (file: SourceFile) => T,
+  extension: "ts" | "tsx" = "ts",
+): T {
   sharedApi ??= new API({ cwd: REPO_ROOT });
   sourceCount += 1;
-  using lease = sharedApi.createSourceFile(`/virtual/chat-contract-${sourceCount}.ts`, source);
+  using lease = sharedApi.createSourceFile(
+    `/virtual/chat-contract-${sourceCount}.${extension}`,
+    source,
+  );
   return use(lease.sourceFile);
 }
 
@@ -481,6 +499,615 @@ describe.each([
 
     expect(result.spawnError).toBeNull();
     expect(result.status, `react-server: status (stderr: ${result.stderr.slice(0, 500)})`).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The chat route (requirements 2.1, 4.4, 7.1, 7.3). `src/app/api/chat/route.ts` is a thin layer: it hands the
+// request and the Ollama model to `handleChatRequest` and does nothing else. Validation, generation and
+// logging live in `chat.ts`; `handleChatRequest` passes `request.signal` on, which is what satisfies 2.1 and
+// 4.4. The checks read the route as a syntax tree: it is never imported into this process.
+// ---------------------------------------------------------------------------------------------
+
+const ROUTE_PATH = "src/app/api/chat/route.ts";
+const ROUTE_DIRECTORY = posix.dirname(ROUTE_PATH);
+/** The only bindings the route imports, as `importedBindings` writes them (sorted). */
+const ROUTE_IMPORTS = [
+  `createOllamaModel from ${OLLAMA_PATH}`,
+  `handleChatRequest from ${CHAT_PATH}`,
+];
+const ALLOWLISTED_MODEL_IDS: readonly string[] = PROVIDERS.flatMap((provider) => [
+  ...MODEL_ALLOWLIST[provider],
+]);
+
+/** The repository path that an import specifier names (`.ts` is added when it has no extension). A package stays as written. */
+function importedPath(specifier: string, fromDirectory: string): string {
+  let path: string;
+  if (specifier.startsWith("@/")) path = posix.join("src", specifier.slice(2));
+  else if (specifier.startsWith(".")) path = posix.join(fromDirectory, specifier);
+  else return specifier;
+  return /\.[cm]?[jt]sx?$/.test(path) ? path : `${path}.ts`;
+}
+
+/**
+ * Every binding that `file` imports, as `<name> from <path>`. A form other than a plain named value
+ * import (side effect, `import type`, default, namespace, renamed) shows as what it is, so that it never
+ * equals an expected binding.
+ */
+function importedBindings(file: SourceFile, fromDirectory: string): string[] {
+  const bindings: string[] = [];
+  for (const statement of file.statements) {
+    if (!isImportDeclaration(statement)) continue;
+    const specifier = statement.moduleSpecifier;
+    const target = isStringLiteral(specifier)
+      ? importedPath(specifier.text, fromDirectory)
+      : "<computed>";
+    const clause = statement.importClause;
+    const named = clause?.namedBindings;
+    if (
+      clause === undefined ||
+      clause.phaseModifier !== undefined ||
+      clause.name !== undefined ||
+      named === undefined ||
+      !isNamedImports(named)
+    ) {
+      bindings.push(`<side effect, type-only, default or namespace import> from ${target}`);
+      continue;
+    }
+    for (const element of named.elements) {
+      const plain = !element.isTypeOnly && element.propertyName === undefined;
+      const imported = (element.propertyName ?? element.name).text;
+      bindings.push(`${imported}${plain ? "" : " (type-only or renamed)"} from ${target}`);
+    }
+  }
+  return bindings;
+}
+
+/** Why `source` does not import exactly `handleChatRequest` from chat.ts and `createOllamaModel` from ollama.ts. */
+function routeImportProblems(source: string): string[] {
+  return withSourceFile(source, (file) => {
+    const problems: string[] = [];
+    const bindings = importedBindings(file, ROUTE_DIRECTORY).toSorted();
+    if (bindings.join("; ") !== ROUTE_IMPORTS.join("; ")) {
+      problems.push(`imports [${bindings.join("; ")}] instead of [${ROUTE_IMPORTS.join("; ")}]`);
+    }
+    // `export ... from`, `import(...)` and `require(...)` also load a module without an import statement.
+    const loads = moduleSpecifiers(file).length;
+    if (loads !== file.statements.filter(isImportDeclaration).length) {
+      problems.push("loads a module in a way other than an import statement");
+    }
+    return problems;
+  });
+}
+
+/** The names that `file` exports: `*` for `export * from`, `default` for a default export. */
+function exportedNames(source: string): string[] {
+  return withSourceFile(source, (file) => {
+    const names: string[] = [];
+    for (const statement of file.statements) {
+      if (isExportDeclaration(statement)) {
+        const clause = statement.exportClause;
+        if (clause === undefined) names.push("*");
+        else if (isNamedExports(clause)) names.push(...clause.elements.map((e) => e.name.text));
+        else names.push(clause.name.text);
+        continue;
+      }
+      if (isExportAssignment(statement)) {
+        names.push("default");
+        continue;
+      }
+      const children = [...statement.childrenIter()];
+      if (!children.some((child) => child.kind === SyntaxKind.ExportKeyword)) continue;
+      if (children.some((child) => child.kind === SyntaxKind.DefaultKeyword)) {
+        names.push("default");
+      } else if (isVariableStatement(statement)) {
+        for (const declaration of statement.declarationList.declarations) {
+          names.push(isIdentifier(declaration.name) ? declaration.name.text : "<pattern>");
+        }
+      } else {
+        names.push(children.find(isIdentifier)?.text ?? "<unnamed>");
+      }
+    }
+    return names;
+  });
+}
+
+/** A type written as the bare name `name`, without type arguments. */
+function isPlainType(node: Node | undefined, name: string): boolean {
+  return (
+    node !== undefined &&
+    isTypeReferenceNode(node) &&
+    isIdentifier(node.typeName) &&
+    node.typeName.text === name &&
+    node.typeArguments === undefined
+  );
+}
+
+/** `callee(...)` with a plain identifier as callee and no type arguments, or undefined. */
+function plainCall(node: Node | undefined, callee: string): CallExpression | undefined {
+  return node !== undefined &&
+    isCallExpression(node) &&
+    isIdentifier(node.expression) &&
+    node.expression.text === callee &&
+    node.typeArguments === undefined &&
+    node.questionDotToken === undefined
+    ? node
+    : undefined;
+}
+
+/**
+ * Why `source` is not a file of imports and `export async function POST(request: Request): Promise<Response>`
+ * whose body is the single statement `return handleChatRequest(request, createOllamaModel());`.
+ */
+function routeShapeProblems(source: string): string[] {
+  return withSourceFile(source, (file) => {
+    const problems: string[] = [];
+    const strangers = file.statements
+      .filter((statement) => !isImportDeclaration(statement) && !isFunctionDeclaration(statement))
+      .map((statement) => SyntaxKind[statement.kind]);
+    if (strangers.length > 0) {
+      problems.push(`has statements other than imports and POST: ${strangers.join(", ")}`);
+    }
+
+    const functions = file.statements.filter(isFunctionDeclaration);
+    const [declaration] = functions;
+    if (functions.length !== 1 || declaration === undefined) {
+      problems.push("does not declare exactly one function");
+      return problems;
+    }
+
+    if (declaration.name?.text !== "POST") problems.push("the function is not named POST");
+    const flags = declaration.modifierFlags;
+    if ((flags & ModifierFlags.Export) === 0 || (flags & ModifierFlags.Default) !== 0) {
+      problems.push("POST is not declared as a named `export`");
+    }
+    if ((flags & ModifierFlags.Async) === 0) problems.push("POST is not async");
+    if (declaration.asteriskToken !== undefined || declaration.typeParameters !== undefined) {
+      problems.push("POST is a generator or has type parameters");
+    }
+
+    const [parameter, ...otherParameters] = declaration.parameters;
+    const takesRequest =
+      parameter !== undefined &&
+      otherParameters.length === 0 &&
+      isIdentifier(parameter.name) &&
+      parameter.name.text === "request" &&
+      parameter.dotDotDotToken === undefined &&
+      parameter.questionToken === undefined &&
+      parameter.initializer === undefined &&
+      isPlainType(parameter.type, "Request");
+    if (!takesRequest) problems.push("the only parameter is not `request: Request`");
+
+    const returnType = declaration.type;
+    const returnsResponse =
+      returnType !== undefined &&
+      isTypeReferenceNode(returnType) &&
+      isIdentifier(returnType.typeName) &&
+      returnType.typeName.text === "Promise" &&
+      returnType.typeArguments?.length === 1 &&
+      isPlainType(returnType.typeArguments[0], "Response");
+    if (!returnsResponse) problems.push("the return type is not `Promise<Response>`");
+
+    const body = declaration.body?.statements ?? [];
+    const [only] = body;
+    const call =
+      body.length === 1 && only !== undefined && isReturnStatement(only)
+        ? plainCall(only.expression, "handleChatRequest")
+        : undefined;
+    const [first, second] = call?.arguments ?? [];
+    const handsOff =
+      call !== undefined &&
+      call.arguments.length === 2 &&
+      first !== undefined &&
+      isIdentifier(first) &&
+      first.text === "request" &&
+      plainCall(second, "createOllamaModel")?.arguments.length === 0;
+    if (!handsOff) {
+      problems.push(
+        "the body is not the single statement `return handleChatRequest(request, createOllamaModel());`",
+      );
+    }
+    return problems;
+  });
+}
+
+/** The allowlisted model IDs that occur inside a string or a template text of `source`. Comments are not code. */
+function modelIdStrings(source: string): string[] {
+  return withSourceFile(source, (file) => {
+    const found = new Set<string>();
+    for (const node of walk(file)) {
+      if (
+        !(
+          isStringLiteral(node) ||
+          isNoSubstitutionTemplateLiteral(node) ||
+          isTemplateHead(node) ||
+          isTemplateMiddleOrTemplateTail(node)
+        )
+      ) {
+        continue;
+      }
+      for (const id of ALLOWLISTED_MODEL_IDS) {
+        if (node.text.includes(id)) found.add(id);
+      }
+    }
+    return [...found];
+  });
+}
+
+const GOOD_ROUTE = [
+  'import { handleChatRequest } from "@/lib/ai/chat";',
+  'import { createOllamaModel } from "@/lib/ai/ollama";',
+  "",
+  "export async function POST(request: Request): Promise<Response> {",
+  "  return handleChatRequest(request, createOllamaModel());",
+  "}",
+  "",
+].join("\n");
+
+/** `GOOD_ROUTE` with `from` replaced by `to`. Fails when `from` is not there, so that no control is a no-op. */
+function mutated(from: string, to: string): string {
+  expect(GOOD_ROUTE, `GOOD_ROUTE must contain ${from}`).toContain(from);
+  return GOOD_ROUTE.replace(from, to);
+}
+
+describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3)", () => {
+  it("exports POST and nothing else", () => {
+    expect(exportedNames(readSource(ROUTE_PATH))).toEqual(["POST"]);
+  });
+
+  it("imports handleChatRequest from chat.ts and createOllamaModel from ollama.ts, and nothing else", () => {
+    expect(withSourceFile(readSource(ROUTE_PATH), (file) => moduleSpecifiers(file))).not.toEqual(
+      [],
+    );
+    expect(routeImportProblems(readSource(ROUTE_PATH))).toEqual([]);
+  });
+
+  it("is `export async function POST(request: Request): Promise<Response>` with the one-statement body", () => {
+    expect(routeShapeProblems(readSource(ROUTE_PATH))).toEqual([]);
+  });
+
+  it("has no model ID in a string (7.1)", () => {
+    expect(modelIdStrings(readSource(ROUTE_PATH))).toEqual([]);
+  });
+
+  it("reads no environment variable (7.3)", () => {
+    expect(environmentReads(readSource(ROUTE_PATH))).toEqual([]);
+  });
+
+  describe("controls: each check refuses what it is about, and accepts the declared route", () => {
+    it("accepts the declared route", () => {
+      expect(exportedNames(GOOD_ROUTE)).toEqual(["POST"]);
+      expect(routeImportProblems(GOOD_ROUTE)).toEqual([]);
+      expect(routeShapeProblems(GOOD_ROUTE)).toEqual([]);
+      expect(modelIdStrings(GOOD_ROUTE)).toEqual([]);
+      expect(environmentReads(GOOD_ROUTE)).toEqual([]);
+    });
+
+    it("accepts the other ways to write the same two imports (relative path, `.ts` extension)", () => {
+      const source = [
+        'import { handleChatRequest } from "../../../lib/ai/chat.ts";',
+        'import { createOllamaModel } from "../../../lib/ai/ollama";',
+      ].join("\n");
+      expect(routeImportProblems(source)).toEqual([]);
+    });
+
+    it.each([
+      [
+        "a route config constant",
+        `${GOOD_ROUTE}export const runtime = "nodejs";`,
+        ["POST", "runtime"],
+      ],
+      ["a second handler as a re-export", `${GOOD_ROUTE}export { POST as GET };`, ["POST", "GET"]],
+      ["a star re-export", `${GOOD_ROUTE}export * from "./other";`, ["POST", "*"]],
+      [
+        "a namespace re-export",
+        `${GOOD_ROUTE}export * as other from "./other";`,
+        ["POST", "other"],
+      ],
+      ["a default export", `${GOOD_ROUTE}export default POST;`, ["POST", "default"]],
+      [
+        "a default function",
+        mutated("export async function POST", "export default async function POST"),
+        ["default"],
+      ],
+      ["a type export", `${GOOD_ROUTE}export interface Options {}`, ["POST", "Options"]],
+      ["a destructured export", `${GOOD_ROUTE}export const { a } = o;`, ["POST", "<pattern>"]],
+      ["a class", `${GOOD_ROUTE}export class Helper {}`, ["POST", "Helper"]],
+      ["no export at all", mutated("export async function", "async function"), []],
+    ])("finds the exports of %s", (_name, source, names) => {
+      expect(source).not.toBe(GOOD_ROUTE);
+      expect(exportedNames(source)).toEqual(names);
+    });
+
+    it.each([
+      [
+        "an import of ./chat, which is not chat.ts",
+        mutated('"@/lib/ai/chat"', '"./chat"'),
+        "handleChatRequest from src/app/api/chat/chat.ts",
+      ],
+      [
+        "the model from another module",
+        mutated('"@/lib/ai/ollama"', '"@/lib/ai/model"'),
+        "createOllamaModel from src/lib/ai/model.ts",
+      ],
+      [
+        "a type-only import",
+        mutated("import { handleChatRequest }", "import type { handleChatRequest }"),
+        "<side effect, type-only, default or namespace import> from src/lib/ai/chat.ts",
+      ],
+      [
+        "a renamed import",
+        mutated("{ handleChatRequest }", "{ handleChatRequest as handle }"),
+        "handleChatRequest (type-only or renamed) from src/lib/ai/chat.ts",
+      ],
+      [
+        "a default import",
+        mutated("import { handleChatRequest }", "import handleChatRequest"),
+        "<side effect, type-only, default or namespace import> from src/lib/ai/chat.ts",
+      ],
+      [
+        "a namespace import",
+        mutated("import { handleChatRequest }", "import * as chat"),
+        "<side effect, type-only, default or namespace import> from src/lib/ai/chat.ts",
+      ],
+      [
+        "an extra binding from chat.ts",
+        mutated("{ handleChatRequest }", "{ CHAT_SYSTEM, handleChatRequest }"),
+        "CHAT_SYSTEM from src/lib/ai/chat.ts",
+      ],
+      [
+        "a server-only import",
+        `import "server-only";\n${GOOD_ROUTE}`,
+        "<side effect, type-only, default or namespace import> from server-only",
+      ],
+      [
+        "a provider import",
+        `import { createOpenAICompatible } from "@ai-sdk/openai-compatible";\n${GOOD_ROUTE}`,
+        "createOpenAICompatible from @ai-sdk/openai-compatible",
+      ],
+      [
+        "a missing import",
+        GOOD_ROUTE.replace('import { handleChatRequest } from "@/lib/ai/chat";\n', ""),
+        "imports [createOllamaModel from src/lib/ai/ollama.ts]",
+      ],
+      [
+        "an import of the same module twice",
+        `import { handleChatRequest } from "@/lib/ai/chat";\n${GOOD_ROUTE}`,
+        "imports [createOllamaModel from src/lib/ai/ollama.ts; handleChatRequest from src/lib/ai/chat.ts; handleChatRequest from src/lib/ai/chat.ts]",
+      ],
+    ])("refuses %s", (_name, source, reason) => {
+      expect(source).not.toBe(GOOD_ROUTE);
+      expect(routeImportProblems(source)).toContainEqual(expect.stringContaining(reason));
+    });
+
+    it.each([
+      ["a re-export", `${GOOD_ROUTE}export { x } from "./other";`],
+      [
+        "a dynamic import",
+        mutated("createOllamaModel());", 'createOllamaModel(await import("./x")));'),
+      ],
+      ["a require call", `${GOOD_ROUTE}const x = require("./other");`],
+    ])("refuses a module loaded by %s", (_name, source) => {
+      expect(routeImportProblems(source)).toContain(
+        "loads a module in a way other than an import statement",
+      );
+    });
+
+    it.each([
+      [
+        "a function that is not async",
+        mutated("export async function", "export function"),
+        "POST is not async",
+      ],
+      [
+        "a function that is not exported",
+        mutated("export async function", "async function"),
+        "POST is not declared as a named `export`",
+      ],
+      [
+        "a default export",
+        mutated("export async function POST", "export default async function POST"),
+        "POST is not declared as a named `export`",
+      ],
+      ["another method", mutated("POST(", "GET("), "the function is not named POST"],
+      [
+        "a generator",
+        mutated("async function POST", "async function* POST"),
+        "POST is a generator or has type parameters",
+      ],
+      [
+        "a type parameter",
+        mutated("POST(", "POST<T>("),
+        "POST is a generator or has type parameters",
+      ],
+      [
+        "another parameter name",
+        mutated("request: Request", "req: Request"),
+        "the only parameter is not `request: Request`",
+      ],
+      [
+        "another parameter type",
+        mutated("request: Request", "request: NextRequest"),
+        "the only parameter is not `request: Request`",
+      ],
+      [
+        "no parameter type",
+        mutated("request: Request", "request"),
+        "the only parameter is not `request: Request`",
+      ],
+      [
+        "an extra parameter",
+        mutated("request: Request", "request: Request, context: unknown"),
+        "the only parameter is not `request: Request`",
+      ],
+      [
+        "a missing return type",
+        mutated(": Promise<Response> {", " {"),
+        "the return type is not `Promise<Response>`",
+      ],
+      [
+        "another return type",
+        mutated("Promise<Response>", "Promise<NextResponse>"),
+        "the return type is not `Promise<Response>`",
+      ],
+      [
+        "a return type that is not a promise",
+        mutated("Promise<Response>", "Response"),
+        "the return type is not `Promise<Response>`",
+      ],
+    ])("refuses %s", (_name, source, reason) => {
+      expect(source).not.toBe(GOOD_ROUTE);
+      expect(routeShapeProblems(source)).toContain(reason);
+    });
+
+    const NOT_THE_HAND_OFF =
+      "the body is not the single statement `return handleChatRequest(request, createOllamaModel());`";
+    it.each([
+      [
+        "a statement before the return",
+        mutated(
+          "  return handleChatRequest",
+          "  console.log(request.url);\n  return handleChatRequest",
+        ),
+      ],
+      [
+        "the model in a variable",
+        mutated(
+          "  return handleChatRequest(request, createOllamaModel());",
+          "  const model = createOllamaModel();\n  return handleChatRequest(request, model);",
+        ),
+      ],
+      ["an awaited call", mutated("return handleChatRequest", "return await handleChatRequest")],
+      ["no return", mutated("return handleChatRequest", "handleChatRequest")],
+      ["an empty body", mutated("  return handleChatRequest(request, createOllamaModel());\n", "")],
+      ["another callee", mutated("return handleChatRequest(", "return streamChat(")],
+      [
+        "a copied request",
+        mutated("handleChatRequest(request,", "handleChatRequest(request.clone(),"),
+      ],
+      ["the factory passed, not called", mutated("createOllamaModel());", "createOllamaModel);")],
+      [
+        "the factory called with an argument",
+        mutated("createOllamaModel()", "createOllamaModel(request)"),
+      ],
+      ["a third argument", mutated("createOllamaModel());", "createOllamaModel(), 1);")],
+      [
+        "swapped arguments",
+        mutated("(request, createOllamaModel())", "(createOllamaModel(), request)"),
+      ],
+    ])("refuses %s", (_name, source) => {
+      expect(source).not.toBe(GOOD_ROUTE);
+      expect(routeShapeProblems(source)).toContain(NOT_THE_HAND_OFF);
+    });
+
+    it.each([
+      ["a constant", `${GOOD_ROUTE}const PROMPT = "x";\n`],
+      ["a route config export", `${GOOD_ROUTE}export const runtime = "nodejs";\n`],
+      ["a module-level call", `console.log("loaded");\n${GOOD_ROUTE}`],
+      ["a directive", `"use client";\n${GOOD_ROUTE}`],
+    ])("refuses %s next to POST", (_name, source) => {
+      expect(routeShapeProblems(source)).toContainEqual(
+        expect.stringContaining("has statements other than imports and POST"),
+      );
+    });
+
+    it.each(PROVIDERS)("finds the first %s model ID in a string", (provider) => {
+      const id = MODEL_ALLOWLIST[provider][0];
+      expect(modelIdStrings(`const model = "${id}";`)).toEqual([id]);
+    });
+
+    it("finds a model ID in each kind of string, and ignores a comment and a module name (controls)", () => {
+      const id = MODEL_ALLOWLIST.ollama[0];
+      expect(modelIdStrings(`const model = 'prefix-${id}';`)).toEqual([id]);
+      expect(modelIdStrings(`const model = \`${id}\`;`)).toEqual([id]);
+      expect(modelIdStrings(["const model = `", id, "$", "{suffix}`;"].join(""))).toEqual([id]);
+      expect(
+        modelIdStrings(["const model = `$", "{prefix}", id, "$", "{suffix}`;"].join("")),
+      ).toEqual([id]);
+      expect(modelIdStrings(`// ${id}\nconst model = createOllamaModel();`)).toEqual([]);
+      expect(modelIdStrings('import { createOllamaModel } from "@/lib/ai/ollama";')).toEqual([]);
+    });
+
+    it("knows the allowlist it looks for, so that an empty result is not an empty list (control)", () => {
+      expect(ALLOWLISTED_MODEL_IDS).toContain(MODEL_ALLOWLIST.ollama[0]);
+      expect(ALLOWLISTED_MODEL_IDS.length).toBeGreaterThanOrEqual(PROVIDERS.length);
+    });
+
+    it("finds the environment read in a route that has one", () => {
+      expect(
+        environmentReads(mutated("createOllamaModel());", "createOllamaModel(process.env.X));")),
+      ).toContain("process");
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// `"use client"` (requirement 3.8). The directive belongs to the interactive leaf, `src/app/chat.tsx`. This is a
+// check on the other files: no file under `src/` outside the chat screen has it. It holds whether or not
+// `chat.tsx` exists, and that `chat.tsx` has the directive is checked in repo-policy.test.ts.
+// ---------------------------------------------------------------------------------------------
+
+const CLIENT_COMPONENT_PATH = "src/app/chat.tsx";
+const SOURCE_FILE_EXTENSION = /\.(?:[cm]?[jt]s|[jt]sx)$/;
+
+/** Whether `source` has the `"use client"` directive: a string statement among those that open the file. */
+function hasUseClientDirective(source: string, extension: "ts" | "tsx" = "ts"): boolean {
+  return withSourceFile(
+    source,
+    (file) => {
+      for (const statement of file.statements) {
+        if (!isExpressionStatement(statement) || !isStringLiteral(statement.expression))
+          return false;
+        if (statement.expression.text === "use client") return true;
+      }
+      return false;
+    },
+    extension,
+  );
+}
+
+/** The files under `src/` that carry the directive. */
+function filesWithUseClientDirective(): string[] {
+  return scannedFiles().filter(
+    (file) =>
+      file.startsWith("src/") &&
+      SOURCE_FILE_EXTENSION.test(file) &&
+      hasUseClientDirective(readText(file), file.endsWith("x") ? "tsx" : "ts"),
+  );
+}
+
+describe('"use client" is only in the chat screen (3.8)', () => {
+  it("has no file under src/ with the directive except src/app/chat.tsx", () => {
+    const files = scannedFiles().filter((file) => file.startsWith("src/"));
+    // The scan must reach files that are always there, or the empty list below proves nothing.
+    expect(files, "the scan must reach the page and the Ollama file").toEqual(
+      expect.arrayContaining(["src/app/page.tsx", OLLAMA_PATH]),
+    );
+    expect(filesWithUseClientDirective().filter((file) => file !== CLIENT_COMPONENT_PATH)).toEqual(
+      [],
+    );
+  });
+
+  it.each([
+    ["double quotes", '"use client";\nexport const A = 1;', true],
+    ["single quotes", "'use client';\nexport const A = 1;", true],
+    ["no semicolon", '"use client"\nexport const A = 1;', true],
+    ["after another directive", "'use strict';\n\"use client\";\nexport const A = 1;", true],
+    ["no directive", "export const A = 1;", false],
+    ["an import first (not a directive)", 'import x from "y";\n"use client";', false],
+    ["a comment", "// \"use client\"\n/* 'use client' */\nexport const A = 1;", false],
+    ["a string constant", 'export const A = "use client";', false],
+    ["a parenthesized string (not a directive)", '("use client");\nexport const A = 1;', false],
+    ["another directive only", '"use server";\nexport const A = 1;', false],
+    ["an empty file", "", false],
+  ])("finds the directive in a file with %s (control)", (_name, source, expected) => {
+    expect(hasUseClientDirective(source)).toBe(expected);
+  });
+
+  it("reads a component file with JSX (control)", () => {
+    const source = '"use client";\nexport function A() {\n  return <div />;\n}\n';
+    expect(hasUseClientDirective(source, "tsx")).toBe(true);
+    expect(hasUseClientDirective(source.replace('"use client";\n', ""), "tsx")).toBe(false);
   });
 });
 
