@@ -43,3 +43,32 @@ The Codex review of wave 2 (`.sdd/reviews/003-streaming-ui-wave2-codex.md`) retu
 - Validation: GO after the follow-up above. Boundaries respected; PROVE evidence exists for each task (1.2: removing `turbopack.rules` shrinks the CSS and drops `.min-h-screen`; 4.1: 16 breaks; 6.1: Stop and `"use client"` breaks).
 - Design sync (judgment, decided by the user: "recommended"): the log kind is a fixed word chosen from the error's type, not `error.name`. `plan.md` (2 places), `tasks.md` (2 places) and `research.md` (2 places) now say so. The earlier experiment record in research.md (I-5) is kept as observed.
 - Gate: `mise run verify` → 469 unit tests, `@smoke` 2 passed.
+
+## Wave 3 (tasks 4.2, 5.1, 6.2) — 2026-11-28
+
+Run with `/sdd-fleet` (3 workers, merged `--no-ff` in order 4.2, 5.1, 6.2; no conflicts).
+
+### Task 4.2 — Test Evidence
+
+- RED: `chat-request.test.ts` 62 of 63 failed (`handleChatRequest is not a function`, `parseChatRequest is not a function`); `chat-roundtrip.test.ts` 3 of 3 failed.
+- PROVE: 14 breaks on `chat-request.test.ts` (stage order, stage 7 scope, `.trim()`, user `state`, dropped `abortSignal`, echoed request text, model called on 400, status 422, `invalid-json` mapping, history check, assistant `parts`, `messageId`, `metadata: null`, role-before-key) each fail a test. Round trip: 4 breaks fail. One survivor (assistant text must be non-empty) was closed by a new Stop-after-`text-start` test.
+- Note: a Stop right after `text-start` leaves an assistant text part with `text: ""` and `state: "streaming"`; it is accepted (2.1) and pinned by the round-trip test.
+- Commit `821c0f3`, merge `c608eb9`.
+
+### Task 5.1 — Test Evidence
+
+- RED: 9 of 10 new checks failed (`mise task "dev" does not exist`; `the verify job needs a mise run e2e:all step`); the Node 27 negative guard passed before the change.
+- PROVE: M1–M9 (`e2e:all` in `verify`, `dev` in `security`, `dev -p 3100`, `--grep @smoke`, empty description, CI step removed, step after `git status`, `dev` in CI, `e2e:all` in the Node 27 job) each fail the matching check. The three `lefthook.yml` regexes were checked in memory because that file is outside the boundary.
+- Commit `d243693`, merge `f9147f3`.
+
+### Task 6.2 — Test Evidence
+
+- RED: `chat.spec.ts` 3 failed (3.1 input not cleared, 3.5 blank sends, 3.6 Send enabled while responding), 6 already passed on 6.1.
+- PROVE: 13 breaks in `chat.tsx`. One survivor (the submit-handler guard; the browser drops Enter while Send is disabled) was closed by a `requestSubmit()` step in the 3.6 test.
+- Added `requestCount()` to `StreamingChatControl`, which plan.md's interface table does not list (plan sync). `waitForHydration` relies on React's `__reactProps$` marker. AI SDK 7 starts a new request on `sendMessage` during a response, so the handler guard is required.
+- Commit `8bf70f3`, merge `c3eb13d`.
+
+### Integration gate (wave 3)
+
+- `mise run verify` → exit 0, 546 unit tests, `@smoke` 2 passed. `mise run e2e:all` → 11 passed.
+- Port 3100 collided between concurrent workers; each retried without killing any process.

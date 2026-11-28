@@ -283,7 +283,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-3.3
   _Depends:_ 3
   _Requirements:_ 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.6, 4.5, 6.4, 6.5, 8.1, 8.2
   _Traces:_ REQ-001, REQ-002, REQ-004, REQ-006, REQ-008, DES-3.3, DES-3.4, DES-3.8
-- [ ] 4.2 (P) 要求の検証と往復のテストを先に書き、`parseChatRequest` と `handleChatRequest` を作る
+- [x] 4.2 (P) 要求の検証と往復のテストを先に書き、`parseChatRequest` と `handleChatRequest` を作る
   - RED: `tests/unit/chat-request.test.ts` に、`handleChatRequest` へ `Request` とモックモデルを渡す次のテストを書く。
     - 2.1: 送信（`trigger: "submit-message"`）と再生成（`"regenerate-message"`）の正しい本文が 200 と UI message
       stream を返す。
@@ -338,7 +338,7 @@ _Depends:_ 4.1, 4.2
 _Requirements:_ 2.1, 3.8, 4.4, 7.1, 7.3, 7.6, 7.7, 8.5, 8.6
 _Traces:_ REQ-002, REQ-003, REQ-004, REQ-007, REQ-008, DES-3.5, DES-3.6, DES-3.7, DES-3.8
 
-- [ ] 5.1 (P) `dev`・`e2e:all` のタスクと CI の手順の検査を先に書き、タスクと手順を足す
+- [x] 5.1 (P) `dev`・`e2e:all` のタスクと CI の手順の検査を先に書き、タスクと手順を足す
   - RED: `tests/unit/chat-contract.test.ts` に、`mise.toml` の `dev` の `run` が `pnpm exec next dev` で、`e2e:all` の
     `run` が `pnpm exec playwright test`（タグで絞らない）であること（7.6、8.5）と、`dev` と `e2e:all` が `verify`・
     `security`・lefthook のフックから届かず、`dev` が CI からも届かないこと（7.7、8.6。`hello-task.test.ts` の
@@ -433,7 +433,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-3.6, DES-3.8
   _Depends:_ 1.1, 2
   _Requirements:_ 3.2, 3.8, 4.1, 4.2, 8.3, 8.4, 8.6, 8.7
   _Traces:_ REQ-003, REQ-004, REQ-008, DES-3.6, DES-3.8
-- [ ] 6.2 (P) 送信・複数ターン・応答中の扱いの E2E を先に書き、入力の規則を作る
+- [x] 6.2 (P) 送信・複数ターン・応答中の扱いの E2E を先に書き、入力の規則を作る
   - RED: `tests/e2e/helpers/chat-mock.ts` に `routeChat(page, respond)`（`page.route` で `/api/chat` の POST に一括で
     応え、要求の本文を記録する。`respond` は `{ status, body }` か `{ abort: "connectionrefused" }` を返す）と
     `sseReply(deltas)`（`start` … `finish`、`[DONE]` の完全な SSE）を足す。`tests/e2e/chat.spec.ts`（`@smoke` なし）に、
