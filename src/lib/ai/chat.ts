@@ -13,6 +13,7 @@ import {
 } from "ai";
 import type { ModelObject } from "./basics.ts";
 import type { ChatMessage } from "./chat-request.ts";
+import { parseChatRequest } from "./chat-request.ts";
 
 /** The system message. The browser cannot send one (2.4). Learners edit it in the guide's "modify" step. */
 export const CHAT_SYSTEM =
@@ -86,4 +87,17 @@ export async function streamChat(
     }),
   );
   return createUIMessageStreamResponse({ stream: withoutStartStep });
+}
+
+/**
+ * Reads and validates the request body, then answers 400 or streams (2.1 to 2.8, 4.4).
+ *
+ * A body that fails the check gets a 400 whose body is only the fixed code, and the model is not called.
+ * A good one goes to `streamChat` with the request's own abort signal, so that a client that gives up
+ * (Stop) also stops the model call (4.4). Nothing is logged here (ADR-5): a request is data from outside.
+ */
+export async function handleChatRequest(request: Request, model: ModelObject): Promise<Response> {
+  const parsed = parseChatRequest(await request.text());
+  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
+  return streamChat(model, { messages: parsed.messages, abortSignal: request.signal });
 }
