@@ -9,14 +9,17 @@ import {
 // The E2E tests of the chat screen that are not @smoke (spec 003, 8.5). Two mocks, one per kind of
 // check (plan C8):
 //   `routeChat`            answers each request at once, for what the page sends and shows (3.1, 3.3,
-//                          3.4, 3.5, 3.9);
+//                          3.4, 3.5, 3.9) and for the failures of the route (5.4, 6.1, 6.3);
 //   `installStreamingChat` holds a reply open and feeds it piece by piece, for what the page does while
-//                          it responds (3.6, 3.7, 4.1, 4.3).
+//                          it responds (3.6, 3.7, 4.1, 4.3, 5.1, 5.2, 5.3, 6.2, 6.3, 6.6).
 // Every test asserts that its own mock received the request (ADR-11), looks elements up by role and
 // name, and waits on the mock's state or the screen's state, never on a fixed time.
 
 const TEXT_ID = "text-1";
 const ERROR_TEXT = "The response could not be generated.";
+// Text that a server-side failure might carry. The screen must never show it (plan: "error.message は
+// 描かない"), so a test that sends it also looks for it on the page.
+const LEAKED_DETAIL = "SECRET-FAILURE-DETAIL";
 
 function locators(page: Page) {
   const conversation = page.getByRole("list", { name: "Conversation", exact: true });
@@ -25,6 +28,7 @@ function locators(page: Page) {
     input: page.getByRole("textbox", { name: "Message", exact: true }),
     send: page.getByRole("button", { name: "Send", exact: true }),
     stop: page.getByRole("button", { name: "Stop", exact: true }),
+    regenerate: page.getByRole("button", { name: "Regenerate", exact: true }),
     // Playwright gives `status` and `alert` no name from their content, so a lookup by `{ name }` would
     // match nothing and a `toHaveCount(0)` would pass for the wrong reason (plan review r2 M1).
     liveRegion: page.getByRole("status"),
@@ -77,10 +81,14 @@ function message(label: "You" | "Assistant", text: string): RegExp {
   return new RegExp(`^${label}\\s*${escapeRegExp(text)}$`);
 }
 
+/** The `messages` array of a request body (empty when the body has none). */
+function messagesOf(body: unknown): { role: string }[] {
+  return (body as { messages?: { role: string }[] } | null)?.messages ?? [];
+}
+
 /** The roles of the messages in a request body, in order. */
 function rolesOf(body: unknown): string[] {
-  const messages = (body as { messages?: { role: string }[] } | null)?.messages ?? [];
-  return messages.map((entry) => entry.role);
+  return messagesOf(body).map((entry) => entry.role);
 }
 
 /** Starts a streamed reply: the parts up to the first piece of text. */
@@ -95,6 +103,37 @@ async function endReply(chat: StreamingChatControl): Promise<void> {
   await chat.push({ type: "text-end", id: TEXT_ID });
   await chat.push({ type: "finish-step" });
   await chat.finish();
+}
+
+/** The part that the real route sends when the generation fails (`start` ... `error`). */
+function streamError(errorText: string): object {
+  return { type: "error", errorText };
+}
+
+/** The ways a reply that `startReply` opened can end. */
+type Ending = "completes" | "is stopped" | "fails";
+
+/**
+ * Brings an open reply to the given end and waits, by the screen's state, until the screen has reacted
+ * to it. A stopped reply is also waited on through the mock (`wasAborted`).
+ */
+async function endOpenReply(page: Page, chat: StreamingChatControl, ending: Ending): Promise<void> {
+  const { stop, generating, errorNotice } = locators(page);
+  switch (ending) {
+    case "completes":
+      await endReply(chat);
+      break;
+    case "is stopped":
+      await stop.click();
+      await expect(stop).toBeDisabled();
+      await expect.poll(() => chat.wasAborted()).toBe(true);
+      break;
+    case "fails":
+      await chat.push(streamError(LEAKED_DETAIL));
+      await expect(errorNotice).toHaveCount(1);
+      break;
+  }
+  await expect(generating).toHaveCount(0);
 }
 
 test.describe("with a reply that arrives at once (routeChat)", () => {
@@ -240,6 +279,98 @@ test.describe("with a reply that arrives at once (routeChat)", () => {
       messages: [{ parts: [{ type: "text", text: "Again" }] }],
     });
   });
+
+  const routeFailures = [
+    { name: "a non-success status", reply: { status: 500, body: LEAKED_DETAIL } },
+    { name: "a refused connection", reply: { abort: "connectionrefused" } },
+  ] as const;
+
+  for (const { name, reply } of routeFailures) {
+    test(`${name} shows the fixed error text and Regenerate, and Send stays usable (6.1)`, async ({
+      page,
+    }) => {
+      const requests = await routeChat(page, () => reply);
+      await openChat(page);
+      const { messages, input, send, regenerate, generating, errorNotice } = locators(page);
+
+      await input.fill("Hello");
+      await send.click();
+
+      // The alert has to say exactly the fixed text: the status body (or the network error) is not shown.
+      await expect(errorNotice).toHaveCount(1);
+      await expect(errorNotice).toHaveText(ERROR_TEXT);
+      await expect(generating).toHaveCount(0);
+      await expect(regenerate).toBeEnabled();
+      await expect(send).toBeEnabled();
+      await expect(input).toBeEnabled();
+      await expect(messages).toHaveText([message("You", "Hello")]);
+      await expect(page.locator("body")).not.toContainText(LEAKED_DETAIL);
+      expect(requests).toHaveLength(1);
+    });
+  }
+
+  test("after a failed first request Regenerate resends the same history, keeping the user message, and the error text goes (5.4, 6.3)", async ({
+    page,
+  }) => {
+    const requests = await routeChat(page, (_request, index) =>
+      index === 0
+        ? { status: 500, body: LEAKED_DETAIL }
+        : { status: 200, body: sseReply(["Recovered"]) },
+    );
+    await openChat(page);
+    const { messages, input, send, regenerate, generating, errorNotice } = locators(page);
+
+    await input.fill("Hello");
+    await send.click();
+    await expect(errorNotice).toHaveCount(1);
+    await expect(regenerate).toBeEnabled();
+    await expect(messages).toHaveText([message("You", "Hello")]);
+    expect(requests).toHaveLength(1);
+
+    await regenerate.click();
+
+    // The user message stays and the reply lands after it; the error text is gone (6.3).
+    await expect(messages).toHaveText([message("You", "Hello"), message("Assistant", "Recovered")]);
+    await expect(generating).toHaveCount(0);
+    await expect(errorNotice).toHaveCount(0);
+    expect(requests).toHaveLength(2);
+    // The same history as the first request, with the regenerate trigger. An array in `toMatchObject`
+    // must match in length, so the user message is neither dropped nor doubled.
+    expect(requests[1]?.body).toMatchObject({
+      trigger: "regenerate-message",
+      messages: [{ role: "user", parts: [{ type: "text", text: "Hello" }] }],
+    });
+    expect(messagesOf(requests[1]?.body)).toEqual(messagesOf(requests[0]?.body));
+  });
+
+  test("the error text goes when a new message is sent after a failure (6.3)", async ({ page }) => {
+    const requests = await routeChat(page, (_request, index) =>
+      index === 0
+        ? { status: 500, body: LEAKED_DETAIL }
+        : { status: 200, body: sseReply(["Fine"]) },
+    );
+    await openChat(page);
+    const { messages, input, send, generating, errorNotice } = locators(page);
+
+    await input.fill("Hello");
+    await send.click();
+    await expect(errorNotice).toHaveCount(1);
+    // Sending is accepted again (6.1).
+    await expect(send).toBeEnabled();
+
+    await input.fill("Again");
+    await send.click();
+
+    await expect(messages).toHaveText([
+      message("You", "Hello"),
+      message("You", "Again"),
+      message("Assistant", "Fine"),
+    ]);
+    await expect(generating).toHaveCount(0);
+    await expect(errorNotice).toHaveCount(0);
+    expect(requests).toHaveLength(2);
+    expect(rolesOf(requests[1]?.body)).toEqual(["user", "user"]);
+  });
 });
 
 test.describe("with a reply that is held open (installStreamingChat)", () => {
@@ -328,12 +459,12 @@ test.describe("with a reply that is held open (installStreamingChat)", () => {
     await expect(stop).toBeDisabled();
   });
 
-  test("after Stop there is no error text, and sending is accepted again (4.3)", async ({
+  test("after Stop there is no error text, and sending and Regenerate are accepted again (4.3)", async ({
     page,
   }) => {
     const chat = await installStreamingChat(page);
     await openChat(page);
-    const { messages, input, send, stop, generating, errorNotice } = locators(page);
+    const { messages, input, send, stop, regenerate, generating, errorNotice } = locators(page);
 
     await input.fill("Hello");
     await send.click();
@@ -347,6 +478,7 @@ test.describe("with a reply that is held open (installStreamingChat)", () => {
     await expect(stop).toBeDisabled();
     await expect(generating).toHaveCount(0);
     await expect(send).toBeEnabled();
+    await expect(regenerate).toBeEnabled();
     await expect.poll(() => chat.wasAborted()).toBe(true);
     await afterRender(page);
     await expect(errorNotice).toHaveCount(0);
@@ -357,5 +489,214 @@ test.describe("with a reply that is held open (installStreamingChat)", () => {
     const second = await chat.waitForRequest(2);
     expect(rolesOf(second.body)).toEqual(["user", "assistant", "user"]);
     await expect(errorNotice).toHaveCount(0);
+  });
+
+  test("Regenerate is off with no user message and while responding, and on otherwise (5.1)", async ({
+    page,
+  }) => {
+    const chat = await installStreamingChat(page);
+    await openChat(page);
+    const { input, send, regenerate, generating } = locators(page);
+
+    // The status is `ready` here, but there is no user message yet, so there is nothing to regenerate.
+    await expect(regenerate).toBeVisible();
+    await expect(regenerate).toBeDisabled();
+
+    await input.fill("Hello");
+    await send.click();
+    await chat.waitForRequest(1);
+    // `submitted`: the request is out and no piece has arrived.
+    await expect(generating).toHaveCount(1);
+    await expect(regenerate).toBeDisabled();
+
+    // `streaming`: a piece has arrived and the reply is still open.
+    await startReply(chat, "Hi");
+    await expect(generating).toHaveCount(1);
+    await expect(regenerate).toBeDisabled();
+
+    // `ready` with a user message.
+    await endReply(chat);
+    await expect(generating).toHaveCount(0);
+    await expect(regenerate).toBeEnabled();
+  });
+
+  for (const ending of ["completes", "is stopped", "fails"] as const) {
+    test(`Regenerate removes the last assistant message and the next request omits it, when the reply ${ending} (5.2)`, async ({
+      page,
+    }) => {
+      const chat = await installStreamingChat(page);
+      await openChat(page);
+      const { messages, input, send, regenerate, generating } = locators(page);
+
+      await input.fill("Hello");
+      await send.click();
+      await chat.waitForRequest(1);
+      await startReply(chat, "Old answer");
+      await expect(messages).toHaveText([
+        message("You", "Hello"),
+        message("Assistant", "Old answer"),
+      ]);
+      await endOpenReply(page, chat, ending);
+      // Whatever the end, the text shown so far is kept until Regenerate is pressed.
+      await expect(messages).toHaveText([
+        message("You", "Hello"),
+        message("Assistant", "Old answer"),
+      ]);
+      await expect(regenerate).toBeEnabled();
+
+      await regenerate.click();
+
+      const second = await chat.waitForRequest(2);
+      await expect(messages).toHaveText([message("You", "Hello")]);
+      expect(second.body).toMatchObject({
+        trigger: "regenerate-message",
+        messages: [{ role: "user", parts: [{ type: "text", text: "Hello" }] }],
+      });
+      expect(rolesOf(second.body)).toEqual(["user"]);
+      expect(JSON.stringify(second.body)).not.toContain("Old answer");
+      expect(await chat.requestCount()).toBe(2);
+
+      // The new reply takes the place of the removed one.
+      await startReply(chat, "New answer");
+      await endReply(chat);
+      await expect(messages).toHaveText([
+        message("You", "Hello"),
+        message("Assistant", "New answer"),
+      ]);
+      await expect(generating).toHaveCount(0);
+    });
+  }
+
+  test("the regenerated reply takes the removed message's place and shows from the first piece (5.3)", async ({
+    page,
+  }) => {
+    const chat = await installStreamingChat(page);
+    await openChat(page);
+    const { messages, input, send, regenerate, generating } = locators(page);
+
+    await input.fill("First question");
+    await send.click();
+    await chat.waitForRequest(1);
+    await startReply(chat, "First answer");
+    await endReply(chat);
+    await expect(generating).toHaveCount(0);
+
+    await input.fill("Second question");
+    await send.click();
+    await chat.waitForRequest(2);
+    await startReply(chat, "Second answer");
+    await endReply(chat);
+    await expect(messages).toHaveText([
+      message("You", "First question"),
+      message("Assistant", "First answer"),
+      message("You", "Second question"),
+      message("Assistant", "Second answer"),
+    ]);
+    await expect(generating).toHaveCount(0);
+
+    await regenerate.click();
+    const third = await chat.waitForRequest(3);
+    // Only the last assistant message goes; the first turn stays, in the request and on the screen.
+    expect(rolesOf(third.body)).toEqual(["user", "assistant", "user"]);
+    await expect(messages).toHaveText([
+      message("You", "First question"),
+      message("Assistant", "First answer"),
+      message("You", "Second question"),
+    ]);
+
+    // The first piece shows at once, in the removed message's position, while the reply is open.
+    await startReply(chat, "Redo");
+    await expect(messages).toHaveText([
+      message("You", "First question"),
+      message("Assistant", "First answer"),
+      message("You", "Second question"),
+      message("Assistant", "Redo"),
+    ]);
+    await expect(generating).toHaveCount(1);
+    await chat.push({ type: "text-delta", id: TEXT_ID, delta: " again" });
+    await expect(messages).toHaveText([
+      message("You", "First question"),
+      message("Assistant", "First answer"),
+      message("You", "Second question"),
+      message("Assistant", "Redo again"),
+    ]);
+    await expect(generating).toHaveCount(1);
+
+    await endReply(chat);
+    await expect(generating).toHaveCount(0);
+    expect(await chat.requestCount()).toBe(3);
+  });
+
+  test("an error part keeps the text shown so far and shows the fixed error text and Regenerate (6.2, 6.6)", async ({
+    page,
+  }) => {
+    const chat = await installStreamingChat(page);
+    await openChat(page);
+    const { messages, input, send, regenerate, generating, errorNotice } = locators(page);
+
+    // No error text before there is an error.
+    await expect(errorNotice).toHaveCount(0);
+
+    await input.fill("Hello");
+    await send.click();
+    await chat.waitForRequest(1);
+    await startReply(chat, "Partial answer");
+    await expect(messages).toHaveText([
+      message("You", "Hello"),
+      message("Assistant", "Partial answer"),
+    ]);
+    // Positive control: the reply is open, and there is still no error text.
+    await expect(generating).toHaveCount(1);
+    await expect(errorNotice).toHaveCount(0);
+
+    // The stream says it failed, with text that the screen must not show.
+    await chat.push(streamError(LEAKED_DETAIL));
+
+    // `alert` is the role that assistive technology announces when the element appears (6.6).
+    await expect(errorNotice).toHaveCount(1);
+    await expect(errorNotice).toBeVisible();
+    await expect(errorNotice).toHaveText(ERROR_TEXT);
+    await expect(messages).toHaveText([
+      message("You", "Hello"),
+      message("Assistant", "Partial answer"),
+    ]);
+    await expect(generating).toHaveCount(0);
+    await expect(regenerate).toBeEnabled();
+    await expect(send).toBeEnabled();
+    await expect(page.locator("body")).not.toContainText(LEAKED_DETAIL);
+    expect(await chat.requestCount()).toBe(1);
+  });
+
+  test("the error text goes as soon as a new request starts, by sending or by Regenerate (6.3)", async ({
+    page,
+  }) => {
+    const chat = await installStreamingChat(page);
+    await openChat(page);
+    const { messages, input, send, regenerate, errorNotice } = locators(page);
+
+    await input.fill("Hello");
+    await send.click();
+    await chat.waitForRequest(1);
+    await startReply(chat, "Partial");
+    await chat.push(streamError(LEAKED_DETAIL));
+    await expect(errorNotice).toHaveCount(1);
+
+    // Send: the error text is gone while the new reply is still open and has sent nothing.
+    await input.fill("Again");
+    await send.click();
+    await chat.waitForRequest(2);
+    await expect(errorNotice).toHaveCount(0);
+    await expect(messages).toHaveCount(3);
+
+    // The error text can come back, and Regenerate removes it the same way.
+    await startReply(chat, "Partial again");
+    await chat.push(streamError(LEAKED_DETAIL));
+    await expect(errorNotice).toHaveCount(1);
+    await expect(regenerate).toBeEnabled();
+
+    await regenerate.click();
+    await chat.waitForRequest(3);
+    await expect(errorNotice).toHaveCount(0);
+    expect(await chat.requestCount()).toBe(3);
   });
 });
