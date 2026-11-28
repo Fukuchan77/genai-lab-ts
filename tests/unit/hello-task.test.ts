@@ -432,7 +432,8 @@ const CONSTANT_KINDS = new Set<SyntaxKind>([
 ]);
 const SAFE_CONSTANTS: Readonly<Record<string, readonly string[]>> = {
   PULL_COMMAND: ["MODEL_ID"],
-  MODEL_ID: ["MODEL_ALLOWLIST"],
+  // The model ID comes from ollama.ts (spec 003, 7.2) or, in the stage-2 form, from the allowlist directly.
+  MODEL_ID: ["MODEL_ALLOWLIST", "OLLAMA_MODEL_ID"],
 };
 
 function constantLeaks(file: SourceFile, leaks: Set<string>): void {
@@ -620,8 +621,11 @@ describe("scripts/hello.ts, read as text only (5.3, 5.7, 6.8)", () => {
   });
 });
 
+// The real script takes the model ID from `ollama.ts` (spec 003, 7.2); where that ID comes from is checked in
+// chat-contract.test.ts. The older form, taken from the allowlist directly (docs/stages/2-llm-call-basics.md,
+// "プロバイダを変える方法"), stays allowed: the two controls near the end of this file cover both.
 const STANDARD_CONSTANTS = [
-  "const MODEL_ID = MODEL_ALLOWLIST.ollama[0];",
+  "const MODEL_ID = OLLAMA_MODEL_ID;",
   "const PULL_COMMAND = `ollama pull #{MODEL_ID}`;",
 ].join("\n");
 const STANDARD_TAIL = [
@@ -960,6 +964,25 @@ describe("the explain() check refuses leaks (5.7, 6.7)", () => {
     expect(
       explainLeaks(explainSource("return error.name;").replace("(error:", "(problem:")),
     ).toContain("explain() must take exactly one parameter named error");
+  });
+
+  it.each([
+    ["the model ID that ollama.ts exports", "OLLAMA_MODEL_ID"],
+    ["an entry of the allowlist", "MODEL_ALLOWLIST.ollama[0]"],
+  ])("accepts a MODEL_ID taken from %s (control)", (_name, initializer) => {
+    const constants = `const MODEL_ID = ${initializer};\nconst PULL_COMMAND = \`ollama pull #{MODEL_ID}\`;`;
+    expect(explainLeaks(explainSource("return error.name;", { constants }))).toEqual([]);
+  });
+
+  it.each([
+    ["the model ID plus the prompt", "OLLAMA_MODEL_ID + PROMPT"],
+    ["a call on the model ID", "String(OLLAMA_MODEL_ID)"],
+    ["a name that is not allowed", "SYSTEM"],
+  ])("refuses a MODEL_ID built from %s", (_name, initializer) => {
+    const constants = `const MODEL_ID = ${initializer};\nconst PULL_COMMAND = \`ollama pull #{MODEL_ID}\`;`;
+    expect(explainLeaks(explainSource("return error.name;", { constants }))).toContain(
+      "constant not safe: MODEL_ID",
+    );
   });
 
   it("accepts the shape of the real function, and a rename of its locals (control)", () => {

@@ -3,23 +3,18 @@
 //
 // The script is read top to bottom: constants, the model, the call, then what to print.
 // Only erasable syntax and `import type`, because Node runs this file with its type stripping.
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { APICallError } from "ai";
 import { CallConfigError, CallFailedError, callModel } from "../src/lib/ai/basics.ts";
-import { MODEL_ALLOWLIST } from "../src/lib/ai/model-allowlist.ts";
+import { createOllamaModel, OLLAMA_MODEL_ID } from "../src/lib/ai/ollama.ts";
 
-// Ollama's OpenAI-compatible API on this machine (Ollama's documentation lists this address).
-// Nothing is read from the environment, so the script behaves the same on every machine.
-const OLLAMA_BASE_URL = "http://localhost:11434/v1";
-
-// The model comes from the allowlist, so a model ID is never typed here.
-const MODEL_ID = MODEL_ALLOWLIST.ollama[0];
+// The model ID comes from the allowlist through ollama.ts, so a model ID is never typed here.
+const MODEL_ID = OLLAMA_MODEL_ID;
 
 const SYSTEM = "You are a concise assistant.";
 const PROMPT = "Say hello in one short sentence.";
 
 // To use another provider, replace this line and its import (see docs/stages/2-llm-call-basics.md).
-const model = createOpenAICompatible({ name: "ollama", baseURL: OLLAMA_BASE_URL })(MODEL_ID);
+const model = createOllamaModel();
 
 /** The model ID is allowlisted, so it is safe to print in the commands below. */
 const PULL_COMMAND = `ollama pull ${MODEL_ID}`;
