@@ -1,12 +1,12 @@
-// Placeholder for stage 1. It is a React Server Component and calls no AI. The chat UI arrives in
-// stage 3 (spec 003).
+import { Chat } from "./chat";
+
+// A React Server Component: it calls no AI and reads no environment variable. Only `<Chat />` is a
+// client component (spec 003, 3.8).
 export default function HomePage() {
   return (
     <main>
-      <h1>genai-lab-ts</h1>
-      <p>
-        Stage 1 (development environment and gates) is in place. The chat UI is added in stage 3.
-      </p>
+      <h1 className="p-4 text-2xl font-semibold">genai-lab-ts</h1>
+      <Chat />
     </main>
   );
 }

@@ -1,0 +1,73 @@
+"use client";
+
+import { useChat } from "@ai-sdk/react";
+import { type FormEvent, useState } from "react";
+
+/**
+ * The chat screen (spec 003, plan C6). The one client component of the app (3.8): it holds the input
+ * text and calls `useChat`, which owns the conversation in browser memory only (3.9). It imports no
+ * server-only module. The elements and their names follow the table "チャット画面の要素" in plan.md,
+ * which the E2E tests use to find them by role and name.
+ */
+export function Chat() {
+  const { messages, status, sendMessage, stop } = useChat();
+  const [input, setInput] = useState("");
+
+  const isResponding = status === "submitted" || status === "streaming";
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void sendMessage({ text: input });
+  }
+
+  return (
+    <section className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">
+      <ul aria-label="Conversation" className="flex flex-col gap-3">
+        {messages.map((message) => (
+          <li key={message.id} className="rounded border border-neutral-300 p-3">
+            <strong className="block text-sm">
+              {message.role === "user" ? "You" : "Assistant"}
+            </strong>
+            {message.parts.map((part, index) =>
+              part.type === "text" ? (
+                // A part has no id of its own; the text parts of one message keep their order.
+                // biome-ignore lint/suspicious/noArrayIndexKey: parts are append-only within a message
+                <p key={index} className="whitespace-pre-wrap">
+                  {part.text}
+                </p>
+              ) : null,
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {/* The element is always rendered: a live region added later may not be announced (3.7). */}
+      <output aria-live="polite" className="min-h-6 text-sm text-neutral-600">
+        {isResponding ? "Generating…" : ""}
+      </output>
+
+      <form onSubmit={handleSubmit} className="flex gap-2">
+        <input
+          type="text"
+          aria-label="Message"
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          className="flex-1 rounded border border-neutral-400 px-3 py-2"
+        />
+        <button type="submit" className="rounded bg-neutral-900 px-4 py-2 text-white">
+          Send
+        </button>
+        <button
+          type="button"
+          disabled={!isResponding}
+          onClick={() => {
+            void stop();
+          }}
+          className="rounded border border-neutral-400 px-4 py-2 disabled:opacity-50"
+        >
+          Stop
+        </button>
+      </form>
+    </section>
+  );
+}
