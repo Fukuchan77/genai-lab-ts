@@ -14,10 +14,18 @@ export function Chat() {
   const [input, setInput] = useState("");
 
   const isResponding = status === "submitted" || status === "streaming";
+  // A new message is accepted only when no response is in progress (3.6). After a failure the screen
+  // accepts one again.
+  const canSend = status === "ready" || status === "error";
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // Enter submits the form too, so the guard lives here and not only on the Send button (3.6).
+    if (!canSend) return;
+    // Blank input sends nothing and leaves the list alone (3.5). The text itself is sent as typed.
+    if (input.trim() === "") return;
     void sendMessage({ text: input });
+    setInput("");
   }
 
   return (
@@ -54,7 +62,11 @@ export function Chat() {
           onChange={(event) => setInput(event.target.value)}
           className="flex-1 rounded border border-neutral-400 px-3 py-2"
         />
-        <button type="submit" className="rounded bg-neutral-900 px-4 py-2 text-white">
+        <button
+          type="submit"
+          disabled={!canSend}
+          className="rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-50"
+        >
           Send
         </button>
         <button
