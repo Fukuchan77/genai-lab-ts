@@ -358,7 +358,7 @@ _Traces:_ REQ-002, REQ-003, REQ-004, REQ-007, REQ-008, DES-3.5, DES-3.6, DES-3.7
   _Depends:_ 4.1
   _Requirements:_ 7.6, 7.7, 8.5, 8.6
   _Traces:_ REQ-007, REQ-008, DES-3.7, DES-3.8
-- [ ] 5.2 (P) ルートの形の検査を先に書き、`POST /api/chat` を作る
+- [x] 5.2 (P) ルートの形の検査を先に書き、`POST /api/chat` を作る
   - RED: `tests/unit/chat-contract.test.ts` に、`src/app/api/chat/route.ts` が `POST` だけを export し、本体が
     `return handleChatRequest(request, createOllamaModel());` の 1 文で、import が `chat.ts` の `handleChatRequest` と
     `ollama.ts` の `createOllamaModel` だけであること（7.1。構文木で確かめる）、モデル ID の文字列と環境変数の読み取り
@@ -380,8 +380,7 @@ _Traces:_ REQ-002, REQ-003, REQ-004, REQ-007, REQ-008, DES-3.5, DES-3.6, DES-3.7
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after
-completing this major task. -->
+- 5.2: `route.ts` の形は構文木で検査する（`POST` だけの export、1 文の本体、import 2 つ、モデル ID と環境変数なし）。`"use client"` の走査も構文木から読むので、コメントや文字列定数は数えない。`@/` の別名で import する。コミット `4da1f5e`（統合 `9337e8e`）。
 
 ---
 
@@ -457,7 +456,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-3.6, DES-3.8
   _Depends:_ 6.1
   _Requirements:_ 3.1, 3.3, 3.4, 3.5, 3.6, 3.7, 3.9, 4.1, 4.3, 8.3, 8.5
   _Traces:_ REQ-003, REQ-004, REQ-008, DES-3.6, DES-3.8
-- [ ] 6.3 (P) 再生成と失敗の表示の E2E を先に書き、Regenerate と定型のエラー文を作る
+- [x] 6.3 (P) 再生成と失敗の表示の E2E を先に書き、Regenerate と定型のエラー文を作る
   - RED: `tests/e2e/chat.spec.ts` に次を足す。定型のエラー文は `getByRole("alert").filter({ hasText: "The response
     could not be generated." })` で探す（`{ name }` で探すと否定の検査が空振りする。plan レビュー r2 M1）。
     - `installStreamingChat`: 5.1（Regenerate は応答中と、利用者のメッセージがないときに無効で、それ以外で有効）、
@@ -482,6 +481,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-3.6, DES-3.8
 ### Implementation Notes
 
 - 6.1: 応答中の表示は `<output aria-live="polite">`（役割 `status`）。Stop は `stop()` を呼び、モックの `wasAborted()` で確かめる（見た目だけの停止は通らない）。`placeholder.smoke.spec.ts` は `chat-streaming.smoke.spec.ts` に置き換えた。コミット `dfd1128`（統合 `33f0e26`）。
+- 6.3: Regenerate は `status` が `ready` か `error` で利用者のメッセージがあるときだけ有効。定型のエラー文は `chat.tsx` の定数で、`error.message` は描かない（失敗の本文 `SECRET-FAILURE-DETAIL` が画面に出ないことも検査）。コミット `802d3a3`（統合 `fb2cfc3`）。
 
 ---
 

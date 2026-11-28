@@ -83,3 +83,22 @@ The Codex review of wave 3 (`.sdd/reviews/003-streaming-ui-wave3-codex.md`) retu
 - Stability: `chat.spec.ts --repeat-each=5` → 45 passed.
 - Second Codex review (`.sdd/reviews/003-streaming-ui-6.2-fix-codex.md`): APPROVE, no findings.
 - Gate: `mise run verify` → exit 0, 546 unit tests, `@smoke` 2 passed. `mise run e2e:all` → 11 passed.
+
+## Wave 4 (tasks 5.2, 6.3) — 2026-11-28
+
+### Task 5.2 — Test Evidence
+
+- RED: 5 of the new checks failed (`src/app/api/chat/route.ts must exist`); the `"use client"` scan passed from the start, as the task expects.
+- PROVE: 7 breaks in `route.ts` (`"use client"`, a model ID string, `process.env`, a second export `GET`, an extra import, an extra statement, `request.clone()`) each fail the matching check; `route.ts` was restored identical.
+- Worker gate: `check`, `typecheck`, `check:model-ids`, `check:secrets` exit 0; `test` 625 passed.
+- Commit `4da1f5e`, merge `9337e8e`.
+
+### Task 6.3 — Test Evidence
+
+- RED: `chat.spec.ts` 12 failed, 8 passed against the old `chat.tsx` (Regenerate not found; alert count 0).
+- PROVE: 8 breaks in `chat.tsx` (no-op `regenerate()`, no user-message rule, enabled while responding, `ready` only, alert always shown, no `role`, renders `error.message`, never shown) each fail 1 to 7 tests; `chat.tsx` was restored identical.
+- Commit `802d3a3`, merge `fb2cfc3`.
+
+### Integration gate (wave 4)
+
+- `mise run verify` → exit 0, 625 unit tests, `@smoke` 2 passed. `mise run e2e:all` → 22 passed.
