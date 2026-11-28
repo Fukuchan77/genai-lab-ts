@@ -3,8 +3,11 @@
 // The model is an argument: this file never builds a provider or a model (spec 003, 1.1).
 import "server-only";
 import {
+  AISDKError,
+  APICallError,
   convertToModelMessages,
   createUIMessageStreamResponse,
+  RetryError,
   streamText,
   toUIMessageStream,
 } from "ai";
@@ -27,11 +30,23 @@ export interface StreamChatOptions {
 }
 
 /**
- * The kind of a failure for the log: an Error's name, or the `typeof` of anything else. The message, the
- * cause, and the request are never read, because they can hold the prompt and the provider's address (6.5).
+ * The kinds that the log may name, most specific first. A kind is decided by what the error is
+ * (`instanceof`, or the SDK's own marker), never by its `name`, `message`, or `cause`: those are data from
+ * outside and can hold the prompt, the system text, or the provider's address (6.5).
  */
+const FAILURE_KINDS: ReadonlyArray<readonly [isKind: (error: unknown) => boolean, kind: string]> = [
+  [(error) => APICallError.isInstance(error), "AI_APICallError"],
+  [(error) => RetryError.isInstance(error), "AI_RetryError"],
+  [(error) => AISDKError.isInstance(error), "AI_SDKError"],
+  [(error) => error instanceof TypeError, "TypeError"],
+  [(error) => error instanceof RangeError, "RangeError"],
+  [(error) => error instanceof SyntaxError, "SyntaxError"],
+  [(error) => error instanceof Error, "Error"],
+];
+
+/** A fixed word for the log: one of `FAILURE_KINDS`, or the `typeof` of anything that is not an Error. */
 function failureKind(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
+  return FAILURE_KINDS.find(([isKind]) => isKind(error))?.[1] ?? typeof error;
 }
 
 /**

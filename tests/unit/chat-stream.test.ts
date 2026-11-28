@@ -81,9 +81,13 @@ function modelAnswering(parts: readonly ModelPart[]): MockLanguageModelV4 {
 /** A model whose stream the test moves one part at a time. */
 function controlledModel() {
   let controller: ReadableStreamDefaultController<ModelPart> | undefined;
+  let cancelled = false;
   const stream = new ReadableStream<ModelPart>({
     start(started) {
       controller = started;
+    },
+    cancel() {
+      cancelled = true;
     },
   });
   const model = new MockLanguageModelV4({ doStream: async () => ({ stream }) });
@@ -92,22 +96,27 @@ function controlledModel() {
   const push = (...parts: ModelPart[]): void => {
     for (const part of parts) controller?.enqueue(part);
   };
-  /** Like `push`, but a cancelled stream is not an error: nothing more can reach the SDK. */
+  /**
+   * Like `push`, but only a stream that the SDK cancelled may refuse the parts: nothing more can reach it.
+   * Any other failure is a bug of the test or of the code under test and is rethrown.
+   */
   const tryPush = (...parts: ModelPart[]): void => {
     try {
       push(...parts);
-    } catch {
-      // The SDK cancelled the stream after the abort, so the parts are dropped on purpose.
+    } catch (error) {
+      if (!cancelled) throw error;
     }
   };
   const tryClose = (): void => {
     try {
       controller?.close();
-    } catch {
-      // Already closed or cancelled.
+    } catch (error) {
+      if (!cancelled) throw error;
     }
   };
-  return { model, push, tryPush, tryClose };
+  /** True once the SDK has cancelled the model's stream, which it does after an abort. */
+  const wasCancelled = (): boolean => cancelled;
+  return { model, push, tryPush, tryClose, wasCancelled };
 }
 
 /** An error the SDK does not retry. Its message, address, and request body all hold secrets. */
@@ -455,6 +464,36 @@ describe("an abort signal reaches the model and stops the text (4.5)", PER_TEST_
   });
 });
 
+describe("an abort before any text arrived (4.5)", PER_TEST_TIMEOUT, () => {
+  it("sends no text part when the signal fires before the model produced anything", async () => {
+    const mock = controlledModel();
+    const controller = new AbortController();
+    const response = await streamChat(mock.model, {
+      messages: [user("u1", "Hello")],
+      abortSignal: controller.signal,
+    });
+    const sse = incrementalReader(response);
+
+    controller.abort();
+    // The model starts producing only now, as a slow provider may. Whatever reaches the response is a leak.
+    mock.tryPush(TEXT_START, delta("late"), TEXT_END, FINISH);
+    mock.tryClose();
+    await sse.readToEnd();
+
+    // The SDK cancelled the model's stream, so the producer saw a real cancellation, not some other failure.
+    expect(mock.wasCancelled(), "the SDK must cancel the model's stream").toBe(true);
+    expect(deltasOf(sse.events)).toEqual([]);
+    for (const textPart of ["text-start", "text-delta", "text-end"]) {
+      expect(typesOf(sse.events), `${textPart} must not be sent after the abort`).not.toContain(
+        textPart,
+      );
+    }
+    // A model call that was made got a signal that had already fired.
+    const received = mock.model.doStreamCalls[0]?.abortSignal;
+    if (received !== undefined) expect(received.aborted).toBe(true);
+  });
+});
+
 describe("a failed model call (6.4)", PER_TEST_TIMEOUT, () => {
   it("answers with the fixed error text and nothing of the error, the address, or the prompt", async () => {
     const model = new MockLanguageModelV4({
@@ -538,6 +577,25 @@ describe("what the server logs on a failure (6.5)", PER_TEST_TIMEOUT, () => {
 
     expect(logged.calls()).toEqual([["error", [`chat stream failed: ${expectedKind}`]]]);
   });
+
+  it.each([
+    ["a plain Error", () => new Error("x"), "Error"],
+    ["a TypeError", () => new TypeError("x"), "TypeError"],
+    ["an SDK error", () => fatalError(), "AI_APICallError"],
+  ])(
+    "logs a fixed kind, never the name the provider put on %s",
+    async (_label, make, expectedKind) => {
+      const failure = make();
+      // `name` is data from outside. It may hold the prompt, the system text, or the provider's address.
+      failure.name = `${PROMPT_MARKER} ${CHAT_SYSTEM}`;
+      const model = modelAnswering([TEXT_START, { type: "error", error: failure }]);
+      const logged = captureConsole();
+
+      await readAll(await streamChat(model, { messages: [user("u1", PROMPT_MARKER)] }));
+
+      expect(logged.calls()).toEqual([["error", [`chat stream failed: ${expectedKind}`]]]);
+    },
+  );
 
   it("logs the name of the retry error once, after the SDK's default retries (research.md R5)", async () => {
     vi.useFakeTimers();
