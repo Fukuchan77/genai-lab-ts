@@ -35,17 +35,26 @@ function locators(page: Page) {
 
 /**
  * Opens the page and waits until React has hydrated the form: a click before that would submit the
- * form natively and reload the page. React marks each hydrated DOM node with a `__reactProps$` key.
+ * form natively and reload the page.
  */
 async function openChat(page: Page): Promise<void> {
   await page.goto("/");
   await waitForHydration(page);
 }
 
+/**
+ * Polls with a cancelable `submit` event on the (empty) form. Once React has hydrated, `handleSubmit`
+ * calls `preventDefault()` first and then returns on the blank input, so nothing is sent; before
+ * hydration nothing handles the event, `defaultPrevented` stays false, and a synthetic event never
+ * submits the form natively. This relies on the form's behavior, not on React internals.
+ */
 function waitForHydration(page: Page): Promise<unknown> {
   return page.waitForFunction(() => {
     const form = document.querySelector("form");
-    return form !== null && Object.keys(form).some((key) => key.startsWith("__reactProps$"));
+    if (form === null) return false;
+    const probe = new Event("submit", { bubbles: true, cancelable: true });
+    form.dispatchEvent(probe);
+    return probe.defaultPrevented;
   });
 }
 

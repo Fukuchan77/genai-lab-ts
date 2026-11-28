@@ -72,3 +72,14 @@ Run with `/sdd-fleet` (3 workers, merged `--no-ff` in order 4.2, 5.1, 6.2; no co
 
 - `mise run verify` → exit 0, 546 unit tests, `@smoke` 2 passed. `mise run e2e:all` → 11 passed.
 - Port 3100 collided between concurrent workers; each retried without killing any process.
+
+## Wave 3 follow-up (task 6.2) — 2026-11-28
+
+The Codex review of wave 3 (`.sdd/reviews/003-streaming-ui-wave3-codex.md`) returned APPROVE_WITH_NOTES with one LOW finding, adjudicated as standing: the E2E hydration wait read React's private `__reactProps$` key. Fixed with `/sdd-impl 003-streaming-ui 6.2`.
+
+- RED: not applicable as a failing-first test. This is a refactor of a test helper, and the old wait already passed. The behavioral check is the PROVE below.
+- GREEN: `waitForHydration` dispatches a cancelable `submit` event on the form and waits until `defaultPrevented` is true. After hydration `handleSubmit` calls `preventDefault()` first and returns on blank input, so the probe sends nothing; before hydration nothing handles the event, and a synthetic event never submits the form natively.
+- PROVE: removing `event.preventDefault()` from `handleSubmit` makes the wait time out (`page.waitForFunction: Test timeout of 8000ms exceeded`) in the reload test. `chat.tsx` was restored byte-identical (`cmp`).
+- Stability: `chat.spec.ts --repeat-each=5` → 45 passed.
+- Second Codex review (`.sdd/reviews/003-streaming-ui-6.2-fix-codex.md`): APPROVE, no findings.
+- Gate: `mise run verify` → exit 0, 546 unit tests, `@smoke` 2 passed. `mise run e2e:all` → 11 passed.
