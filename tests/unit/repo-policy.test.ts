@@ -436,17 +436,44 @@ describe("repo policy", { timeout: 120_000 }, () => {
     });
   });
 
-  describe("placeholder page", () => {
+  describe("chat page (stage 3)", () => {
     const pages = ["src/app/page.tsx", "src/app/layout.tsx"];
+    const CLIENT_DIRECTIVE = /^\s*["']use client["']/m;
 
-    it.each(pages)("%s is a Server Component with no client directive (9.2)", (path) => {
-      expect(readText(path)).not.toMatch(/^\s*["']use client["']/m);
+    /** Source files under src/, listed by git so that ignored build output is skipped. */
+    function sourceFiles(): string[] {
+      const result = git([
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
+        "--",
+        "src",
+      ]);
+      expectGateSuccess(result);
+      return result.stdout.split("\0").filter((file) => /\.[cm]?[jt]sx?$/.test(file));
+    }
+
+    it.each(pages)("%s is a Server Component with no client directive (3.8, 9.2)", (path) => {
+      expect(readText(path)).not.toMatch(CLIENT_DIRECTIVE);
     });
 
     it.each(pages)("%s does not call AI or read the environment (9.1)", (path) => {
       const source = readText(path);
       expect(source).not.toContain("process.env");
       expect(source).not.toMatch(/from\s+["'](ai|@ai-sdk\/[^"']*)["']/);
+    });
+
+    it("renders the chat screen as a child of the page, in the Server Component (3.8)", () => {
+      expect(readText("src/app/page.tsx")).toContain("<Chat />");
+    });
+
+    it('has "use client" in src/app/chat.tsx and in no other file under src/ (3.8)', () => {
+      const files = sourceFiles();
+      expect(files, "git must list the source files").toContain("src/app/chat.tsx");
+      const withDirective = files.filter((file) => CLIENT_DIRECTIVE.test(readText(file)));
+      expect(withDirective).toEqual(["src/app/chat.tsx"]);
     });
   });
 

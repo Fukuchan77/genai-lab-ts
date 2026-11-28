@@ -67,8 +67,9 @@ describe("gate self-check: Playwright", { timeout: 120_000 }, () => {
     const listed = runNested([...base, "--list"]);
     expectGateSuccess(listed);
     const listing = `${listed.stdout}${listed.stderr}`;
-    expect(listing).toContain("placeholder.smoke.spec.ts");
+    expect(listing).toContain("chat-streaming.smoke.spec.ts");
     expect(listing).toContain("network-guard.smoke.spec.ts");
+    expect(listing).not.toContain("placeholder.smoke.spec.ts");
     // pre-push runs these; the budget is one or two smoke tests (plan D5).
     expect(listing).toMatch(/Total: 2 tests in 2 files/);
   });
