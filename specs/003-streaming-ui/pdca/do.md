@@ -26,3 +26,20 @@ Each task ran in its own worktree (`sdd-fleet-worker`) and was merged with `--no
 ### Codex cross-review (wave 1)
 
 - `.sdd/reviews/003-streaming-ui-wave1-codex.md`: REQUEST_CHANGES, one MEDIUM finding (no positive control for a mocked `/api/chat`). Adjudicated as stands; fixed by (f-4). Reproduced: the (f-1)–(f-3) set had no pass-side check.
+
+## Wave 2 follow-up (task 4.1) — 2026-11-28
+
+The Codex review of wave 2 (`.sdd/reviews/003-streaming-ui-wave2-codex.md`) returned REQUEST_CHANGES with three findings, all adjudicated as standing. They were fixed with `/sdd-impl 003-streaming-ui 4.1`, tests first.
+
+- RED: `logs a fixed kind, never the name the provider put on a plain Error / a TypeError` failed because `failureKind` returned `error.name`.
+- GREEN: `failureKind` now maps by `instanceof` and the SDK's `isInstance` markers to a fixed set of words (`FAILURE_KINDS`); it never reads `name`, `message`, or `cause` (6.5).
+- Test fixes: `tryPush`/`tryClose` rethrow unless the SDK actually cancelled the stream (`wasCancelled`); a new test aborts before the model produces anything and checks that no `text-start`, `text-delta`, or `text-end` part is sent (4.5).
+- PROVE: logging `error.name` again fails 3 tests; dropping `abortSignal` fails 3 tests; closing the stream before `tryPush` makes the helper rethrow `Invalid state: Controller is already closed`; removing the abort from the new test fails with `the SDK must cancel the model's stream`; injecting a `text-end` fails the stream-shape test. All files restored byte-identical.
+- Second Codex review (`.sdd/reviews/003-streaming-ui-4.1-fix-codex.md`): one LOW (`text-end` leak not asserted), fixed the same way.
+- Gate: `mise run verify` → 469 unit tests passed, `@smoke` 2 passed.
+
+### Ship record (wave 2: tasks 1.2, 4.1, 6.1)
+
+- Validation: GO after the follow-up above. Boundaries respected; PROVE evidence exists for each task (1.2: removing `turbopack.rules` shrinks the CSS and drops `.min-h-screen`; 4.1: 16 breaks; 6.1: Stop and `"use client"` breaks).
+- Design sync (judgment, decided by the user: "recommended"): the log kind is a fixed word chosen from the error's type, not `error.name`. `plan.md` (2 places), `tasks.md` (2 places) and `research.md` (2 places) now say so. The earlier experiment record in research.md (I-5) is kept as observed.
+- Gate: `mise run verify` → 469 unit tests, `@smoke` 2 passed.

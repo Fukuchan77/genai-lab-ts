@@ -20,16 +20,16 @@ tasks.md のタスク番号（サブタスクを持たない major タスクは 
 
 | Requirement | Design | Task | Test | Commit |
 |-------------|--------|------|------|--------|
-| REQ-001 | DES-3.2, DES-3.3, DES-3.4, DES-3.8 | T-3, T-4.1 | chat-contract.test.ts（7.2・7.1 の構文検査） | a6caf5c |
-| REQ-002 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8, DES-3.9, DES-3.10 | T-4.1, T-4.2, T-5.2, T-7 |  |  |
-| REQ-003 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8 | T-4.2, T-5.2, T-6.1, T-6.2 |  |  |
-| REQ-004 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8, DES-3.9, DES-3.10 | T-4.1, T-4.2, T-5.2, T-6.1, T-6.2, T-6.3, T-7 |  |  |
+| REQ-001 | DES-3.2, DES-3.3, DES-3.4, DES-3.8 | T-3, T-4.1 | chat-contract.test.ts（7.2・7.1 の構文検査）、chat-stream.test.ts | a6caf5c, 7e26398 |
+| REQ-002 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8, DES-3.9, DES-3.10 | T-4.1, T-4.2, T-5.2, T-7 | chat-stream.test.ts | 7e26398 |
+| REQ-003 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8 | T-4.2, T-5.2, T-6.1, T-6.2 | chat-streaming.smoke.spec.ts | dfd1128 |
+| REQ-004 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8, DES-3.9, DES-3.10 | T-4.1, T-4.2, T-5.2, T-6.1, T-6.2, T-6.3, T-7 | chat-stream.test.ts、chat-streaming.smoke.spec.ts | 7e26398, dfd1128 |
 | REQ-005 | DES-3.3, DES-3.4, DES-3.6, DES-3.8 | T-4.2, T-6.3 |  |  |
-| REQ-006 | DES-3.3, DES-3.4, DES-3.6, DES-3.8 | T-4.1, T-6.3 |  |  |
-| REQ-007 | DES-3.2, DES-3.5, DES-3.6, DES-3.7, DES-3.8, DES-3.9, DES-3.10 | T-2, T-3, T-5.1, T-5.2, T-7, T-8, T-10.2 | gate-self-check (f-1)〜(f-4)、chat-contract.test.ts、repo-policy.test.ts | 8737713, 76f9468, a6caf5c |
-| REQ-008 | DES-3.2, DES-3.3, DES-3.4, DES-3.6, DES-3.7, DES-3.8, DES-3.10 | T-2, T-3, T-4.1, T-4.2, T-5.1, T-6.1, T-6.2, T-6.3, T-10.1, T-10.2 | gate-self-check (f-1)〜(f-4)、chat-contract.test.ts | 8737713, 76f9468, a6caf5c |
+| REQ-006 | DES-3.3, DES-3.4, DES-3.6, DES-3.8 | T-4.1, T-6.3 | chat-stream.test.ts | 7e26398 |
+| REQ-007 | DES-3.2, DES-3.5, DES-3.6, DES-3.7, DES-3.8, DES-3.9, DES-3.10 | T-2, T-3, T-5.1, T-5.2, T-7, T-8, T-10.2 | gate-self-check (f-1)〜(f-4)、chat-contract.test.ts、repo-policy.test.ts、chat-streaming.smoke.spec.ts | 8737713, 76f9468, a6caf5c, dfd1128 |
+| REQ-008 | DES-3.2, DES-3.3, DES-3.4, DES-3.6, DES-3.7, DES-3.8, DES-3.10 | T-2, T-3, T-4.1, T-4.2, T-5.1, T-6.1, T-6.2, T-6.3, T-10.1, T-10.2 | gate-self-check (f-1)〜(f-4)、chat-contract.test.ts、chat-stream.test.ts、chat-streaming.smoke.spec.ts | 8737713, 76f9468, a6caf5c, 7e26398, dfd1128 |
 | REQ-009 | DES-3.9 | T-8 |  |  |
-| REQ-010 | DES-3.1, DES-3.6, DES-3.8, DES-3.10 | T-1.1, T-1.2, T-9.1, T-9.2, T-10.2 | repo-policy.test.ts（10.2・10.3・10.4） | a50b39d |
+| REQ-010 | DES-3.1, DES-3.6, DES-3.8, DES-3.10 | T-1.1, T-1.2, T-9.1, T-9.2, T-10.2 | repo-policy.test.ts（10.2・10.3・10.4）、research.md R-6（Tailwind の CSS 生成の実行記録） | a50b39d, 3e53ed1 |
 
 ## Gaps
 

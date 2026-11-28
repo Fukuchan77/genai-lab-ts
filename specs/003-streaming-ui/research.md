@@ -94,8 +94,8 @@ API は full discovery の手順で確かめた。前提の分析は [gap-analys
 - **Evidence**: 実験 `exp/e1.mjs` の出力（2、`onError=false` と `onError=true`）。
   `07-reference/01-ai-sdk-core/02-stream-text.mdx` の `toUIMessageStream` の `onError` の説明（既定は
   `() => "An error occurred."`）。
-- **設計への帰結**: ストリーミング関数は `streamText` の `onError` を必ず渡し、失敗の種類（`error.name`）だけを
-  出す。`toUIMessageStream` の `onError` も明示して、ラボが決めた固定の文を返す（ADR-5）。
+- **設計への帰結**: ストリーミング関数は `streamText` の `onError` を必ず渡し、失敗の種類だけを出す。種類は型から決めた固定の語にする（`error.name` は
+  プロバイダーが書き換えられるデータなので読まない。wave 2 の Codex レビューで判明）。`toUIMessageStream` の `onError` も明示して、ラボが決めた固定の文を返す（ADR-5）。
 
 ### I-6 中断の伝わり方（4.4、4.5）
 
@@ -322,7 +322,7 @@ API は full discovery の手順で確かめた。前提の分析は [gap-analys
   `console.error` に出す。
 - **Decision**: `chat.ts` は固定の system 文 `CHAT_SYSTEM` を export し、`streamText` の `instructions` に渡す
   （段 2 と同じく `system` ではなく `instructions`。steering tech.md）。`streamText` の `onError` は
-  `console.error` に `chat stream failed: <error.name>` だけを出す。`toUIMessageStream` の `onError` は
+  `console.error` に `chat stream failed: <種類>` だけを出す（種類は型から決めた固定の語。`error.name` は読まない）。`toUIMessageStream` の `onError` は
   `CHAT_STREAM_ERROR_TEXT`（`"The response could not be generated."`）を返す。`handleChatRequest` は何もログに
   出さない。
 - **Alternatives**: ログを一切出さない（開発者が失敗に気づけない。6.5 は種類を出すことを妨げない）。

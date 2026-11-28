@@ -415,7 +415,7 @@ export function handleChatRequest(request: Request, model: ModelObject): Promise
 | `streamText` | `instructions` | `CHAT_SYSTEM` |
 | `streamText` | `messages` | `await convertToModelMessages(options.messages)` |
 | `streamText` | `abortSignal` | `options.abortSignal` |
-| `streamText` | `onError` | `console.error` に `chat stream failed: <error.name>`（`error` が `Error` でなければ `typeof`）だけ |
+| `streamText` | `onError` | `console.error` に `chat stream failed: <種類>`（種類は `error` の型から決めた固定の語で、`error.name`・`message`・`cause` は読まない。`Error` でなければ `typeof`）だけ |
 | `toUIMessageStream` | `stream` | `result.stream` |
 | `toUIMessageStream` | `onError` | `() => CHAT_STREAM_ERROR_TEXT` |
 | 変換 | — | `toUIMessageStream` の出力を `TransformStream` に通し、`type === "start-step"` の部品だけを捨てる（ADR-3） |
@@ -573,7 +573,7 @@ README の setup 手順の節は変えない（`docs-structure.test.ts` が検�
 - E2E でモックの当たらない `/api/chat` → ガードが abort し、teardown でテストを落とす（7.7、8.8、ADR-11）
 - 400 の本文は `{ error }` だけで、要求のテキストを含まない（2.8）
 - モデルへの接続の失敗・生成の途中の失敗 → UI message stream の `error` の部品（`errorText` は
-  `CHAT_STREAM_ERROR_TEXT`）。ログは `chat stream failed: <error.name>` だけ（6.4、6.5、research.md I-5）
+  `CHAT_STREAM_ERROR_TEXT`）。ログは `chat stream failed: <種類>` だけ。種類は型から決めた固定の語で、プロバイダーが書き換えられる `error.name` は出さない（6.4、6.5、research.md I-5）
 - 生成の途中の中断（`request.signal` の発火）→ `streamText` の `abortSignal` が発火し、以降の部品を送らない。
   ログは出さない（4.4、4.5、research.md I-6）
 - 画面: 成功以外の状態コード・`fetch` の失敗 → `status: "error"` で定型のエラー文と Regenerate、Send も有効（6.1）

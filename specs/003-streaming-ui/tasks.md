@@ -136,7 +136,7 @@ shadcn/ui とその部品は入れない（ADR-1、10.4）。
   _Depends:_ none
   _Requirements:_ 10.1, 10.2, 10.3, 10.4, 10.5
   _Traces:_ REQ-010, DES-3.1, DES-3.8
-- [ ] 1.2 (P) Tailwind を Turbopack に組み込み、`next dev` で CSS が生成されることを確かめる
+- [x] 1.2 (P) Tailwind を Turbopack に組み込み、`next dev` で CSS が生成されることを確かめる
   - `next.config.ts`: `turbopack.rules` に `'*.css': { loaders: ['@tailwindcss/turbopack'] }` を足す。既存の
     `cacheComponents: true`、`partialPrefetching: false`、`agentRules: false`、`experimental.agentUpgrade: false` と
     コメントは変えない（`repo-policy.test.ts` の「Next.js configuration」節が検査する）。
@@ -160,6 +160,7 @@ shadcn/ui とその部品は入れない（ADR-1、10.4）。
 ### Implementation Notes
 
 - RED: `repo-policy.test.ts` の 10.2 が `expected [ '@ai-sdk/openai-compatible', …(6) ] to deeply equal [ …(7) ]` で失敗（10.4 は RED で通り、PROVE で検出を確認）。GREEN: `pnpm exec vitest run tests/unit/repo-policy.test.ts`（50 件緑）。版は `@ai-sdk/react@4.0.188`、`tailwindcss`・`@tailwindcss/turbopack` は `4.3.5`。コミット `a50b39d`（統合 `a7c6c72`）。
+- 1.2: `turbopack.rules` を外すと CSS が 117 バイトに縮み `.min-h-screen` が消える（PROVE）。Tailwind v4 はリポジトリの文書も走査するので、research.md に書いたクラス名も CSS に出る（R-6）。`<body>` のクラスは `min-h-screen` だけ。コミット `3e53ed1`（統合 `fa2fa9e`）。
 
 ---
 
@@ -243,7 +244,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-3.3
 サーバー側は `ai`（段 2 で導入済み）と `zod` だけを使い、`@ai-sdk/react` に依存しない。テストは
 `MockLanguageModelV4` だけを使い、実 LLM・Ollama・ネットワークに接続しない（8.1。既存のネットワークガード）。
 
-- [ ] 4.1 (P) `streamChat` の合格判定テストを先に書き、ストリーミング関数を作る
+- [x] 4.1 (P) `streamChat` の合格判定テストを先に書き、ストリーミング関数を作る
   - RED: `tests/unit/chat-stream.test.ts` に、`streamChat` へ `MockLanguageModelV4` を渡す次のテストを書く。
     - 1.1: 引数で渡したモックがそのまま呼ばれる。あわせて `chat-contract.test.ts` に、`chat.ts` がプロバイダの
       パッケージ（`@ai-sdk/` で始まる名前）と `ollama.ts` を import しないことを足す。
@@ -258,7 +259,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-3.3
     - 6.4: メッセージに接続先と prompt を含めた `APICallError`（`isRetryable: false`）を `doStream` が投げると、SSE の
       `error` の部品の `errorText` が `CHAT_STREAM_ERROR_TEXT` とちょうど同じで、SSE の本文に SDK のメッセージ・
       接続先・prompt が含まれない。
-    - 6.5: `console` の各関数を記録し、出力が `chat stream failed: <error.name>` だけで、メッセージの本文と
+    - 6.5: `console` の各関数を記録し、出力が `chat stream failed: <種類>` だけで、`error.name` に何を入れてもログに現れず、メッセージの本文と
       `CHAT_SYSTEM` を含まない。再試行できるエラーのあとの失敗は `vi.useFakeTimers` で待ちを進め、ログが
       `AI_RetryError` の名前だけを 1 件出すことを確かめる（research.md の Risks R5）。
     - 1.7: `chat-contract.test.ts` に、`chat.ts` と `chat-request.ts` の `server-only` の印の検査（タスク 3 と同じ形）を
@@ -271,7 +272,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-3.3
     （`messages`、省略可の `abortSignal`）、`streamChat(model, options): Promise<Response>` を置く。渡すものは plan の
     表のとおり: `streamText` に `model`（引数）、`instructions`（`CHAT_SYSTEM`）、`messages`
     （`await convertToModelMessages(options.messages)`）、`abortSignal`（`options.abortSignal`）、`onError`
-    （「`console.error` に `chat stream failed: <error.name>`（`error` が `Error` でなければ `typeof`）だけ」）。
+    （「`console.error` に `chat stream failed: <種類>`（型から決めた固定の語。`error.name`・`message`・`cause` は読まない。`Error` でなければ `typeof`）だけ」）。
     `toUIMessageStream` に `stream: result.stream` と `onError: () => CHAT_STREAM_ERROR_TEXT`。その出力を
     `TransformStream` に通して `type === "start-step"` の部品だけを捨て、`createUIMessageStreamResponse({ stream })`
     で返す。「`tools`、`temperature`、`maxOutputTokens`、`maxRetries` などほかの項目は渡さない」。
@@ -326,8 +327,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-3.3
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after
-completing this major task. -->
+- 4.1: ログの種類は `error.name`（プロバイダーが書き換えられる）でなく、型から決めた固定の語（`FAILURE_KINDS`）。Codex の wave 2 レビューで判明し、plan・tasks・research を合わせた。RED: `chat-contract` と `chat-stream` が `chat.ts must exist` で失敗。コミット `7e26398`（統合 `682f718`）と、レビュー修正（このコミット）。
 
 ---
 
@@ -400,7 +400,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-3.6, DES-3.8
 その行を写して使う。`chat.tsx` はサーバー専用モジュールを import せず、定型のエラー文を自分の定数として持つ
 （ADR-6）。
 
-- [ ] 6.1 (P) 少しずつ流すモックと `@smoke` の 1 本を先に書き、画面の骨格・送信・Stop を作る
+- [x] 6.1 (P) 少しずつ流すモックと `@smoke` の 1 本を先に書き、画面の骨格・送信・Stop を作る
   - RED: `tests/e2e/helpers/chat-mock.ts` に `installStreamingChat(page): Promise<StreamingChatControl>`
     （`waitForRequest(n?)`、`push(part)`、`finish()`、`wasAborted()`）を plan の契約どおり書く。`Page` 型は
     `tests/e2e/fixtures.ts` から import する。規則: 「包んだ `fetch` は、配信を決めるときに要求の signal を見ない」
@@ -481,8 +481,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-3.6, DES-3.8
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after
-completing this major task. -->
+- 6.1: 応答中の表示は `<output aria-live="polite">`（役割 `status`）。Stop は `stop()` を呼び、モックの `wasAborted()` で確かめる（見た目だけの停止は通らない）。`placeholder.smoke.spec.ts` は `chat-streaming.smoke.spec.ts` に置き換えた。コミット `dfd1128`（統合 `33f0e26`）。
 
 ---
 
