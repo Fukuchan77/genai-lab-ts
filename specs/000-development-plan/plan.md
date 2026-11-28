@@ -162,7 +162,7 @@ ZIP の 5 フェーズを土台に、**API を呼ぶ前の基礎（段 1〜2）*
 | 4. 構造化出力 | `Output.object({ schema })`、Zod 4.6 `.validate()`、スキーマ違反の扱い | `src/lib/ai/extract-task.ts` | スキーマ違反が例外になる。`generateObject` の使用はリポジトリ走査で失敗 |
 | 5. ツールと承認 | `ToolLoopAgent`、`toolApproval`、停止条件 3 種（ステップ・トークン・時間）、ツール結果をデータとして扱う | `src/lib/ai/agent.ts`（`createGuardedAgent` に集約） | 破壊的ツールが承認待ちになる。停止理由ごとにテスト |
 | 6. プロバイダ抽象化 | OpenAI / Anthropic / Google / Ollama を `AI_PROVIDER` で切替、モデル allowlist | `src/lib/ai/model.ts`, `model-allowlist.ts` | 環境変数だけで切り替わる。不正値は起動時に Zod で拒否 |
-| 7. テストと簡易評価 | `MockLanguageModelV4`、Playwright `page.route` の SSE モック、出力の採点（ルールベース） | `tests/unit/*`, `tests/e2e/*` | gate がネットワークなしで通る。未モックの通信はテスト失敗 |
+| 7. テストと簡易評価 | `MockLanguageModelV4`、SSE モック（Playwright `page.route`、または `/api/chat` だけの `fetch` の差し替え。憲章 1.1.1）、出力の採点（ルールベース） | `tests/unit/*`, `tests/e2e/*` | gate がネットワークなしで通る。未モックの通信はテスト失敗 |
 | 8. 安全性と卒業 | プロンプトインジェクションの基本、入力上限・レート制限、次に学ぶこと | `src/lib/ai/limits.ts`, `docs/stages/8-next-steps.md` | 上限超過が 400 / 413 / 429 になる。from-genai-to-agentic-ai の対応モジュールへのリンクがある |
 
 扱わないもの（卒業先へリンク）: RAG、ワークフローパターン、マルチエージェント、MCP、長時間実行ハーネス、Agent Evals の本格版。

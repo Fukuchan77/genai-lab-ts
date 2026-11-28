@@ -84,8 +84,9 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 - **Server / client**: RSC 既定。`"use client"` は対話が必要な末端だけ。API キー参照や AI 呼び出しの
   モジュールは `server-only`。
 - **Errors**: テストが予期せず落ちたら、スキップ・リトライ・期待値の緩和ではなく原因を直す。
-- **Testing**: TDD（RED → GREEN → REFACTOR）。unit は `ai/test` のモックモデル、E2E は Playwright
-  `page.route` で UI message stream（SSE）をモックする。`passWithNoTests` を有効にしない。
+- **Testing**: TDD（RED → GREEN → REFACTOR）。unit は `ai/test` のモックモデル、E2E は UI message stream（SSE）を
+  モックする。一度に返してよい応答は Playwright `page.route`、完了前の表示や Stop のように断片を少しずつ流す
+  応答はページの `fetch` を包む仕組み（`/api/chat` だけ。憲章 1.1.1）。`passWithNoTests` を有効にしない。
   テストは対象ロジックを壊すと落ちること（非空虚）を確認する。版番号をテストで検査しない。
 - **Logging**: 生のプロンプト、ツール引数の値、秘密情報をログに出さない。
 - **Commits**: Conventional Commits（英語）。版上げは `build(deps):` / `fix(security):` で、

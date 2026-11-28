@@ -1,7 +1,24 @@
 <!--
 SYNC IMPACT REPORT
+Version Change: 1.1.0 → 1.1.1（PATCH。spec 003 Clarifications 2026-11-28（plan 時）、plan ADR-7）
+  経緯: 1.0.0（2026-11-22、初版制定）→ 1.1.0（2026-11-25、MINOR、下記）
+Modified Principles:
+  - none
+Modified Sections:
+  - Additional Constraints「テストのモック」: E2E の SSE のモックの手段に、ページの `fetch` を包んで
+    `/api/chat` の応答だけを差し替える仕組みを加える。Playwright の `route.fulfill` は応答を一度に
+    しか返せず、完了前の表示と Stop 後に増えないこと（spec 003 の 8.4）を確かめられないため。
+    どちらの手段も本物のルートとモデルを呼ばない、という要求は変えない（明確化）
+Templates Status:
+  ✅ .sdd/steering/tech.md - Testing の規約を同じ変更で合わせた
+  ✅ specs/000-development-plan/plan.md - §5 段 7 の行を同じ変更で合わせた
+  ✅ specs/003-streaming-ui/spec.md - 用語集「SSE モック」と 8.3 を同じ変更で合わせた
+  ⏳ AGENTS.md - Architecture の E2E の記述を spec 003 の実装（C10）で同期する
+Deferred Items:
+  - TODO(BRANCH_COVERAGE)、TODO(E2E_BUDGET): 下記 1.1.0 の項のまま
+
+--- 1.1.0 の Sync Impact Report ---
 Version Change: 1.0.0 → 1.1.0（MINOR。spec 001 Clarifications 2026-11-22 / 2026-11-23、要件 13.7）
-  経緯: 1.0.0（2026-11-22、初版制定）
 Modified Principles:
   - 原則 3: verify（= gate）をオフラインで決定論的な検査に限り、ネットワークが必要な検査を
     `mise run security` に分ける。pre-push と CI の必須ジョブが両方を実行し、検査は減らない
@@ -246,8 +263,10 @@ PR 本文に記録する。
 
 **UI**: shadcn/ui と Tailwind CSS v4 を標準とする（spec 002 以降で導入）。
 
-**テストのモック**: ユニットテストは `ai/test` のモックモデル、E2E は Playwright `page.route` による
-UI message stream（SSE）のモックを使う。pre-push の E2E は `@smoke` の 1〜2 本に限り、残りは CI で
+**テストのモック**: ユニットテストは `ai/test` のモックモデル、E2E は UI message stream（SSE）のモックを
+使う。モックの手段は、Playwright の `page.route`（応答を一度に返す）か、ページの `fetch` を包んで `/api/chat`
+の応答だけを少しずつ流す仕組み（`page.route` では作れない「完了前」と「保留」を確かめるとき）とし、どちらも
+本物のルートとモデルを呼ばない。pre-push の E2E は `@smoke` の 1〜2 本に限り、残りは CI で
 実行する（D5）。時間上限は TODO(E2E_BUDGET)。
 
 **品質目標**: 分岐カバレッジのしきい値は TODO(BRANCH_COVERAGE)。根拠のない数値を先に固定すると
@@ -281,6 +300,7 @@ UI message stream（SSE）のモックを使う。pre-push の E2E は `@smoke` 
 | :--- | :--- | :--- | :--- |
 | 1.0.0 | 2026-11-22 | 初版 | spec 000 の全体計画（§2.1 版方針、§4 ゲート、§5 共通ルール、D1〜D6）から原則 1〜11 を制定。Additional Constraints / Governance を新設 |
 | 1.1.0 | 2026-11-25 | MINOR | 原則 3 を改訂: verify（= gate）はオフラインで決定論的な検査に限り、ネットワークが必要な `osv-scanner` / `pnpm audit` は `mise run security` に分ける。pre-push と CI 必須ジョブが両方を実行するため検査は減らない（spec 001 Clarifications 2026-11-22）。原則 8 の gitleaks の置き場を verify（HEAD から到達できる履歴）に合わせて明確化。Additional Constraints の Node のレーンを、分離検証は `mise.node27.toml` と CI の `verify-node27` で行い、ブランチ `exp/node27` は Node 27 でだけ必要な修正が生じた時点で作る、と明確化（同 2026-11-23）。要件 13.7 |
+| 1.1.1 | 2026-11-28 | PATCH | Additional Constraints「テストのモック」を明確化: E2E の SSE のモックに、ページの `fetch` を包んで `/api/chat` の応答だけを少しずつ流す仕組みを加える（`route.fulfill` は応答を一度にしか返さないため）。本物のルートとモデルを呼ばない要求は変えない（spec 003 Clarifications 2026-11-28（plan 時）、plan ADR-7） |
 
 ### 未決事項（Deferred）
 
@@ -291,6 +311,6 @@ UI message stream（SSE）のモックを使う。pre-push の E2E は `@smoke` 
 
 ---
 
-**Version**: 1.1.0 |
+**Version**: 1.1.1 |
 **Ratified**: 2026-11-22 |
-**Last amended**: 2026-11-25
+**Last amended**: 2026-11-28
