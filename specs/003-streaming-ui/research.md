@@ -553,3 +553,23 @@ API は full discovery の手順で確かめた。前提の分析は [gap-analys
   文書にそのクラス名がないことを確かめる）。
 - **R3 の結論**: Tailwind の CSS は `next dev`（Turbopack）で生成される。R-7 の末尾の「Tailwind の CSS が `next dev` で
   生成されるか」はここで確かめ済み。
+
+### R-5 開発サーバーと Ollama での手動確認（タスク 7）
+
+確認日: 2026-11-28（JST 22:10〜22:25）。`mise run dev`（`http://localhost:3000`）、Ollama は allowlist の `ollama`
+のエントリ（`ollama list` に表示。ID の文字列はここに書かない）、ブラウザは Chrome（DevTools の自動操作）。
+7.5 の「Ollama を止める・起動する」操作は利用者が行い、画面の文言を利用者が報告した。
+
+| 項目 | 結果 | 手順と証拠 |
+|------|------|------------|
+| 7.4 少しずつ表示 | 合格 | 「300 語の物語」を送信し、250 ms ごとに会話欄の文字数を 12 秒測った。39 通りの長さ、38 回の増加。応答中は Stop が有効で、終わると無効になった |
+| R2 2 ターン目 | 合格 | 同じ会話で 2 回目を送信。`POST /api/chat` は 200 |
+| R2 Regenerate | 合格 | Regenerate を押すと `POST /api/chat` が 200。会話は You 2・Assistant 2 のままで、最後のアシスタントが置き換わった。エラー表示なし |
+| R1 Stop | 合格（クライアントと Ollama のログ） | 送信の 2.5 秒後に Stop。直後から 4 秒間、会話欄の文字数は 2170 のまま増えない。Ollama のログの該当リクエストは `200 \| 2.47s`。同じ種類の完走した応答は 8.8〜9.5 秒かかっているので、Stop で Ollama 側の生成も打ち切られた。`request.signal` は `next dev` で発火する |
+| R3 Tailwind | 合格 | `rounded bg-neutral-900 px-4 py-2` の送信ボタンの計算値は padding `8px 16px`、角丸 4px。stylesheet は 200 で 44 規則 |
+| 7.5 Ollama を止めて送信 | 合格 | 利用者の報告: 送信でも Regenerate でも `The response could not be generated.` が出た。この文は `src/lib/ai/chat.ts` の `CHAT_STREAM_ERROR_TEXT` と `src/app/chat.tsx` の `ERROR_TEXT` に一致する。Ollama を起動し直すと応答が戻った |
+| `hello`（Ollama 起動中） | 段 2 と同じ | `model:` 行、`reply: Hello.`、`inputTokens: 38`、`outputTokens: 3`。タスク 3 の前後で同じ |
+| `hello`（Ollama 停止中） | 段 2 と同じ失敗 | `lsof -nP -iTCP:11434 -sTCP:LISTEN` と `pgrep -fl -i ollama` が空であることを確かめてから実行。終了コード 1、出力は `Could not connect to Ollama.` と起動・取得の手順、`[hello] ERROR task failed`。最初の試行では `ollama serve` が残っていて終了コード 0 になったので、その結果は採用していない（アプリを終了しても `serve` が残ることがある） |
+
+- **ついでに見つけたこと**: `/favicon.ico` が 404。段 3 の範囲外で、機能に影響しない。
+- **結論**: R1、R2、R3 はすべて成り立った。要件の変更は要らず、Clarifications への追記もない。
