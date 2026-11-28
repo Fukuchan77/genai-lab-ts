@@ -85,3 +85,48 @@ describe("gate self-check: Playwright", { timeout: 120_000 }, () => {
     expectGateSuccess(clean);
   });
 });
+
+// The guard also fails a test that reaches the SAME origin's /api/chat without a mock (spec 003, 7.7,
+// 8.3, 8.8; plan ADR-11). The fixture serves its own loopback origin as `baseURL`, opens `/`, then
+// POSTs to `/api/chat?token=...` with a body. One nested run feeds (f-1) to (f-3).
+describe("gate self-check: unmocked /api/chat", { timeout: 120_000 }, () => {
+  const FIXTURE_CONFIG = "tests/fixtures/gate/e2e/playwright.fixture.config.ts";
+
+  let cached: CommandResult | undefined;
+  function unmockedChatRun(): CommandResult {
+    cached ??= runNested([
+      ...editArgv(taskArgv("e2e"), { config: FIXTURE_CONFIG }),
+      "tests/fixtures/gate/e2e/unmocked-chat.fixture.ts",
+    ]);
+    return cached;
+  }
+
+  /** The pathnames the fixture's server received, from the line the fixture prints. */
+  function serverReceivedPaths(result: CommandResult): readonly string[] {
+    const output = `${result.stdout}${result.stderr}`;
+    const match = /^server-received-paths: (\[.*\])$/m.exec(output);
+    expect(match, `the fixture printed no server-received-paths line:\n${output}`).not.toBeNull();
+    const parsed: unknown = JSON.parse(match?.[1] ?? "null");
+    expect(Array.isArray(parsed) && parsed.every((path) => typeof path === "string")).toBe(true);
+    return parsed as string[];
+  }
+
+  it("(f-1) fails the test in teardown and names the /api/chat violation, never the query or the body", () => {
+    const result = unmockedChatRun();
+    expectGateFailure(result, {
+      output: /the test requested \/api\/chat 1 time\(s\) on the app origin without a mock\./,
+    });
+    const output = `${result.stdout}${result.stderr}`;
+    expect(output).not.toContain("not-a-secret");
+    // same origin only: no external origin is named
+    expect(output).not.toContain("external origin(s)");
+  });
+
+  it("(f-2) aborts the request before it leaves the browser: the server receives no /api/chat", () => {
+    expect(serverReceivedPaths(unmockedChatRun())).not.toContain("/api/chat");
+  });
+
+  it("(f-3) lets another path of the same origin through: the server receives /", () => {
+    expect(serverReceivedPaths(unmockedChatRun())).toContain("/");
+  });
+});
