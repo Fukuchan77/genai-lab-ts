@@ -7,7 +7,7 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 > 状態（2026-11-29 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
 > `package.json`、`lefthook.yml`、CI、`src/` / `tests/` の基盤）。段 2（spec 002）は PR #10 でマージ済みで、
 > AI SDK（`ai`）、Ollama 用の `@ai-sdk/openai-compatible`、`server-only`、`zod`（`ai` の peer）を導入した。
-> 段 3（spec 003）は `feat/003-streaming-ui` で実装済みで、未マージ（PR なし）。`@ai-sdk/react`（`useChat`）と
+> 段 3（spec 003）は PR #11 でマージ済み（2026-11-29）。`@ai-sdk/react`（`useChat`）と
 > Tailwind CSS v4（`tailwindcss`、`@tailwindcss/turbopack`）を導入し、`zod` を `/api/chat` の本文の検証に使い始めた。
 > shadcn/ui は部品が増える段 5 以降で導入する。下表の版は確認日つきの参考値で、正本は `mise.toml`、`package.json`、`pnpm-lock.yaml`。
 > 版番号を合否に使わない。

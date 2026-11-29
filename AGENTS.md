@@ -25,8 +25,9 @@ was merged into `main` on 2026-11-28 (merge commit `30a0785`). It added `callMod
 usage, and failures normalised to `CallFailedError`), the manual `mise run hello` script
 (`scripts/hello.ts`, which needs a local Ollama), and mock-model acceptance tests.
 
-Stage 3 ([spec 003](specs/003-streaming-ui/spec.md), streaming UI) is implemented on the branch
-`feat/003-streaming-ui` and is not merged yet; no pull request exists at the time of writing. It adds a
+Stage 3 ([spec 003](specs/003-streaming-ui/spec.md), streaming UI) is complete. Its PR (#11) was merged
+into `main` on 2026-11-29 (merge commit `f521840`), and its reflection is in
+[specs/003-streaming-ui/pdca/act.md](specs/003-streaming-ui/pdca/act.md). It adds a
 chat screen that shows the reply while it is generated. `POST /api/chat` (`src/app/api/chat/route.ts`)
 hands the request and the Ollama model to `handleChatRequest` (`src/lib/ai/chat.ts`), which checks the
 body with `parseChatRequest` (`src/lib/ai/chat-request.ts`: strict Zod, a fixed 400 code for a bad body)
