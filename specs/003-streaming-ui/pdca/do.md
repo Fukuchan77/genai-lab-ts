@@ -135,3 +135,18 @@ The Codex review of wave 3 (`.sdd/reviews/003-streaming-ui-wave3-codex.md`) retu
 ### Integration gate (wave 6)
 
 - `mise run verify` → exit 0, 627 unit tests, `@smoke` 2 passed; `git status --porcelain` empty afterwards. `mise run e2e:all` → 22 passed.
+
+## Wave 7 (task 10.2) — 2026-11-29
+
+### Task 10.2 — Test Evidence
+
+- RED and PROVE: N/A (verification and recording only; no new test, no code change).
+- Online `mise run verify` (API key variables unset, Ollama not listening on 11434) → exit 0, 628 unit tests, `@smoke` 2 passed; `git status --porcelain` empty afterwards. `mise run e2e:all` → 22 passed.
+- Offline `mise run verify` (user cut Wi-Fi; `ping 1.1.1.1` → `No route to host`, DNS timed out) → exit 0, same counts. Recorded in research.md R-4.
+- Trial and error: the first offline request ran with the network still up (ping replied) and under zsh, where `PIPESTATUS` is undefined. Root cause: the script assumed bash and did not check the cut. Fix: the script now captures the exit code without `PIPESTATUS` and refuses to run verify while ping succeeds.
+- Timing: no task report carried a number; this run measured `@smoke` (stage 3) at 790 ms and the slowest stage 3 unit test at 285 ms.
+
+### Ship record (wave 7: task 10.2)
+
+- Review: Codex unavailable (missing `ICA_OPENAI_API_KEY`); fallback `sdd-reviewer` → APPROVE_WITH_NOTES (`.sdd/reviews/003-streaming-ui-10.2.md`). Two MEDIUM and four LOW findings fixed in R-4; adjudication appended to the report.
+- Gate after the fixes: `mise run gate` → exit 0, 628 unit tests, `@smoke` 2 passed, `check:model-ids` 0 findings.

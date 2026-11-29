@@ -623,6 +623,17 @@ API は full discovery の手順で確かめた。前提の分析は [gap-analys
 6.2 の PROVE（do.md）では、submit の処理のガード（`if (!canSend) return;`）が生き残り、Enter が `disabled` の Send で止まるため
 テストが差を見ていなかった。`requestSubmit()` の手順で閉じられ、R-3 の T3b がそれをもう一度確かめた（失敗する）。
 
+#### 波 6 のタスク 8、9.1、9.2（タスク 10.2 で追加）
+
+追記日: 2026-11-29（JST）。出典は tasks.md の Implementation Notes と do.md の「Wave 6」。3 つとも文書のタスクで、新しいテストを
+足さない（既存の検査が受け持つ）。統合 gate は do.md の波 6: `mise run verify` 627 件、`@smoke` 2 件、`mise run e2e:all` 22 件。
+
+| タスク | RED | PROVE（壊した箇所と失敗のメッセージ） | GREEN | コミット |
+|--------|-----|----------------------------------------|-------|----------|
+| 8 | 4 節の見出しだけの `docs/stages/3-streaming-ui.md` で `docs-structure.test.ts` が `3-streaming-ui.md: names no tests/ path for its pass conditions` | テストのパスの 1 つを `chat-streem.test.ts` に変えると `names tests/ paths that do not exist`。`cmp` で元に戻ったことを確認。「改造する」の主張は統合後に実行して確かめた: `Stop` → `Cancel` で `@smoke` が終了コード 1、`Generating…` の変更では `@smoke` は緑で `chat.spec.ts` の 5 件が失敗 | `pnpm exec vitest run tests/unit/docs-structure.test.ts` 緑、統合 gate | `6c17fde`（統合 `983095f`） |
+| 9.1 | N/A（文書。新しいテストなし。`repo-policy.test.ts` と `docs-structure.test.ts` が緑のままであることを確かめる） | `AGENTS.md` から `node_modules/next/dist/docs/` の記述を消すと `repo-policy.test.ts` の「keeps the guidance of the removed block」が失敗。元に戻した | 統合 gate | `23a2d0a`（統合 `b1bd981`） |
+| 9.2 | N/A | N/A（steering を読む自動テストはない。`package.json`、`next.config.ts`、`src/` と照合し、波 6 のレビューで実物と突き合わせた） | 統合 gate | `288a7a3`（統合 `b415239`） |
+
 ### R-3 非空虚の確認（タスク 10.1、8.10）
 
 確認日: 2026-11-29（JST）。Node 26.13.1、pnpm 12.22.0、`ai` 7.0.183。手順は `.sdd/patterns/prove-gates-by-breaking-their-value.md`
@@ -855,3 +866,91 @@ K6 と K7 は、検査が「コメントの語」でなく「コードの読み�
 17.2 秒で全部緑だった。`retries: 0` のため、負荷の高い機械では E2E が時間切れで落ちうる。本タスクの結論（壊し方がテストを落とす）には
 影響しない（失敗した壊し方の実行は、いずれも期待したテストが期待した理由で失敗している）。時間切れの再発に備える方針（ワーカーの数を
 絞るなど）は、10.2 と波の運用で決める。
+
+### R-4 `mise run verify`、全 E2E、作業ツリー（タスク 10.2、7.7、8.5、8.6、8.8、10.6）
+
+確認日: 2026-11-29（JST）。HEAD は `d8a1fa7`（波 6 のチェックポイントの承認を記録したコミット）。作業ツリーは実行前に空
+（`git status --porcelain` の出力なし）。API キーを表す環境変数（`OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`GOOGLE_GENERATIVE_AI_API_KEY`）と
+`OLLAMA_*` は、もともとシェルに設定されていない（`env` を grep して 0 件）。そのうえで 3 つを `env -u` で外して実行した。
+
+#### ネットワークに接続した状態の `mise run verify`（8.8）
+
+- コマンド: `env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY -u GOOGLE_GENERATIVE_AI_API_KEY mise run verify`。開始 12:53:21、**終了コード 0**、
+  所要 15.5 秒（壁時計）。
+- 6 つの検査がこの順にすべて成功: `check`（Biome、`Checked 60 files`）、`typecheck`（`next typegen` → `tsc --noEmit`）、
+  `check:model-ids`（`scanned 59 files, 0 findings`。10.6）、`check:secrets`（gitleaks、`82 commits scanned`、`no leaks found`）、
+  `test`（18 ファイル、**628 件**緑）、`e2e`（`Running 2 tests` → `2 passed (2.7s)`）。
+- 段 3 のユニットテストが実行された: `chat-contract.test.ts`（132 件）、`chat-request.test.ts`（63 件）、`chat-stream.test.ts`（24 件）、
+  `chat-roundtrip.test.ts`（4 件）。合計 223 件。
+- 件数の推移: 段 2 の終わり 323 件、波 6 の統合 gate 627 件、この実行 628 件（10.1 の F3 の修正で `gate-self-check.test.ts` に (f-5) が 1 件増えた）。
+
+#### `@smoke` がちょうど 2 本（8.6）
+
+`mise run e2e`（verify の最後の段）は `Running 2 tests using 2 workers` で、実行されたのは次の 2 本だけ:
+`tests/e2e/network-guard.smoke.spec.ts`（段 1 のガード）と `tests/e2e/chat-streaming.smoke.spec.ts`（段 3）。
+
+#### 全 E2E（8.5）
+
+`mise run e2e:all` は**終了コード 0**、`Running 22 tests using 3 workers` → `22 passed (13.0s)`。内訳は `@smoke` の 2 本と
+`tests/e2e/chat.spec.ts` の 20 本。
+
+#### Ollama に接続しないこと（7.7）
+
+- ローカルの 11434 番ポートで待ち受けるプロセスはなかった（`lsof -nP -iTCP:11434 -sTCP:LISTEN` の出力なし）。verify の直後の確認は
+  ログに残しておらず、13:07:59 に取り直してスクラッチのログに保存した（`lsof exit=1`、出力なし。API キーと `OLLAMA_*` の環境変数は 0 件、
+  負荷平均 2.40）。その状態で verify も `e2e:all` も緑なので、どちらも Ollama を必要としない。
+- 接続を試みた場合に落とす仕組みは、ユニットの通信ガード（`tests/unit/setup/network-guard.ts`）と、E2E のガード
+  （`tests/e2e/fixtures.ts`。モックなしの `/api/chat` も違反にする。タスク 2、自己検査 (f-1)〜(f-5)）。`chat-contract.test.ts` は、`dev` と
+  `e2e:all` が `verify` と `security` のタスクからも lefthook からも呼ばれないこと、どのワークフローも `dev`（`next dev`）を実行しない
+  ことを検査する（7.7、8.6）。`e2e:all` は CI の `verify` ジョブが実行する（8.5）ので、ワークフローの検査の対象は `dev` だけ。
+  どちらもこの実行で緑。
+
+#### 実行時間（NFR）
+
+| 対象 | 目安 | 各タスクの報告の値 | この実行の値 |
+|------|------|--------------------|--------------|
+| `@smoke` の段 3 の 1 本（`chat-streaming.smoke.spec.ts`） | 10 秒以内（plan の Risks R4） | 数値の記録なし（tasks.md・do.md・レビューに値がない。6.1 の報告は「2 本が緑」だけ） | verify の中で 790 ms、`e2e:all` の中で 1.0 秒、ネットワークを切った verify の中で 740 ms |
+| 段 3 のユニットテスト 1 件 | 1 秒以内 | 数値の記録なし（4.1、4.2 の完了条件は「1 秒以内」だが値は書かれていない。`chat-stream.test.ts`・`chat-request.test.ts`・`chat-roundtrip.test.ts` は各テストに `timeout: 1000` を付けており、超えれば失敗する: R-3 の S8。`chat-contract.test.ts` は子プロセスを使う 3 つのグループが `timeout: 120_000` で、1 秒は時間切れでは強制されない。値は上のとおり 1 秒を下回る） verify の中の `chat-contract.test.ts` の最遅は 414 ms（接続時、`fails to load under the default conditions, and the output names server-only`）と 391 ms（切断時）。4 ファイルだけの別の実行（223 件）の最大: `chat-contract.test.ts` 285.2 ms、`chat-roundtrip.test.ts` 53.3 ms、`chat-request.test.ts` 31.5 ms、`chat-stream.test.ts` 27.0 ms |
+
+計測: verify の値は Vitest の既定の出力（遅いテストだけ時間が出る）、4 ファイルの値は `pnpm exec vitest run <4 ファイル> --reporter=json` の各テストの `duration`。その直後の `uptime` の負荷平均は 5.11（8 コア。ログには残していない）。
+
+#### 負荷のときの E2E（R-3 の申し送り）
+
+R-3 で負荷平均 8〜21 のときに E2E が 3 回時間切れになった件は、負荷平均 5 前後のこの実行では再現しなかった（verify の 2 本、`e2e:all` の
+22 本がすべて 1 回目で緑）。`retries: 0` とワーカーの数は変えない。再試行を入れると、壊れたテストが 2 回目で通ってしまい、合否が決定的で
+なくなるため。負荷の高い機械で落ちたときは、負荷を下げて再実行し、同じテストが同じ理由で落ちるかを見て判断する。
+
+#### 作業ツリー
+
+`mise run verify` のあと、`mise run e2e:all` のあと、ユニットの計測のあとの `git status --porcelain` はいずれも空（CI の最後の検査と
+同じ条件）。これは R-4 を書く前の、コミット済みの状態（`d8a1fa7`）での確認で、端末の出力で確かめたがファイルには残していない。
+ファイルに残った証拠は切断時の実行（下）の ` M specs/003-streaming-ui/research.md` だけで、これは R-4 の書きかけそのもの。
+`research.md` を読む gate はない（Biome の対象外、`check:model-ids` は `specs/` を走査しない）ので、この差分は verify の合否に影響しない。
+
+#### ネットワークを切った状態の `mise run verify`（8.8）
+
+ユーザーがネットワークを切り（Wi-Fi を切断）、スクリプトで実行した（13:01:01、HEAD `d8a1fa7`）。下の抜粋は、スクリプトの要約ログと
+verify の生の出力（`@smoke` の行）を合わせて、色の制御文字を取り、行を縮めたもの。値は変えていない。スクリプトは、`ping 1.1.1.1` が成功する
+ときは verify を走らせずに止まる。段 2 の R-4 の注意（貼られた出力に切断の証拠の行がない）を受けて、切断の証拠と終了コードを同じ記録に残した。
+
+```
+== API key vars present: 0
+ping: recvmsg: No route to host
+1 packets transmitted, 0 packets received, 100.0% packet loss
+ping exit=2
+;; connection timed out; no servers could be reached      (host github.com)
+host exit=1
+check:model-ids: scanned 59 files, 0 findings
+82 commits scanned.  no leaks found
+ Test Files  18 passed (18)
+      Tests  628 passed (628)
+Running 2 tests using 2 workers
+  ✓ tests/e2e/network-guard.smoke.spec.ts … @smoke (558ms)
+  ✓ tests/e2e/chat-streaming.smoke.spec.ts … @smoke (740ms)
+  2 passed (2.4s)
+verify exit=0
+```
+
+接続した状態の結果と同じ合否だった（6 つの検査がすべて成功、628 件、`@smoke` 2 本、終了コード 0）。実行後の
+`git status --porcelain` は ` M specs/003-streaming-ui/research.md` だけで、これはこの R-4 の書きかけ（意図した変更）。
+最初の依頼の実行（12:58）は `ping` が応答し DNS も引けており、ネットワークが切れていなかったので、証拠に使わない。

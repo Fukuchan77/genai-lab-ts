@@ -26,10 +26,10 @@ tasks.md のタスク番号（サブタスクを持たない major タスクは 
 | REQ-004 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8, DES-3.9, DES-3.10 | T-4.1, T-4.2, T-5.2, T-6.1, T-6.2, T-6.3, T-7 | chat-stream.test.ts、chat-streaming.smoke.spec.ts、chat-contract.test.ts、chat.spec.ts（4.3） | 7e26398, dfd1128, 4da1f5e, 802d3a3 |
 | REQ-005 | DES-3.3, DES-3.4, DES-3.6, DES-3.8 | T-4.2, T-6.3 | chat.spec.ts（5.1〜5.4） | 802d3a3 |
 | REQ-006 | DES-3.3, DES-3.4, DES-3.6, DES-3.8 | T-4.1, T-6.3 | chat-stream.test.ts、chat.spec.ts（6.1〜6.3・6.6） | 7e26398, 802d3a3 |
-| REQ-007 | DES-3.2, DES-3.5, DES-3.6, DES-3.7, DES-3.8, DES-3.9, DES-3.10 | T-2, T-3, T-5.1, T-5.2, T-7, T-8, T-10.2 | gate-self-check (f-1)〜(f-4)、chat-contract.test.ts、repo-policy.test.ts、chat-streaming.smoke.spec.ts、docs-structure.test.ts（9.6） | 8737713, 76f9468, a6caf5c, dfd1128, 4da1f5e, 6c17fde |
-| REQ-008 | DES-3.2, DES-3.3, DES-3.4, DES-3.6, DES-3.7, DES-3.8, DES-3.10 | T-2, T-3, T-4.1, T-4.2, T-5.1, T-6.1, T-6.2, T-6.3, T-10.1, T-10.2 | gate-self-check (f-1)〜(f-5)、chat-contract.test.ts、chat-stream.test.ts、chat-streaming.smoke.spec.ts、chat.spec.ts、research.md R-2・R-3（非空虚の記録） | 8737713, 76f9468, a6caf5c, 7e26398, dfd1128, 4da1f5e, 802d3a3, fc70826 |
+| REQ-007 | DES-3.2, DES-3.5, DES-3.6, DES-3.7, DES-3.8, DES-3.9, DES-3.10 | T-2, T-3, T-5.1, T-5.2, T-7, T-8, T-10.2 | gate-self-check (f-1)〜(f-4)、chat-contract.test.ts、repo-policy.test.ts、chat-streaming.smoke.spec.ts、docs-structure.test.ts（9.6）、research.md R-4（7.7: Ollama なしで verify と `e2e:all` が緑） | 8737713, 76f9468, a6caf5c, dfd1128, 4da1f5e, 6c17fde |
+| REQ-008 | DES-3.2, DES-3.3, DES-3.4, DES-3.6, DES-3.7, DES-3.8, DES-3.10 | T-2, T-3, T-4.1, T-4.2, T-5.1, T-6.1, T-6.2, T-6.3, T-10.1, T-10.2 | gate-self-check (f-1)〜(f-5)、chat-contract.test.ts、chat-stream.test.ts、chat-streaming.smoke.spec.ts、chat.spec.ts、research.md R-2・R-3（非空虚の記録）、R-4（接続時と切断時の verify、`e2e:all`、作業ツリー） | 8737713, 76f9468, a6caf5c, 7e26398, dfd1128, 4da1f5e, 802d3a3, fc70826 |
 | REQ-009 | DES-3.9 | T-8 | docs-structure.test.ts（9.1・9.6・9.7）。9.2〜9.5・9.8 は `/sdd-ship` のレビューで照合（.sdd/reviews/003-streaming-ui-wave6-review.md） | 6c17fde |
-| REQ-010 | DES-3.1, DES-3.6, DES-3.8, DES-3.10 | T-1.1, T-1.2, T-9.1, T-9.2, T-10.2 | repo-policy.test.ts（10.2・10.3・10.4・AGENTS.md の検査）、docs-structure.test.ts（README の setup）、research.md R-6（Tailwind の CSS 生成の実行記録）。10.7・10.8 は `/sdd-ship` のレビューで照合 | a50b39d, 3e53ed1, 23a2d0a, 288a7a3 |
+| REQ-010 | DES-3.1, DES-3.6, DES-3.8, DES-3.10 | T-1.1, T-1.2, T-9.1, T-9.2, T-10.2 | repo-policy.test.ts（10.2・10.3・10.4・AGENTS.md の検査）、docs-structure.test.ts（README の setup）、research.md R-6（Tailwind の CSS 生成の実行記録）、R-4（10.6: `check:model-ids` 0 件）。10.7・10.8 は `/sdd-ship` のレビューで照合 | a50b39d, 3e53ed1, 23a2d0a, 288a7a3 |
 
 ## Gaps
 
