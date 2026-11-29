@@ -4,7 +4,7 @@
 
 > 状態（2026-11-29 確認）: 段 1（spec 001）で足場を取り込み、段 2（spec 002、PR #10 でマージ済み）で
 > `src/lib/ai/basics.ts` と `scripts/hello.ts` を足し、段 3（spec 003、PR #11 でマージ済み）で
-> チャット画面とルートを足し、段 4（spec 004、コードとテストが揃い PR は未作成）で構造化出力の抽出関数とスクリプト、禁止 API の
+> チャット画面とルートを足し、段 4（spec 004、PR #13 でマージ済み）で構造化出力の抽出関数とスクリプト、禁止 API の
 > 走査テストを足した。下表を実物と照合した。`src/app/` は `layout.tsx`、`page.tsx`（Server Component）、
 > `chat.tsx`（`src/` で唯一の `"use client"`）、`globals.css`、`api/chat/route.ts`。`src/lib/ai/` は
 > `model-allowlist.ts`、`basics.ts`、`ollama.ts`、`chat.ts`、`chat-request.ts`、`extract-task.ts` で、ほかのファイル

@@ -9,7 +9,7 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 > AI SDK（`ai`）、Ollama 用の `@ai-sdk/openai-compatible`、`server-only`、`zod`（`ai` の peer）を導入した。
 > 段 3（spec 003）は PR #11 でマージ済み（2026-11-29）。`@ai-sdk/react`（`useChat`）と
 > Tailwind CSS v4（`tailwindcss`、`@tailwindcss/turbopack`）を導入し、`zod` を `/api/chat` の本文の検証に使い始めた。
-> 段 4（spec 004、構造化出力）はコードとテストが揃い、PR は未作成（ブランチ `feat/004-structured-output`）。依存は足さず、
+> 段 4（spec 004、構造化出力）は PR #13 でマージ済み（2026-11-29）。依存は足さず、
 > `ai` の `Output.object` と `zod` をモデルの出力の検証に使い始めた。`ollama.ts` に `supportsStructuredOutputs: true` を足した。
 > shadcn/ui は部品が増える段 5 以降で導入する。下表の版は確認日つきの参考値で、正本は `mise.toml`、`package.json`、`pnpm-lock.yaml`。
 > 版番号を合否に使わない。

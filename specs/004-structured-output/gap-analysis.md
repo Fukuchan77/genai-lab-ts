@@ -79,7 +79,7 @@ scratchpad での実行（`ai` 7.0.183、`zod` 4.6.7、`MockLanguageModelV4`、�
 
 ## plan で深める調査
 
-- R-a: Ollama の OpenAI 互換 API が `response_format: json_schema` を受け付けるか、`llama3.2:3b` がそのとき
+- R-a: Ollama の OpenAI 互換 API が `response_format: json_schema` を受け付けるか、allowlist の `ollama` のモデルがそのとき
   スキーマに合う JSON を返すか（手動。localhost への接続が要る）。C1 の選択に使う。
 - R-b: `NoObjectGeneratedError` が `RetryError` に包まれる経路があるか（`maxRetries` が 1 以上で、1 回目が再試行できる
   失敗、2 回目がスキーマ違反のとき）。3.3 と 3.7 の境界。
