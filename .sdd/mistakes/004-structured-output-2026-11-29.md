@@ -46,7 +46,8 @@ metadata:
   - wave 6 の Codex のレビューのファイル（`.sdd/reviews/004-structured-output-wave6-codex.md`）が 14,601 行になり、そのまま
     `main` にマージされた。中身は `codex exec` の全記録で、読んだファイルの中身、セッション ID とプロバイダの情報、
     プロンプトの判定の雛形の行（`REJECT | REQUEST_CHANGES | …`）が入っている。判定の記録（Adjudication）はファイルに無く、
-    do.md にだけある。秘密情報が入っていないことは、check で確かめた。
+    do.md にだけあった。秘密情報が入っていないことは、check で確かめた。振り返りの PR で、最後のメッセージと Adjudication
+    だけ（43 行）に置き換えた。全記録は `916969c` の履歴に残る。
   - wave 4・6・7 の Codex の指摘のおよそ半分は、記録の漏れだった（do.md の RED/PROVE の欠落、チェックボックスと
     Implementation Notes が未記入、18.9 ms と 18.7 ms の取り違え）。
 - **Root cause**: (1) Codex の標準出力をファイルへそのまま書き、最後のメッセージだけを残す形にしていなかった。

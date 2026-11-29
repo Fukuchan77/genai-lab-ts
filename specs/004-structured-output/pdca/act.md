@@ -58,7 +58,8 @@ PR で直した）:
   (2) analyze の入力に、前の段階のレビューが入っていない。(3) Codex の標準出力をそのまま保存した。記録をレビューのあとで
   書いた。(4) ゲートの走査の範囲と要件の範囲を並べて確かめなかった。1 か所を直したとき、同じ段のほかのファイルを grep しなかった。
 - **Impact**: チェックポイントの差し戻しが 2 回、`/sdd-remediate` が 1 回。成果物の欠陥は 9.3 の 1 か所だけで、ほかはマージ前に
-  直った。レビューのファイルは読めない大きさで、wave 6 の判定はファイルからは追えない。
+  直った。レビューのファイルは読めない大きさで、wave 6 の判定はファイルからは追えなかった（振り返りの PR で、最後のメッセージと
+Adjudication だけに置き換えた）。
 - **Prevention**:
   - RED を書くときに、テスト名と基準の文から主張の語を書き出し、語ごとにそれだけを破る変異を決める（PROVE の手順 9）。
   - analyze と ship は、`.sdd/reviews/{feature}-*.md` の未解決の指摘を入力に含める。条件つきの GO は、条件を tasks か
@@ -101,8 +102,8 @@ PR で直した）:
    `ollama` のモデル」に直した**（9.3。wave 6 の修正と同じ書き方）。
 2. **【Claude・済み（この振り返りの PR）】`AGENTS.md` の "Current state" と steering（`tech.md`・`structure.md`）を、段 4 を
    マージ済み（PR #13、`86ae5c9`）の状態に直した**。段 3 の PR #12 と同じ形。
-3. **【ユーザー】`.sdd/reviews/004-structured-output-wave6-codex.md` の扱いを決める**: Codex の最後のメッセージ（Critique と
-   Verdict）と、do.md にある Adjudication だけに置き換えるか、このまま残すか。置き換えても、全記録は git の履歴に残る。
+3. **【済み（ユーザーの判断、この振り返りの PR）】`.sdd/reviews/004-structured-output-wave6-codex.md` を、Codex の最後の
+   メッセージ（Critique と Verdict）と do.md にある Adjudication だけ（43 行）に置き換えた**。全記録は `916969c` の履歴に残る。
 4. **【ユーザー】Learnings → Rules の候補を判断する**: 主張ごとの変異、analyze の入力にレビューを足す、Codex の出力の保存の
    形、記録を書いてからレビュー。段 3 からの候補（手動の確認のスクリプト化、生き残りの分類、ship の NFR の検査）と、段 2 からの
    候補も未判断のまま残っている。
