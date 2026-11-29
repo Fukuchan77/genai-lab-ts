@@ -626,6 +626,10 @@ _Traces:_ REQ-007, REQ-008, REQ-010, DES-3.8, DES-3.10
   - R-3 に、壊した箇所・失敗したテスト・失敗のメッセージを表にする（8.10）。R-2 に、各タスクの Implementation Notes
     の RED（失敗のメッセージ）と GREEN（コマンド）をまとめる（8.9）。最初から通ったテストは、その理由と R-3 の行を
     対応させる。
+  - 追記（2026-11-29、wave 6 のレビューの F3 を受けた `/sdd-impl 003-streaming-ui 10.1` の再実行）: 境界に
+    `tests/fixtures/gate/e2e/unmocked-chat.fixture.ts` と `tests/unit/gate-self-check.test.ts` を足した（配下のパスの要求を
+    (f-5) で縛るため。research.md R-3「見つけたこと」4 の「解消」）。この 2 ファイルは 10.1 の変更として残るので、
+    下の「作業ツリー」の条件は research.md のほかにこの 2 ファイルの差分を含む。
   - 完了条件: 壊したすべての箇所で対象のテストが失敗し、対照がすべて緑。R-2 と R-3 がある。作業ツリーが
     コミット済みの状態に戻っている（`git status` に research.md の差分だけ）。
   - 継ぎ目: ユニット（`src/lib/ai/`、`route.ts`、`ollama.ts`、`mise.toml`、`ci.yml`）／E2E（`chat.tsx`、`fixtures.ts`）。

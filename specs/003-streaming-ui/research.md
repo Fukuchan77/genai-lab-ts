@@ -631,12 +631,12 @@ API は full discovery の手順で確かめた。前提の分析は [gap-analys
 （スクラッチ）のスクリプトが「置換元の文字列がちょうど 1 回現れる」ことを確かめて行い、`git diff` が空でなければ（編集が効いていれば）
 テストを走らせた。手で行うと見落としやすい「壊す編集が効いていないのに緑を読む」誤りを避けるため。
 
-- **壊した回数**: 103 回（同じ箇所の別の壊し方、強め直した壊し方を含む）。**95 回は対象のテストが失敗した**。**8 回は緑のまま**
-  （F3、F3b、F8、F8b、H5、HE3、P2b、P2c）。緑のままだった壊し方の扱いは「見つけたこと」に分けて書いた。**対照は 13 回で、すべて緑のまま**。
+- **壊した回数**: 104 回（同じ箇所の別の壊し方、強め直した壊し方、(f-5) を足したあとの F3c の再実行を含む）。**96 回は対象のテストが失敗した**。**8 回は緑のまま**
+  （F3、F3b、F8、F8b、H5、HE3、P2b、P2c）。緑のままだった壊し方の扱いは「見つけたこと」に分けて書いた。F3・F3b は (f-5) を足したあとに F3c で検出されるようになった（上の解消の注記）。**対照は 13 回で、すべて緑のまま**。
   すべての壊し方の後で、壊した 1 ファイルは `git diff` が空に戻り、作業ツリーは clean だった。
 - **走らせたテスト**: `chat.ts`・`chat-request.ts`・`route.ts`・`ollama.ts`・`hello.ts`・`mise.toml`・`ci.yml` は、段 3 のユニットの
   8 ファイル（`chat-stream`、`chat-request`、`chat-roundtrip`、`chat-contract`、`hello-task`、`hooks-config`、`verify-offline-contract`、
-  `repo-policy`。緑のとき 404 件、約 8 秒）。`fixtures.ts` は `gate-self-check.test.ts`（9 件）。`chat.tsx` は
+  `repo-policy`。緑のとき 404 件、約 8 秒）。`fixtures.ts` は `gate-self-check.test.ts`（10 件。(f-5) を足す前は 9 件）。`chat.tsx` は
   `pnpm exec playwright test`（全 E2E 22 件。`mise run e2e:all` と同じ）。失敗した件数は、そのまとまりの中で失敗したテストの数で、
   壊した箇所の影響の広さを表す（1 件だけが理想とは限らない。たとえば 400 の状態コードを変える H2 は、400 を期待する 50 件が落ちる）。
 - **失敗のメッセージ**は、Vitest と Playwright が出した最初の行で、長いものは 120 字で切った（全文はスクラッチに保存した）。
@@ -767,7 +767,7 @@ API は full discovery の手順で確かめた。前提の分析は [gap-analys
 | T17 | `chat.tsx`: 会話を `sessionStorage` に保存し、再読み込みで戻す | 1 | chat.spec.ts: a reload starts with an empty conversation (3.9) | Error: expect(locator).toHaveCount(expected) failed |
 | T18 | `chat.tsx`: テキスト部品を `state === "done"` になってから描く（届いた分は出さない） | 15 | chat-streaming.smoke.spec.ts: streams the reply piece by piece and adds no text after Stop @smoke | Error: expect(locator).toHaveText(expected) failed |
 
-#### `tests/e2e/fixtures.ts`（ガード。自己検査 (f-1)〜(f-4)）
+#### `tests/e2e/fixtures.ts`（ガード。自己検査 (f-1)〜(f-5)）
 
 | ID | 壊した箇所と変え方 | 失敗した件数 | 失敗したテスト（代表） | 失敗のメッセージ（代表） |
 |----|----|----|----|----|
@@ -775,6 +775,7 @@ API は full discovery の手順で確かめた。前提の分析は [gap-analys
 | F2 | `fixtures.ts`: `/api/chat` を記録するが abort せずサーバーへ通す | 1 | gate-self-check.test.ts: (f-2) aborts the request before it leaves the browser: the server receives no /api/chat | AssertionError: expected [ '/', '/api/chat' ] to not include '/api/chat' |
 | F3 | `fixtures.ts`: 前方一致を完全一致（`pathname === "/api/chat"`）にする | 0 | （全部緑）| 壊したのに緑（下の「見つけたこと」） |
 | F3b | `fixtures.ts`: F3 を、自己検査と全 E2E で見る | 0 | （全部緑）| 壊したのに緑（下の「見つけたこと」） |
+| F3c | `fixtures.ts`: F3 と同じ壊し方（前方一致を完全一致にする）を、(f-5) を足したあとに見る（2026-11-29 の再実行） | 1 | gate-self-check.test.ts: (f-5) aborts a request to a path below /api/chat too: the guard matches by path prefix (ADR-11) | AssertionError: expected [ Array(1) ] to have a length of 2 but got 1（配下のパスの要求が違反として数えられず、違反の文が 1 回しか出なかった） |
 | F4 | `fixtures.ts`: 違反の文に URL（クエリ込み）を出す | 1 | gate-self-check.test.ts: (f-1) fails the test in teardown and names the /api/chat violation, never the query or the body | AssertionError: output: expected … to match /the test requested \/api\/chat 1 time\(s\) on the app origin without a mock… |
 | F5 | `fixtures.ts`: 違反の文から `/api/chat` の項目を消す | 1 | gate-self-check.test.ts: (f-1) fails the test in teardown and names the /api/chat violation, never the query or the body | AssertionError: output: expected … to match /the test requested \/api\/chat 1 time\(s\) on the app origin without a mock… |
 | F6 | `fixtures.ts`: 同じオリジンの要求をすべて遮断する（`/` も） | 3 | gate-self-check.test.ts: (f-3) lets another path of the same origin through: the server receives / | AssertionError: the fixture printed no server-received-paths line: |
@@ -821,10 +822,11 @@ K6 と K7 は、検査が「コメントの語」でなく「コードの読み�
    文字列リテラルを許し（`CONSTANT_KINDS` が `StringLiteral` を含む。リテラルは prompt を写せないため）、`chat-contract.test.ts` の 7.2 の走査は接続先と `createOpenAICompatible(` を探すだけで、モデル ID の文字列は探さない
    （モデル ID の一元化はタスク 3 の `OLLAMA_MODEL_ID` の構文検査が `ollama.ts` について守る）。この壊し方は別のゲート
    `mise run check:model-ids` が捕まえる（HE3b、R1b。終了コード 1）。`verify` はそのゲートを含むので、段 3 の `verify` 全体では検出される。
-4. **F3・F3b（ガードの前方一致を完全一致にする）**。`gate-self-check.test.ts` の 9 件も全 E2E の 22 件も緑のまま（F3b は両方を同じ実行で
+4. **F3・F3b（ガードの前方一致を完全一致にする）**。`gate-self-check.test.ts` の 9 件（当時）も全 E2E の 22 件も緑のまま（F3b は両方を同じ実行で
    確かめた）。fixture が叩くパスは `/api/chat` ちょうどだけで、`/api/chat/x` や `/api/chat-x` のような配下の要求がない。ADR-11 の
    「パスの前方一致」は、いまのテストでは縛られていない。ルートは `/api/chat` だけなので、現在の害はない。直すなら、自己検査 (f) に配下の
    パスの要求を 1 件足す（`tests/fixtures/gate/e2e/` と `gate-self-check.test.ts` が境界）。
+   **解消（2026-11-29、`/sdd-impl 003-streaming-ui 10.1` の再実行）**: `unmocked-chat.fixture.ts` に `/api/chat/below` への要求を 1 件足し、`gate-self-check.test.ts` に (f-5) を足した。(f-5) は変更前のガードで最初から通る（ガードは元々前方一致）ので、非空虚は F3c で確かめた: 前方一致を完全一致にすると (f-5) だけが失敗し、戻すと自己検査 10 件が緑。この 2 ファイルは 10.1 の `_Boundary:_` の外にあるので、`risk-triggers.sh` が `boundary:` と `test-modified:` を報告した（レビューの対象にする）。F8・F8b は段 1 の振る舞いで、記録だけのまま。
 5. **F8・F8b（ガードの `data:` と `blob:` の除外を外す）**。同じく緑のまま。これらの URL を使うテストがない。段 1（spec 001）由来の
    ガードの挙動で、段 3 の合格判定テストの範囲外。記録だけにする。
 
