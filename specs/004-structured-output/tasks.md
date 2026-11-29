@@ -194,7 +194,7 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
   _Depends:_ none
   _Requirements:_ 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.9, 2.1, 2.2, 2.3, 2.9, 5.5, 7.1, 7.2, 7.6, 7.8
   _Traces:_ REQ-001, REQ-002, REQ-005, REQ-007, DES-3.3, DES-3.4, DES-3.7
-- [ ] 2.2 (P) 設定の拒否のテストを先に書き、`ExtractConfigError` と設定の検証を足す
+- [x] 2.2 (P) 設定の拒否のテストを先に書き、`ExtractConfigError` と設定の検証を足す
   - RED（`tests/unit/extract-task.test.ts`、`{ timeout: 1000 }`）: 次の各値で `ExtractConfigError` で reject し、
     `field` が該当する項目名で、モックへの生成要求が 0 回（`doGenerateCalls.length === 0`）であること（7.5）。
     - 4.1 `text`: `""`、`" \n\t"`。
@@ -273,13 +273,14 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 ### Implementation Notes
 
 - 2.1: RED は 2 ファイルとも `Cannot find package '@/lib/ai/extract-task'`。GREEN 25 件（最も遅いモックだけの 1 件 17 ms、子プロセス 250 ms）。変異 19 件で PROVE。生き残り `z.strictObject` → `z.object`（2.6）は (a): タスク 2.3 の余分なキーのテストで閉じる（Zod は `z.object` にも `additionalProperties: false` を出すので 1.4 では捕まらない）。コミット `b39e65a`（統合 `6f63a66`）。
-- 2.1 の生き残り（ship のレビューの LOW で追加）: `.regex(/\S/)` を外す（2.7）、`z.iso.date()` → `z.string()`（2.8）、`maxRetries ?? 0`（1.8）も 2.1 のテストでは生き残る。(a) タスク 2.3（2.7・2.8）と 2.4（1.8）のテストで閉じ、タスク 8.1 の変異の一覧で確かめる。<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- 2.1 の生き残り（ship のレビューの LOW で追加）: `.regex(/\S/)` を外す（2.7）、`z.iso.date()` → `z.string()`（2.8）、`maxRetries ?? 0`（1.8）も 2.1 のテストでは生き残る。(a) タスク 2.3（2.7・2.8）と 2.4（1.8）のテストで閉じ、タスク 8.1 の変異の一覧で確かめる。
+- 2.2: RED は `ExtractConfigError` が未 export の `instanceof` エラーと `extractTask resolved with {...}`（25 件失敗、既存 18 件は緑）。GREEN は `extract-task.test.ts` 43 件・contract 13 件、verify 緑（688 件、`@smoke` 2）。最も遅い新規の 1 件 2 ms。変異 30 件をすべて検出（生き残りなし）。`referenceDate` と `TASK_SCHEMA.dueDate` はモジュールの `CALENDAR_DATE = z.iso.date()` を共有するので、2.1 の生き残り `z.iso.date()` → `z.string()` は共有の定数に対しては 2.2 のテストで捕まる（`dueDate` 側だけの置き換えは引き続きタスク 2.3 で閉じる）。コミット `0098897`（統合 `867fe57`）。<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
 
 ---
 
 ## 3. Ollama のモデルに JSON スキーマを送らせる
 
-- [ ] 3 (P) Ollama のモデルの設定の契約テストを先に書き、`supportsStructuredOutputs: true` を足す
+- [x] 3 (P) Ollama のモデルの設定の契約テストを先に書き、`supportsStructuredOutputs: true` を足す
   - RED（`tests/unit/extract-task-contract.test.ts` の新しい `describe`、`{ timeout: 1000 }`）: `createOllamaModel()` が
     返すモデルが `supportsStructuredOutputs` を `true` で持つ（モデルを作るだけで、ネットワークに出ない。ADR-7）。
     `ModelObject` の型にない項目なので、`"supportsStructuredOutputs" in model` で絞ってから読み、`any` と型アサーションを
@@ -299,6 +300,7 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 
 ### Implementation Notes
 
+- 3: RED は `expected false to be true`（`createOllamaModel()` の `supportsStructuredOutputs` が既定の `false`）。GREEN は契約テスト 15 件と段 3 のチャットのテスト（`chat-contract`・`chat-stream`・`chat-roundtrip`）を合わせて 175 件が緑（9.4）。最も遅い新規の 1 件 4 ms。PROVE は `false` にする／行を消すの 2 つでどちらも失敗。`@ai-sdk/openai-compatible` のチャットモデルはこの値を読み取り専用のインスタンスのプロパティとして持つので、オフラインで読める。Ollama が `json_schema` を受け付けるかはタスク 5 で確かめる。コミット `765f08f`（統合 `1f92c7c`）。
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
 
 ---

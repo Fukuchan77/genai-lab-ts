@@ -34,3 +34,24 @@ Each task ran in its own worktree (`sdd-fleet-worker`) and was merged with `--no
 - PROVE: the scan made to drop `//…` and lines starting with `/**` or `*` fails the fixture test, missing lines 7, 8 and 10 (the same mutation was green before the fix). Restored (`cmp`).
 - Re-review `.sdd/reviews/004-structured-output-1-fix-review.md`: APPROVE_WITH_NOTES; MEDIUM closed (comment-skipping mutations M, N and three variants now killed). Its LOW 1 (inline `/* … */` not in the control) was closed in the same fix: RED `expected [ …(5) ] to deeply equal [ …(6) ]` → fixture line 12 → GREEN; PROVE: stripping `/\/\*.*?\*\//g` before matching fails the fixture test (line 12 missing). Its LOW 2 (comment cases live only in a `.txt` file, so an extension-specific comment filter passes) is left below threshold: the `.txt` extension is ADR-8's choice.
 - Wave 1 ship: GO (fallback reviewer; verify exit 0, 21 files, 657 tests, @smoke 2). Commits: cabcab6, b39e65a, c11ff91 (task 1 comment cases); merges b63c024, 6f63a66.
+
+## Wave 2 (tasks 2.2, 3) — 2026-11-29
+
+Each task ran in its own worktree (`sdd-fleet-worker`) and was merged with `--no-ff` in dependency order (`867fe57`, `1f92c7c`). Task 2.2 was the wave's E2E runner (`mise run verify`); task 3 ran the five non-E2E steps. Integration gate: `mise run verify` on `1f92c7c` — biome 65 files clean, typecheck clean, model-ids 0 findings, gitleaks 98 commits no leaks, `Test Files 21 passed (21)`, `Tests 690 passed (690)`, `@smoke` 2 passed.
+
+### Task 2.2 — Test Evidence
+
+- RED: `extract-task.test.ts` `Tests 25 failed | 18 passed (43)`; failures were `The instanceof assertion needs a constructor but undefined was given` (`ExtractConfigError` not exported) and `extractTask resolved with {"task":{…},"usage":{…}}` (an invalid setting reached the model). The 7 accept-side cases passed from the start and were each broken by a mutant below.
+- GREEN: `extract-task.test.ts` 43 tests, `extract-task-contract.test.ts` 13; `mise run verify` exit 0 at the branch (688 tests, `@smoke` 2).
+- PROVE (30 mutants, restored and diffed, no survivors): drop each of the three checks (9 / 13 / 7 failed); text check only `""` or only ASCII spaces; date checked by shape regex only (`2026-02-30`, `2027-02-29`, `2100-02-29` caught) or trimmed first; `>= 0` → `> 0` (`accepts maxRetries 0`) or `>= -1`; no `Number.isInteger`; three check-order swaps (order test); validation moved after the model call (`expected [ {...} ] to have a length of +0 but got 1`); synchronous throw; message leaking the text, the bad date or the `maxRetries` value (4.4); wrong `field`; wrong `name`; changed message format; `ExtractConfigError extends CallConfigError` (`expected ... to not be an instance of CallConfigError`); `maxRetries` ignored; every Feb 29 rejected.
+- `referenceDate` and `TASK_SCHEMA.dueDate` now share `CALENDAR_DATE = z.iso.date()` (ADR-5: same rule as the schema).
+- Timing: slowest new test 2 ms (`{ timeout: 1000 }`).
+- Commit: `0098897`.
+
+### Task 3 — Test Evidence
+
+- RED: `expected false to be true` on `supportsStructuredOutputs` read from `createOllamaModel()` (narrowed with `in`, no assertion); `Tests 1 failed | 14 passed (15)`.
+- GREEN: `pnpm exec vitest run tests/unit/extract-task-contract.test.ts tests/unit/chat-contract.test.ts tests/unit/chat-stream.test.ts tests/unit/chat-roundtrip.test.ts` → 175 passed (9.4: the stage 3 chat tests stay green).
+- PROVE: flag set to `false`, and flag line removed — both fail with `expected false to be true`. Restored (`diff`).
+- Timing: slowest new test 4 ms.
+- Commit: `765f08f`.
