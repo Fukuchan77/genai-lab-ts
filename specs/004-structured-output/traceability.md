@@ -25,10 +25,10 @@ tasks.md のタスク番号（サブタスクを持たない major タスクは 
 | REQ-003 | DES-3.1, DES-3.3, DES-3.4, DES-3.7 | T-2.3, T-2.4 | extract-task.test.ts（3.1〜3.7） | dd38b3e, 98bd110 |
 | REQ-004 | DES-3.4, DES-3.7 | T-2.2 | extract-task.test.ts（4.1〜4.4。4.4 は `cause` とエラーの `inspect` も確かめる） | 0098897, a0f78e6 |
 | REQ-005 | DES-3.3, DES-3.4, DES-3.5, DES-3.7 | T-1, T-2.1 | forbidden-apis.test.ts（5.1〜5.3）、extract-task-contract.test.ts（5.5 の `Output.object`） | cabcab6, c11ff91, b39e65a |
-| REQ-006 | DES-3.2, DES-3.6, DES-3.7, DES-3.9 | T-3, T-4, T-5 | extract-task-contract.test.ts（6.1 の `supportsStructuredOutputs`）、extract-task-script.test.ts（6.2〜6.9）、手動の確認（6.1・6.4・6.5・6.6。research.md R-1） | 765f08f, 5be3ceb, TASK5 |
+| REQ-006 | DES-3.2, DES-3.6, DES-3.7, DES-3.9 | T-3, T-4, T-5 | extract-task-contract.test.ts（6.1 の `supportsStructuredOutputs`）、extract-task-script.test.ts（6.2〜6.9）、手動の確認（6.1・6.4・6.5・6.6。research.md R-1） | 765f08f, 5be3ceb, 039ac7d |
 | REQ-007 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.7, DES-3.9 | T-1, T-2.1, T-2.2, T-2.3, T-2.4, T-3, T-4, T-8.1, T-8.2 | forbidden-apis.test.ts、extract-task.test.ts（7.5 の設定の拒否を含む）、extract-task-contract.test.ts（7.1・7.2・7.6・7.8 の一部。残りは波 4 以降）、extract-task.test.ts（7.3〜7.5）、extract-task-script.test.ts（7.10） | cabcab6, c11ff91, b39e65a, 0098897, 765f08f, dd38b3e, 98bd110, 5be3ceb |
 | REQ-008 | DES-3.8 | T-6 | | |
-| REQ-009 | DES-3.2, DES-3.6, DES-3.7, DES-3.9 | T-3, T-5, T-7.1, T-7.2, T-8.2 | extract-task-contract.test.ts と chat-contract.test.ts・chat-stream.test.ts・chat-roundtrip.test.ts（9.4。残りは後のタスク）、手動の確認（9.2 の I-8。research.md R-1） | 765f08f, TASK5 |
+| REQ-009 | DES-3.2, DES-3.6, DES-3.7, DES-3.9 | T-3, T-5, T-7.1, T-7.2, T-8.2 | extract-task-contract.test.ts と chat-contract.test.ts・chat-stream.test.ts・chat-roundtrip.test.ts（9.4。残りは後のタスク）、手動の確認（9.2 の I-8。research.md R-1） | 765f08f, 039ac7d |
 
 ## Gaps
 
