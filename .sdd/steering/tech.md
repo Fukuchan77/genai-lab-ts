@@ -9,6 +9,8 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 > AI SDK（`ai`）、Ollama 用の `@ai-sdk/openai-compatible`、`server-only`、`zod`（`ai` の peer）を導入した。
 > 段 3（spec 003）は PR #11 でマージ済み（2026-11-29）。`@ai-sdk/react`（`useChat`）と
 > Tailwind CSS v4（`tailwindcss`、`@tailwindcss/turbopack`）を導入し、`zod` を `/api/chat` の本文の検証に使い始めた。
+> 段 4（spec 004、構造化出力）はコードとテストが揃い、PR は未作成（ブランチ `feat/004-structured-output`）。依存は足さず、
+> `ai` の `Output.object` と `zod` をモデルの出力の検証に使い始めた。`ollama.ts` に `supportsStructuredOutputs: true` を足した。
 > shadcn/ui は部品が増える段 5 以降で導入する。下表の版は確認日つきの参考値で、正本は `mise.toml`、`package.json`、`pnpm-lock.yaml`。
 > 版番号を合否に使わない。
 
@@ -21,7 +23,7 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 | Language | TypeScript 7.1 beta（Go ネイティブ） | `strict`。stable / RC が出たら切り替える |
 | Framework | Next.js 16.5 canary（App Router / Turbopack）+ React 19.3 | RSC 既定 |
 | AI | Vercel AI SDK 7（`ai`、Ollama 用の `@ai-sdk/openai-compatible`、画面の `useChat` を持つ `@ai-sdk/react`。各社のプロバイダは後続の段） | テストは `ai/test` のモックモデル。`server-only` で AI 呼び出しのモジュールをサーバー専用にする。`@ai-sdk/react` は `ai` の版に exact に縛られるので、`ai` を上げるときは同じ更新で上げる（spec 003 ADR-1） |
-| Validation | Zod 4.6 | システム境界で一度だけ検証。段 3 の `src/lib/ai/chat-request.ts` が `/api/chat` の本文を strict に検証する（`ai` と `@ai-sdk/openai-compatible` の peer でもある） |
+| Validation | Zod 4.6 | システム境界で一度だけ検証。段 3 の `src/lib/ai/chat-request.ts` が `/api/chat` の本文を strict に検証する。段 4 の `TASK_SCHEMA`（`src/lib/ai/extract-task.ts`）がモデルの構造化出力を strict に検証する（SDK が一度だけ検証し、内部で再検証しない）。`ai` と `@ai-sdk/openai-compatible` の peer でもある |
 | UI | Tailwind CSS v4（`tailwindcss`）を Turbopack のローダー `@tailwindcss/turbopack` で組み込む。shadcn/ui は未導入 | 段 3 で導入。`next.config.ts` の `turbopack.rules` に置き、`postcss` は使わない。`src/app/globals.css` は `@import "tailwindcss";` だけを持つ。shadcn/ui は部品が増える段 5 以降 |
 | Lint / Format | Biome | 単一の規約 |
 | Testing | Vitest（unit）/ Playwright（E2E） | 未モック通信は失敗 |
@@ -73,11 +75,25 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 - **Scripts run by Node**: `scripts/*.ts` は Node の型の除去で直接実行する。消せる構文だけを使い、型だけの import は
   `import type`、相対 import は `.ts` 拡張子つき。`tsconfig.json` の `erasableSyntaxOnly`・`verbatimModuleSyntax`・
   `allowImportingTsExtensions` が `mise run typecheck` で守らせる。`server-only` を import するモジュールは
-  `node --conditions=react-server` で読む（`mise run hello`）。Vitest は `server-only` だけを空のモジュールに
+  `node --conditions=react-server` で読む（`mise run hello`、`mise run extract`）。Vitest は `server-only` だけを空のモジュールに
   置き換える alias を持つ。
 - **Dependency agent skills**: 依存が同梱する agent skill は承認しない（`pnpm-workspace.yaml` の `permissions`、
   `ai` は `skills: false`）。AI SDK の API は `node_modules/ai/docs/` の同梱文書で確かめる。
-- **Structured output**: `Output.object({ schema })` を使う。`generateObject` / `streamObject` は使わない。
+- **Structured output**: `generateText` に `output: Output.object({ schema })` を渡す。`generateObject` /
+  `streamObject` は使わない（憲章 原則 5）。`ai` 7 はこの 2 つをまだ公開していて型検査では防げないので、走査テスト
+  `tests/unit/forbidden-apis.test.ts` が `src/`・`scripts/`・`tests/` のコメントを含む全ファイルから名前を拒否する。
+  この 2 つの名前は走査テストと `tests/fixtures/forbidden-apis/` の中にだけ書く（解説・spec・steering は走査の対象外）。
+  段 4 の実装（`src/lib/ai/extract-task.ts`）が守る形:
+  - スキーマは `z.strictObject` 1 つで、2 つの役目を持つ。JSON スキーマとしてモデルへの生成要求（`responseFormat`）に入り、
+    SDK がモデルの応答の検証にも使う。規則は Zod 標準の `z.iso.date()`・`regex`・`z.enum` で書き、`refine` と `.trim()` は
+    使わない（`refine` は JSON スキーマに出ずモデルに伝わらない。`.trim()` は値を変える）。型は `z.infer` で導く。
+  - Ollama にスキーマを届けるため、`ollama.ts` の `createOpenAICompatible` が `supportsStructuredOutputs: true` を持つ。
+    既定ではスキーマが捨てられ、`json_object` だけが送られる。
+  - 失敗は 3 種のエラーに分け、`instanceof` で区別する。応答が task でない（`ExtractFailedError`、`reason` は
+    `unparsable` / `schema-mismatch`）、呼び出しの失敗（段 2 の `CallFailedError`）、設定が不正（`ExtractConfigError`。
+    モデルを呼ばない）。`ExtractFailedError` は `cause` を持たず、`reason` と `violations`（閉じた語彙）だけを持つ。
+    SDK のエラーが持つ生の応答・モデルが出した値・余分な項目の名前を、エラーのメッセージに出さないため。
+  - 現在時刻を関数の中で読まず、基準日を引数（`referenceDate`）で受け取る。テストの結果が実行した日付に依存しない。
 - **Agents**: `createGuardedAgent`（`src/lib/ai/agent.ts`）経由でのみ作る。停止条件はステップ数・
   累積トークン・実行時間の 3 種。停止理由は閉じた語彙
   `completed | step-limit | token-budget | timeout | aborted | error`。
