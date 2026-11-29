@@ -274,7 +274,8 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 
 - 2.1: RED は 2 ファイルとも `Cannot find package '@/lib/ai/extract-task'`。GREEN 25 件（最も遅いモックだけの 1 件 17 ms、子プロセス 250 ms）。変異 19 件で PROVE。生き残り `z.strictObject` → `z.object`（2.6）は (a): タスク 2.3 の余分なキーのテストで閉じる（Zod は `z.object` にも `additionalProperties: false` を出すので 1.4 では捕まらない）。コミット `b39e65a`（統合 `6f63a66`）。
 - 2.1 の生き残り（ship のレビューの LOW で追加）: `.regex(/\S/)` を外す（2.7）、`z.iso.date()` → `z.string()`（2.8）、`maxRetries ?? 0`（1.8）も 2.1 のテストでは生き残る。(a) タスク 2.3（2.7・2.8）と 2.4（1.8）のテストで閉じ、タスク 8.1 の変異の一覧で確かめる。
-- 2.2: RED は `ExtractConfigError` が未 export の `instanceof` エラーと `extractTask resolved with {...}`（25 件失敗、既存 18 件は緑）。GREEN は `extract-task.test.ts` 43 件・contract 13 件、verify 緑（688 件、`@smoke` 2）。最も遅い新規の 1 件 2 ms。変異 30 件をすべて検出（生き残りなし）。`referenceDate` と `TASK_SCHEMA.dueDate` はモジュールの `CALENDAR_DATE = z.iso.date()` を共有するので、2.1 の生き残り `z.iso.date()` → `z.string()` は共有の定数に対しては 2.2 のテストで捕まる（`dueDate` 側だけの置き換えは引き続きタスク 2.3 で閉じる）。コミット `0098897`（統合 `867fe57`）。<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- 2.2: RED は `ExtractConfigError` が未 export の `instanceof` エラーと `extractTask resolved with {...}`（25 件失敗、既存 18 件は緑）。GREEN は `extract-task.test.ts` 43 件・contract 13 件、verify 緑（688 件、`@smoke` 2）。最も遅い新規の 1 件 2 ms。ワーカーの変異 30 件はすべて検出したが、ship のレビューで、設定を `cause` に載せる変異が生き残った（4.4 の確認がメッセージしか見ていなかった。`.trim() === ""` は等価な変異で (c)）。修正で閉じた（下の 2.2 の修正）。`referenceDate` と `TASK_SCHEMA.dueDate` はモジュールの `CALENDAR_DATE = z.iso.date()` を共有するので、2.1 の生き残り `z.iso.date()` → `z.string()` は共有の定数に対しては 2.2 のテストで捕まる（`dueDate` 側だけの置き換えは引き続きタスク 2.3 で閉じる）。コミット `0098897`（統合 `867fe57`）。
+- 2.2 の修正: `cause` が `undefined` で、`util.inspect(error, { depth: null, showHidden: true, getters: true })` が本文の目印を含まないことを確かめるテストを足した（4.4）。いまの実装で最初から緑なので、PROVE は変異 10 件（3 項目の `cause: config`、`referenceDate` の誤りにプロパティ・Map・入れ子の Error・Error の配列・symbol のキー・列挙されないプロパティ・getter で本文を載せる）で、すべて失敗。限界 (b): `text` の行は本文が空白なので、`cause` 以外への写しは空白しか漏れず検出できない。タスク 8.1 の R-3 に設定エラーの `cause` の変異を加える。最も遅い新規の 1 件 4 ms。
 
 ---
 
@@ -301,7 +302,6 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 ### Implementation Notes
 
 - 3: RED は `expected false to be true`（`createOllamaModel()` の `supportsStructuredOutputs` が既定の `false`）。GREEN は契約テスト 15 件と段 3 のチャットのテスト（`chat-contract`・`chat-stream`・`chat-roundtrip`）を合わせて 175 件が緑（9.4）。最も遅い新規の 1 件 4 ms。PROVE は `false` にする／行を消すの 2 つでどちらも失敗。`@ai-sdk/openai-compatible` のチャットモデルはこの値を読み取り専用のインスタンスのプロパティとして持つので、オフラインで読める。Ollama が `json_schema` を受け付けるかはタスク 5 で確かめる。コミット `765f08f`（統合 `1f92c7c`）。
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
 
 ---
 

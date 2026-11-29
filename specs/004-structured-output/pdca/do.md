@@ -43,7 +43,7 @@ Each task ran in its own worktree (`sdd-fleet-worker`) and was merged with `--no
 
 - RED: `extract-task.test.ts` `Tests 25 failed | 18 passed (43)`; failures were `The instanceof assertion needs a constructor but undefined was given` (`ExtractConfigError` not exported) and `extractTask resolved with {"task":{…},"usage":{…}}` (an invalid setting reached the model). The 7 accept-side cases passed from the start and were each broken by a mutant below.
 - GREEN: `extract-task.test.ts` 43 tests, `extract-task-contract.test.ts` 13; `mise run verify` exit 0 at the branch (688 tests, `@smoke` 2).
-- PROVE (30 mutants, restored and diffed, no survivors): drop each of the three checks (9 / 13 / 7 failed); text check only `""` or only ASCII spaces; date checked by shape regex only (`2026-02-30`, `2027-02-29`, `2100-02-29` caught) or trimmed first; `>= 0` → `> 0` (`accepts maxRetries 0`) or `>= -1`; no `Number.isInteger`; three check-order swaps (order test); validation moved after the model call (`expected [ {...} ] to have a length of +0 but got 1`); synchronous throw; message leaking the text, the bad date or the `maxRetries` value (4.4); wrong `field`; wrong `name`; changed message format; `ExtractConfigError extends CallConfigError` (`expected ... to not be an instance of CallConfigError`); `maxRetries` ignored; every Feb 29 rejected.
+- PROVE (30 mutants, restored and diffed; the worker found no survivors, but the ship review found that a config copied onto the error as `cause` survived; `.trim() === ""` is an equivalent mutant — see "Task 2.2 fix" below): drop each of the three checks (9 / 13 / 7 failed); text check only `""` or only ASCII spaces; date checked by shape regex only (`2026-02-30`, `2027-02-29`, `2100-02-29` caught) or trimmed first; `>= 0` → `> 0` (`accepts maxRetries 0`) or `>= -1`; no `Number.isInteger`; three check-order swaps (order test); validation moved after the model call (`expected [ {...} ] to have a length of +0 but got 1`); synchronous throw; message leaking the text, the bad date or the `maxRetries` value (4.4); wrong `field`; wrong `name`; changed message format; `ExtractConfigError extends CallConfigError` (`expected ... to not be an instance of CallConfigError`); `maxRetries` ignored; every Feb 29 rejected.
 - `referenceDate` and `TASK_SCHEMA.dueDate` now share `CALENDAR_DATE = z.iso.date()` (ADR-5: same rule as the schema).
 - Timing: slowest new test 2 ms (`{ timeout: 1000 }`).
 - Commit: `0098897`.
@@ -55,3 +55,21 @@ Each task ran in its own worktree (`sdd-fleet-worker`) and was merged with `--no
 - PROVE: flag set to `false`, and flag line removed — both fail with `expected false to be true`. Restored (`diff`).
 - Timing: slowest new test 4 ms.
 - Commit: `765f08f`.
+
+### Wave 2 ship review — 2026-11-29
+
+- `.sdd/reviews/004-structured-output-wave2-review.md` (fallback `sdd-reviewer`; codex unavailable: `ICA_OPENAI_API_KEY` missing): APPROVE_WITH_NOTES, one MEDIUM. Adjudicated as stands (mutant `Object.assign(new ExtractConfigError("text", …), { cause: config })` left `Tests 43 passed (43)`) → `/sdd-ship` NO-GO (judgment: the fix edits test code).
+
+### Task 2.2 fix (`/sdd-impl 004-structured-output 2.2`) — Test Evidence
+
+- New test "keeps the text out of the error's properties, not only the message, and has no cause (4.4)": for one bad value of each field, `error.cause` is `undefined` and `util.inspect(error, { depth: null, showHidden: true, getters: true })` does not contain the marker. The text row has a blank text, so only its `cause` check can catch a copy (limit, class (b)).
+- RED: N/A as a first run — the current implementation already satisfies 4.4, so the test is green from the start (`Tests 1 passed | 43 skipped (44)`); this closes a test gap, not a behaviour gap.
+- PROVE (10 mutants, restored, `git diff --stat -- src/` empty): `{ cause: config }` on the `text` / `referenceDate` / `maxRetries` error → `cause of the <field> error: expected { … } to be undefined`; on the `referenceDate` error, the text copied as a property, inside a `Map`, a nested `Error`, an array of `Error`s, a symbol key, a non-enumerable property, and a getter → each `the inspected referenceDate error: expected 'ExtractConfigError: referenceDate mus…' not to contain …`. The first version (own property names + `JSON.stringify`) missed the Map, nested-Error and symbol cases (re-review `.sdd/reviews/004-structured-output-2.2-fix-review.md`, APPROVE_WITH_NOTES); this version closes them. Task 8.1's R-3 list gains the config-error `cause` mutant.
+- Timing: slowest run 4 ms.
+
+### Wave 2 ship — 2026-11-29
+
+- GO (fallback reviewer for the cross-family step; codex unavailable: `ICA_OPENAI_API_KEY` missing). Reviews: `.sdd/reviews/004-structured-output-wave2-review.md` (APPROVE_WITH_NOTES, the MEDIUM closed by the fix) and `.sdd/reviews/004-structured-output-2.2-fix-review.md` (APPROVE_WITH_NOTES, its LOW 1–3 closed or recorded).
+- Gate on the shipped tree: `mise run verify` exit 0 — `Test Files 21 passed (21)`, `Tests 691 passed (691)` (690 before the 4.4 test), `@smoke` 2 passed.
+- Commits: `0098897` (2.2), `765f08f` (3), `a0f78e6` (4.4 whole-error check); merges `867fe57`, `1f92c7c`.
+- Left below the threshold: no upper bound on `maxRetries` (spec decision, same as stage 2); the text row of the 4.4 test cannot detect a copy other than `cause` (class (b), task 8.1 R-3); Ollama `json_schema` acceptance is task 5.
