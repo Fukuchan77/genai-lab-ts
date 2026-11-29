@@ -73,3 +73,26 @@ Each task ran in its own worktree (`sdd-fleet-worker`) and was merged with `--no
 - Gate on the shipped tree: `mise run verify` exit 0 — `Test Files 21 passed (21)`, `Tests 691 passed (691)` (690 before the 4.4 test), `@smoke` 2 passed.
 - Commits: `0098897` (2.2), `765f08f` (3), `a0f78e6` (4.4 whole-error check); merges `867fe57`, `1f92c7c`.
 - Left below the threshold: no upper bound on `maxRetries` (spec decision, same as stage 2); the text row of the 4.4 test cannot detect a copy other than `cause` (class (b), task 8.1 R-3); Ollama `json_schema` acceptance is task 5.
+
+## Wave 3 (task 2.3) — 2026-11-29
+
+One task, run in the main session with `/sdd-impl` (no fleet: the wave has one task). Start SHA `7833442`.
+
+### Task 2.3 — Test Evidence
+
+- RED: `extract-task.test.ts` `Tests 26 failed | 48 passed (74)`; failures were `The instanceof assertion needs a constructor but undefined was given` (`ExtractFailedError` not exported). The accept-side cases (`low`/`medium`/`high`, `dueDate: null`, `2028-02-29`) passed from the start and were each broken by a mutant below.
+- GREEN: `ExtractFailedError` (`reason`, `violations`, no `cause`), `ExtractFailureReason`, `ExtractViolation`, `isTaskField`, `violationsOf`, `toExtractFailure`; `result.output` read inside the same `try` as `generateText` (I-2b). Other errors are rethrown unchanged until task 2.4. `extract-task.test.ts` 78 tests (34 new).
+- Test gap found by PROVE: Zod emits issues in schema order with one `unrecognized_keys` issue for all extra keys, so no SDK-path reply reaches the dedupe/sort rule or the non-ZodError branch (mutant "issues mapped without dedupe or sort" survived, 74 passed). Two tests now make the mock throw a built `NoObjectGeneratedError` (a `ZodError` with out-of-order and duplicate issues; a plain `Error` cause); the SDK rethrows it unchanged.
+- PROVE (12 mutants, restored, `cmp` against the backup): reversed `VIOLATION_ORDER` (3 failed); no dedupe/sort (1); `TASK_PRIORITIES` without `medium` (2); `dueDate` not nullable (2); every Feb 29 rejected (2); `cause` kept on the mismatch error (1, 3.6); `NoOutputGeneratedError` passed through (2, `length` / `content-filter`); mismatch classified as unparsable (21); `unrecognized_keys` mapped to `shape` (4); reply text in the unparsable message (2); non-ZodError branch removed (1); title rule `regex(/[^ ]/)` (1, the new tab/newline/full-width case).
+- Timing: slowest new test 2 ms (`{ timeout: 1000 }`).
+
+### Task 2.3 review — 2026-11-29
+
+- Risk trigger `test-modified: tests/unit/extract-task.test.ts` (risk-triggers.sh): explained away — only imports and a new `describe` were added. Fallback `sdd-reviewer` (codex unavailable: `ICA_OPENAI_API_KEY` missing): `.sdd/reviews/004-structured-output-2.3.md`, APPROVE_WITH_NOTES, six LOW; four fixed, two dismissed (see its Adjudication).
+
+### Wave 3 ship — 2026-11-29
+
+- GO. Cross-family step: codex unavailable (`ICA_OPENAI_API_KEY` missing); the `/sdd-impl` Step 4.5 fallback review `.sdd/reviews/004-structured-output-2.3.md` (APPROVE_WITH_NOTES, all LOW, adjudicated) stands for this diff.
+- Gate on the shipped tree: `mise run gate` (= `verify`) exit 0 — `Test Files 21 passed (21)`, `Tests 725 passed (725)` (691 before wave 3; +34 in `extract-task.test.ts` under "rejecting a reply that is not a task"), `@smoke` 2 passed.
+- Commit: `dd38b3e` (2.3).
+- Left below the threshold: the public `ExtractFailedError` constructor accepts states `extractTask` never builds (plan's declared interface); raw SDK call errors pass through until task 2.4.

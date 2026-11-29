@@ -213,7 +213,7 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
   _Depends:_ 2.1
   _Requirements:_ 1.2, 4.1, 4.2, 4.3, 4.4, 7.5, 7.8
   _Traces:_ REQ-001, REQ-004, REQ-007, DES-3.4, DES-3.7
-- [ ] 2.3 スキーマ違反の例外のテストを先に書き、`ExtractFailedError` と違反の分類を足す
+- [x] 2.3 スキーマ違反の例外のテストを先に書き、`ExtractFailedError` と違反の分類を足す
   - RED（`tests/unit/extract-task.test.ts`、`{ timeout: 1000 }`）: モックの応答のテキストを変えて、受け入れる応答と
     受け入れない応答の両方を確かめる（7.3）。違反は `ExtractFailedError` で reject し、`reason` と `violations` を
     確かめる。
