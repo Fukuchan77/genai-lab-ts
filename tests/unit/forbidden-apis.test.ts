@@ -86,15 +86,21 @@ function describeFindings(findings: readonly Finding[]): string {
   return `Forbidden API found (use Output.object instead):\n${lines.join("\n")}`;
 }
 
-// The fixture is the control: the same scan, pointed at it, must find what it holds (5.3). Its two lines
-// are fixed here from the fixture text, not read back from the scan.
+// The fixture is the control: the same scan, pointed at it, must find what it holds (5.3). Its lines are
+// fixed here from the fixture text, not read back from the scan. Lines 5 and 6 are code; lines 7, 8, 10 and
+// 12 put a name in a line comment, a trailing comment, a doc comment and an inline block comment, so a scan
+// that skipped comments would fail here (spec 004 前提: a name in a comment also fails the scan).
 const FIXTURE_FINDINGS: readonly Finding[] = [
   { path: FIXTURE_PATH, line: 5, name: "generateObject" },
   { path: FIXTURE_PATH, line: 6, name: "streamObject" },
+  { path: FIXTURE_PATH, line: 7, name: "generateObject" },
+  { path: FIXTURE_PATH, line: 8, name: "streamObject" },
+  { path: FIXTURE_PATH, line: 10, name: "generateObject" },
+  { path: FIXTURE_PATH, line: 12, name: "streamObject" },
 ];
 
 describe("the scan finds a forbidden API where one is written (5.3)", { timeout: 1000 }, () => {
-  it("reports the path, the line and the name of each use in the fixture", () => {
+  it("reports the path, the line and the name of each use in the fixture, in code and in comments", () => {
     // The fixture directory is scanned with no exclusion, so a missing or empty fixture fails on the
     // mismatch below, not on a read error.
     expect(findForbiddenApis(REPO_ROOT, [FIXTURE_DIRECTORY], [], [])).toEqual(FIXTURE_FINDINGS);
@@ -118,6 +124,10 @@ describe("the repository code names no forbidden API (5.1, 5.2)", { timeout: 100
         "Forbidden API found (use Output.object instead):",
         `${FIXTURE_PATH}:5 generateObject`,
         `${FIXTURE_PATH}:6 streamObject`,
+        `${FIXTURE_PATH}:7 generateObject`,
+        `${FIXTURE_PATH}:8 streamObject`,
+        `${FIXTURE_PATH}:10 generateObject`,
+        `${FIXTURE_PATH}:12 streamObject`,
       ].join("\n"),
     );
   });
