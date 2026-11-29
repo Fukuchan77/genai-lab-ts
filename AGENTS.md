@@ -38,8 +38,9 @@ Tailwind CSS v4 through `@tailwindcss/turbopack`. Stage 3 also adds the tasks `m
 `mise run e2e:all` (the CI `verify` job runs the latter), unit tests with mock models, and E2E tests that
 mock `/api/chat`.
 
-Stage 4 ([spec 004](specs/004-structured-output/spec.md), structured output) is in progress on the branch
-`feat/004-structured-output`; its PR is not yet opened. It adds `extractTask` and `TASK_SCHEMA`
+Stage 4 ([spec 004](specs/004-structured-output/spec.md), structured output) is complete. Its PR (#13) was merged
+into `main` on 2026-11-29 (merge commit `86ae5c9`), and its reflection is in
+[specs/004-structured-output/pdca/act.md](specs/004-structured-output/pdca/act.md). It adds `extractTask` and `TASK_SCHEMA`
 (`src/lib/ai/extract-task.ts`: one `generateText` call with `Output.object({ schema })` that turns a
 sentence into a task with a title, a priority, and a due date or `null`; the caller passes the reference
 date). A reply that is not a task is reported as `ExtractFailedError` (reason `unparsable` or
