@@ -1,5 +1,5 @@
 import { inspect } from "node:util";
-import { APICallError } from "ai";
+import { APICallError, NoObjectGeneratedError, TypeValidationError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -8,6 +8,9 @@ import {
   type ExtractConfig,
   ExtractConfigError,
   type ExtractConfigField,
+  ExtractFailedError,
+  type ExtractFailureReason,
+  type ExtractViolation,
   extractTask,
 } from "@/lib/ai/extract-task";
 
@@ -470,6 +473,274 @@ describe(
         const everything = inspect(error, { depth: null, showHidden: true, getters: true });
         expect(everything, `the inspected ${field} error`).not.toContain(TEXT_MARKER);
       }
+    });
+  },
+);
+
+describe(
+  "rejecting a reply that is not a task (2.4 to 2.8, 3.1 to 3.4, 3.6, 7.3, 7.4)",
+  PER_TEST_TIMEOUT,
+  () => {
+    const EXTRA_FIELD_MARKER = "EXTRA-FIELD-MARKER-5c2e";
+    const VALUE_MARKER = "VALUE-MARKER-91ab";
+
+    /** A successful generation whose text is `reply` and whose finish reason is `reason`. */
+    function finishing(
+      reply: string,
+      reason: "stop" | "length" | "content-filter",
+    ): GenerateResult {
+      return { ...success(reply), finishReason: { unified: reason, raw: reason } };
+    }
+
+    /**
+     * Asserts the rejection is an ExtractFailedError with `reason` and exactly `violations`, after exactly
+     * `requests` generate requests. Returns the error so that a test can read it further.
+     */
+    async function expectFailed(
+      model: MockLanguageModelV4,
+      reason: ExtractFailureReason,
+      violations: readonly ExtractViolation[],
+      requests = 1,
+    ): Promise<ExtractFailedError> {
+      const error = await rejection(model, CONFIG);
+
+      expect(error).toBeInstanceOf(ExtractFailedError);
+      expect(error).toMatchObject({ name: "ExtractFailedError", reason });
+      if (!(error instanceof ExtractFailedError)) throw new Error("not an ExtractFailedError");
+      expect(error.violations).toStrictEqual(violations);
+      expect(model.doGenerateCalls).toHaveLength(requests);
+      expect(model.doStreamCalls).toHaveLength(0);
+      return error;
+    }
+
+    /** Asserts that the JSON `reply` is accepted and returned as the task. */
+    async function expectAccepted(overrides: Record<string, unknown>): Promise<void> {
+      const result = await extractTask(replying(success(taskReply(overrides))), CONFIG);
+
+      expect(result.task).toStrictEqual(JSON.parse(taskReply(overrides)));
+    }
+
+    /** The JSON text of a task without `field`. */
+    function replyWithout(field: string): string {
+      const task: Record<string, unknown> = JSON.parse(taskReply());
+      delete task[field];
+      return JSON.stringify(task);
+    }
+
+    it("accepts dueDate null and rejects a reply without the dueDate key (2.4)", async () => {
+      await expectAccepted({ dueDate: null });
+      await expectFailed(replying(success(replyWithout("dueDate"))), "schema-mismatch", [
+        "dueDate",
+      ]);
+    });
+
+    it.each(["low", "medium", "high"])("accepts the priority %s (2.5)", async (priority) => {
+      await expectAccepted({ priority });
+    });
+
+    it.each(["High", " high", "urgent"])("rejects the priority %j (2.5)", async (priority) => {
+      await expectFailed(replying(success(taskReply({ priority }))), "schema-mismatch", [
+        "priority",
+      ]);
+    });
+
+    it("rejects a reply with a key besides the three, whatever its value (2.6)", async () => {
+      for (const value of ["x", null, 3]) {
+        await expectFailed(
+          replying(success(taskReply({ [EXTRA_FIELD_MARKER]: value }))),
+          "schema-mismatch",
+          ["extra-field"],
+        );
+      }
+    });
+
+    it.each([
+      { label: "a number", title: 42 },
+      { label: "only spaces", title: "   " },
+      { label: "empty", title: "" },
+      { label: "a tab, a newline and a full-width space", title: "\t\n\u3000" },
+    ])("rejects a title that is $label (2.7)", async ({ title }) => {
+      await expectFailed(replying(success(taskReply({ title }))), "schema-mismatch", ["title"]);
+    });
+
+    it.each(["2026/12/04", "2026-2-3", "2026-02-30", "2026-13-01", "2027-02-29"])(
+      "rejects the dueDate %s (2.8)",
+      async (dueDate) => {
+        await expectFailed(replying(success(taskReply({ dueDate }))), "schema-mismatch", [
+          "dueDate",
+        ]);
+      },
+    );
+
+    it("accepts the dueDate 2028-02-29 (2.8)", async () => {
+      await expectAccepted({ dueDate: "2028-02-29" });
+    });
+
+    it.each([
+      { label: "empty", reply: "" },
+      { label: "JSON cut off in the middle", reply: taskReply().slice(0, 20) },
+      { label: "JSON in a code fence", reply: `\`\`\`json\n${taskReply()}\n\`\`\`` },
+    ])("calls a reply that is $label unparsable, with no violations (3.1)", async ({ reply }) => {
+      await expectFailed(replying(success(reply)), "unparsable", []);
+    });
+
+    it.each(["length", "content-filter"] as const)(
+      "calls an empty reply that finished with %s unparsable, after one request (3.1)",
+      async (reason) => {
+        await expectFailed(replying(finishing("", reason)), "unparsable", []);
+      },
+    );
+
+    it.each([
+      { label: "an array", reply: JSON.stringify([JSON.parse(taskReply())]) },
+      { label: "a number", reply: "42" },
+      { label: "a string", reply: JSON.stringify("Send the report") },
+    ])("calls a reply that is $label a schema mismatch of the shape", async ({ reply }) => {
+      await expectFailed(replying(success(reply)), "schema-mismatch", ["shape"]);
+    });
+
+    it("lists several violations once each, in the order title, priority, dueDate, extra-field (3.2, 3.4)", async () => {
+      // The keys are written in the reverse order. Zod reports both extra keys in one issue, so this reply
+      // checks the order only; the built error below checks that duplicates are removed.
+      const reply = JSON.stringify({
+        [`${EXTRA_FIELD_MARKER}-2`]: 1,
+        [EXTRA_FIELD_MARKER]: 1,
+        dueDate: "2026-02-30",
+        priority: "urgent",
+        title: "   ",
+      });
+
+      await expectFailed(replying(success(reply)), "schema-mismatch", [
+        "title",
+        "priority",
+        "dueDate",
+        "extra-field",
+      ]);
+    });
+
+    /**
+     * A model that throws the SDK's own "no object" error with `cause` as the validation cause. The SDK schema
+     * emits issues in schema order with at most one per field, so only a built error reaches the rule that
+     * removes duplicates, sorts, and calls an issue list that is not a ZodError `shape` (plan C4).
+     */
+    function throwingMismatch(cause: unknown): MockLanguageModelV4 {
+      return new MockLanguageModelV4({
+        doGenerate: async () => {
+          throw new NoObjectGeneratedError({
+            text: VALUE_MARKER,
+            cause: new TypeValidationError({ value: VALUE_MARKER, cause }),
+            response: { id: "r", timestamp: new Date(0), modelId: "mock" },
+            usage: {
+              inputTokens: 3,
+              inputTokenDetails: {
+                noCacheTokens: 3,
+                cacheReadTokens: undefined,
+                cacheWriteTokens: undefined,
+              },
+              outputTokens: 5,
+              outputTokenDetails: { textTokens: 5, reasoningTokens: undefined },
+              totalTokens: 8,
+            },
+            finishReason: "stop",
+          });
+        },
+      });
+    }
+
+    it("removes duplicate violations and sorts them whatever order the issues come in (3.4)", async () => {
+      const issues = new z.ZodError([
+        { code: "custom", path: [], message: VALUE_MARKER, input: VALUE_MARKER },
+        {
+          code: "unrecognized_keys",
+          keys: [EXTRA_FIELD_MARKER],
+          path: [],
+          message: "x",
+          input: {},
+        },
+        { code: "custom", path: ["dueDate"], message: "x", input: VALUE_MARKER },
+        { code: "custom", path: ["priority"], message: "x", input: VALUE_MARKER },
+        { code: "custom", path: ["dueDate"], message: "x", input: VALUE_MARKER },
+        { code: "custom", path: ["title", 0], message: "x", input: VALUE_MARKER },
+        { code: "custom", path: [EXTRA_FIELD_MARKER], message: "x", input: VALUE_MARKER },
+        { code: "unrecognized_keys", keys: ["other"], path: [], message: "x", input: {} },
+      ]);
+
+      await expectFailed(throwingMismatch(issues), "schema-mismatch", [
+        "title",
+        "priority",
+        "dueDate",
+        "extra-field",
+        "shape",
+      ]);
+    });
+
+    it("calls a validation cause that is not a ZodError a mismatch of the shape (3.4)", async () => {
+      await expectFailed(throwingMismatch(new Error(VALUE_MARKER)), "schema-mismatch", ["shape"]);
+    });
+
+    it.each([1, 2])(
+      "does not try again after a schema mismatch with maxRetries %i: one request (3.3, 7.4)",
+      async (maxRetries) => {
+        const model = replying(success(taskReply({ priority: "urgent" })));
+
+        const error = await rejection(model, { ...CONFIG, maxRetries });
+
+        expect(error).toBeInstanceOf(ExtractFailedError);
+        expect(model.doGenerateCalls).toHaveLength(1);
+      },
+    );
+
+    it("reports a schema mismatch that follows a retried 503, after two requests (3.3, ADR-6)", async () => {
+      let calls = 0;
+      const model = new MockLanguageModelV4({
+        doGenerate: async () => {
+          calls += 1;
+          if (calls === 1) throw retryable();
+          return success(taskReply({ priority: "urgent" }));
+        },
+      });
+
+      await expectFailed(model, "schema-mismatch", ["priority"], 2);
+    });
+
+    it("keeps the text, the reply, the extra key, the values and the system text out of the error (3.6)", async () => {
+      const reply = taskReply({ priority: VALUE_MARKER, [EXTRA_FIELD_MARKER]: VALUE_MARKER });
+      const replies: Array<{ model: MockLanguageModelV4; reason: ExtractFailureReason }> = [
+        { model: replying(success(reply)), reason: "schema-mismatch" },
+        { model: replying(success(`${VALUE_MARKER} ${reply}`)), reason: "unparsable" },
+      ];
+      for (const { model, reason } of replies) {
+        const error = await rejection(model, CONFIG);
+
+        expect(error).toBeInstanceOf(ExtractFailedError);
+        expect(error).toMatchObject({ name: "ExtractFailedError", reason });
+        if (!(error instanceof ExtractFailedError)) throw new Error("not an ExtractFailedError");
+        expect(error.cause, `cause of the ${reason} error`).toBeUndefined();
+        // `inspect` with hidden, symbol and getter values reaches what JSON.stringify skips.
+        const everything = [
+          error.message,
+          JSON.stringify(error.violations),
+          inspect(error, { depth: null, showHidden: true, getters: true }),
+        ].join("\n");
+        const systemLines = systemTextOf(model).split("\n");
+        for (const secret of [TEXT_MARKER, EXTRA_FIELD_MARKER, VALUE_MARKER, ...systemLines]) {
+          expect(everything, `the ${reason} error`).not.toContain(secret);
+        }
+      }
+    });
+
+    it("builds the message from the reason and the violations only (3.6)", async () => {
+      const mismatch = await expectFailed(
+        replying(success(taskReply({ priority: "urgent", [EXTRA_FIELD_MARKER]: 1 }))),
+        "schema-mismatch",
+        ["priority", "extra-field"],
+      );
+      const unparsable = await expectFailed(replying(success("")), "unparsable", []);
+
+      expect(mismatch.message).toBe(
+        "The model's reply did not match the task schema: priority, extra-field",
+      );
+      expect(unparsable.message).toBe("The model's reply could not be read as JSON");
     });
   },
 );

@@ -4,7 +4,13 @@
 // tsconfig.json (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
 // The only imports are `server-only`, `ai`, `zod` and `./basics.ts` (spec 004, 1.1, 1.9).
 import "server-only";
-import { generateText, Output } from "ai";
+import {
+  generateText,
+  NoObjectGeneratedError,
+  NoOutputGeneratedError,
+  Output,
+  TypeValidationError,
+} from "ai";
 import { z } from "zod";
 import { type CallUsage, DEFAULT_MAX_RETRIES, type ModelObject } from "./basics.ts";
 
@@ -13,6 +19,11 @@ export const TASK_PRIORITIES = ["low", "medium", "high"] as const;
 /** The fields of a task, in the order of the schema. A test checks that this list matches the schema. */
 export const TASK_FIELDS = ["title", "priority", "dueDate"] as const;
 export type TaskField = (typeof TASK_FIELDS)[number];
+
+/** Narrows a key of a schema issue path to a task field without a type assertion. */
+function isTaskField(key: PropertyKey): key is TaskField {
+  return TASK_FIELDS.some((field) => field === key);
+}
 
 /** A real calendar date as `YYYY-MM-DD`. The due date of a task and the reference date use this one rule. */
 const CALENDAR_DATE = z.iso.date();
@@ -44,6 +55,65 @@ export interface ExtractResult {
 }
 
 export type ExtractConfigField = "text" | "referenceDate" | "maxRetries";
+
+/** `unparsable`: the reply could not be read as JSON. `schema-mismatch`: it was JSON but not a task. */
+export type ExtractFailureReason = "unparsable" | "schema-mismatch";
+
+/**
+ * What did not match: a task field, `extra-field` (a key besides the three; its name is not kept) or `shape`
+ * (the reply as a whole is not a task object, or its issues could not be read).
+ */
+export type ExtractViolation = TaskField | "extra-field" | "shape";
+
+/** The fixed order of `violations`. */
+const VIOLATION_ORDER: readonly ExtractViolation[] = [...TASK_FIELDS, "extra-field", "shape"];
+
+/**
+ * The reply was not a task. It has no `cause`: the SDK error holds the raw reply, the values the model wrote
+ * and the names of extra keys (spec 004 ADR-4). The message is built from `reason` and `violations` only.
+ */
+export class ExtractFailedError extends Error {
+  override readonly name = "ExtractFailedError";
+  readonly reason: ExtractFailureReason;
+  readonly violations: readonly ExtractViolation[];
+
+  constructor(reason: ExtractFailureReason, violations: readonly ExtractViolation[] = []) {
+    super(
+      reason === "unparsable"
+        ? "The model's reply could not be read as JSON"
+        : `The model's reply did not match the task schema: ${violations.join(", ")}`,
+    );
+    this.reason = reason;
+    this.violations = violations;
+  }
+}
+
+/**
+ * Maps a validation failure to violations: each issue becomes `extra-field`, the field at the start of its
+ * path, or `shape`. Only `code` and `path[0]` are read, never the message, the keys or the input (3.6).
+ */
+function violationsOf(error: TypeValidationError): ExtractViolation[] {
+  if (!(error.cause instanceof z.ZodError)) return ["shape"];
+  const found = new Set<ExtractViolation>();
+  for (const issue of error.cause.issues) {
+    const key = issue.path[0];
+    if (issue.code === "unrecognized_keys") found.add("extra-field");
+    else if (key !== undefined && isTaskField(key)) found.add(key);
+    else found.add("shape");
+  }
+  return VIOLATION_ORDER.filter((violation) => found.has(violation));
+}
+
+/** Turns an SDK error about the reply into an ExtractFailedError. Other errors are returned unchanged. */
+function toExtractFailure(error: unknown): unknown {
+  if (NoObjectGeneratedError.isInstance(error)) {
+    return TypeValidationError.isInstance(error.cause)
+      ? new ExtractFailedError("schema-mismatch", violationsOf(error.cause))
+      : new ExtractFailedError("unparsable");
+  }
+  if (NoOutputGeneratedError.isInstance(error)) return new ExtractFailedError("unparsable");
+  return error;
+}
 
 /**
  * A setting was invalid. The model was not called. The message is `<field> must be <requirement>` and never
@@ -94,20 +164,25 @@ export async function extractTask(
   config: ExtractConfig,
 ): Promise<ExtractResult> {
   validate(config);
-  // Only these settings are passed, one by one: nothing else in `config` can reach the SDK.
-  const result = await generateText({
-    model,
-    instructions: systemText(config.referenceDate),
-    prompt: config.text,
-    output: Output.object({ schema: TASK_SCHEMA }),
-    maxRetries: config.maxRetries ?? DEFAULT_MAX_RETRIES,
-  });
-  const { title, priority, dueDate } = result.output;
-  return {
-    task: { title, priority, dueDate },
-    usage: {
-      inputTokens: result.usage.inputTokens,
-      outputTokens: result.usage.outputTokens,
-    },
-  };
+  try {
+    // Only these settings are passed, one by one: nothing else in `config` can reach the SDK.
+    const result = await generateText({
+      model,
+      instructions: systemText(config.referenceDate),
+      prompt: config.text,
+      output: Output.object({ schema: TASK_SCHEMA }),
+      maxRetries: config.maxRetries ?? DEFAULT_MAX_RETRIES,
+    });
+    // Read inside the same `try`: an empty reply that did not finish with `stop` throws here (research I-2b).
+    const { title, priority, dueDate } = result.output;
+    return {
+      task: { title, priority, dueDate },
+      usage: {
+        inputTokens: result.usage.inputTokens,
+        outputTokens: result.usage.outputTokens,
+      },
+    };
+  } catch (error) {
+    throw toExtractFailure(error);
+  }
 }
