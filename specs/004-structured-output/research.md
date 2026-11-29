@@ -289,8 +289,8 @@ Extension（light）。段 2 のモデル注入・失敗の正規化・`server-o
 - ❓ `TypeValidationError.cause` が `ZodError` でない場合（SDK が Standard Schema の issue を直接渡す変更） — to resolve in:
   impl。`violations` の変換は `instanceof z.ZodError` で絞る。絞れないときは `schema-mismatch` のまま `violations` を
   `["shape"]`（応答の全体が合わない）にして、空にしない（plan の Error Handling）。
-- ❓ 実装時の記録: 各合格判定テストの RED（7.8）、変異の結果と生き残りの分類（7.9）、1 件あたりの実行時間（NFR）、
-  NFR の 15 秒の実測（Ollama が止まっていることを確かめる行を含むスクリプトで）。
+- ⚠️ 実装時の記録（一部が済み）: 各合格判定テストの RED（7.8）は R-2、変異の結果と生き残りの分類（7.9）は R-3、NFR の
+  15 秒の実測は R-1 (b)（6 秒）に記録した。1 件あたりの実行時間（NFR）の最終の数値は R-4（タスク 8.2）で記録する。
 
 ## R-1 手動の確認（タスク 5、2026-11-29）
 
@@ -318,3 +318,270 @@ Extension（light）。段 2 のモデル注入・失敗の正規化・`server-o
   ストリームが `start` → `text-delta`（`Hello`、`!`）→ `finish`（`finishReason: stop`）→ `[DONE]` で終わった。
   ブラウザの画面は開いていない。確認後に dev サーバーを止めた。
 - 日付: 2026-11-29。ログは `/tmp/t5/` にある（スクラッチ）。
+
+## R-2 RED と GREEN（タスク 8.1、2026-11-29）
+
+各 major タスクの Implementation Notes（`tasks.md`）と `pdca/do.md` にある RED の失敗のメッセージ（7.8）と、いまの木
+（HEAD `9a12a23` + このタスクの 2 ファイル）で GREEN を確かめたコマンド。GREEN の件数は 2026-11-29 に
+このタスクで走らせ直した値で、当時の件数（Notes に書いたもの）とはタスクごとに増えている。
+
+| タスク | RED の失敗のメッセージ | GREEN のコマンドと結果 |
+|--------|------------------------|------------------------|
+| 1 禁止 API の走査 | 禁止 API の名前を含まない fixture で `expected [] to deeply equal [ { …(3) }, { …(3) } ]`（読み込みの ENOENT ではなく、`Finding` の配列の不一致）。コメントの 3 行を足す前に `expected [ { …(3) }, { …(3) } ] to deeply equal [ …(5) ]`、行内の `/* … */` を足す前に `expected [ …(5) ] to deeply equal [ …(6) ]` | `pnpm exec vitest run tests/unit/forbidden-apis.test.ts tests/unit/chat-contract.test.ts` → 2 files、136 passed（走査 4 + 唯一の定義の走査 132） |
+| 2.1 成功の経路 | 2 ファイルとも `Cannot find package '@/lib/ai/extract-task'`（0 件を収集） | `pnpm exec vitest run tests/unit/extract-task.test.ts tests/unit/extract-task-contract.test.ts` → 2 files、101 passed（現在の木の総数。2.1 の時点は 25 件） |
+| 2.2 設定の拒否 | `Tests 25 failed \| 18 passed (43)`。`The instanceof assertion needs a constructor but undefined was given`（`ExtractConfigError` が未 export）と、不正な設定が通ったときの `extractTask resolved with {"task":{…},"usage":{…}}` | 上と同じコマンド（101 passed） |
+| 2.3 スキーマ違反 | `Tests 26 failed \| 48 passed (74)`。`The instanceof assertion needs a constructor but undefined was given`（`ExtractFailedError` が未 export） | 上と同じコマンド（101 passed） |
+| 2.4 呼び出しの失敗 | `8 failed \| 78 passed (86)`。`expected AI_RetryError: Failed after N attempts … to be an instance of CallFailedError`（N = 2、3、4）、`expected AI_APICallError: busy … to be an instance of CallFailedError`、`expected AI_APICallError: denied … to be an instance of CallFailedError`、3.5 は `expected [] to strictly equal [ [Function CallFailedError] ]` | `pnpm exec vitest run tests/unit/extract-task.test.ts tests/unit/llm-call-basics.test.ts tests/unit/llm-call-basics-contract.test.ts` → 3 files、163 passed（段 2 のテストが緑のまま） |
+| 3 Ollama の設定 | `expected false to be true`（`createOllamaModel()` の `supportsStructuredOutputs` が既定の `false`）。`Tests 1 failed \| 14 passed (15)` | `pnpm exec vitest run tests/unit/extract-task-contract.test.ts tests/unit/chat-contract.test.ts tests/unit/chat-stream.test.ts tests/unit/chat-roundtrip.test.ts` → 4 files、175 passed（9.4: 段 3 のチャットのテストが緑のまま） |
+| 4 スクリプトと mise タスク | `16 failed \| 70 passed (86)`。14 件が `ENOENT … scripts/extract-task.ts`、2 件が `mise.toml must define [tasks.extract]` と空の `description` | `pnpm exec vitest run tests/unit/extract-task-script.test.ts` → 1 file、86 passed |
+| 5 Ollama での手動の確認 | N/A（コードもテストも変えない手動の確認）。PROVE に当たるのは、前提が成り立たない側で `ABORT`（終了コード 3）になること（R-1） | R-1 の (a)〜(d) |
+| 6 解説、7.1 `AGENTS.md`・`README.md`、7.2 steering | 未記録（散文のタスクで、新しいテストを足さない。同じ波の別ワーカーが担当しており、その結果はこの worktree（起点 `9a12a23`）にまだ無い）。RED の代わりの PROVE は各タスクの本文に書いた手順（6 は見出しの入れ替えとテストのパスの書き換え、7.1 は古い表記の grep、7.2 は `ls`）で、報告はオーケストレーターが各タスクの Implementation Notes に写す | 6: `docs-structure.test.ts` と `check:model-ids`。7.1・7.2: 完了条件の grep と `ls`。最終の確認はタスク 8.2 の R-4 |
+| 8.1 非空虚（このタスク） | 下の R-3 の 1 件（fixture の 13・14 行目）: 足す前は変異 P1・P1b・P1c が生き残り、足したあとは 3 件とも `AssertionError: expected [ { …(3) }, … ] to deeply equal [ { …(3) }, … ]` で失敗する | `pnpm exec vitest run tests/unit/forbidden-apis.test.ts tests/unit/chat-contract.test.ts` → 136 passed |
+
+段 4 の 4 ファイルの合計は 191 件（`extract-task.test.ts` 86、`extract-task-contract.test.ts` 15、
+`extract-task-script.test.ts` 86、`forbidden-apis.test.ts` 4）で、いずれも変異のない木で全件 GREEN。
+
+## R-3 非空虚（変異、タスク 8.1、2026-11-29）
+
+### 方法
+
+- 起点は HEAD `9a12a23`。変異は `/tmp/fleet-8-1/mutate.py`（スクラッチ。コミットしない）が 1 件ずつ行った。1 か所の文字列を
+  完全一致で 1 回だけ置き換え（出現が 1 回でなければ中止）、段 4 の 4 ファイル（X11 だけは唯一の定義の走査
+  `chat-contract.test.ts` も）を `vitest run` で走らせ、`finally` でファイルをバイト単位で戻して sha256 を元と比べた。
+  全件で変異は適用され、全件で戻った。
+- 走査は 3 回。1 回目は 107 件で、生き残りは Q5d・V1c・P1。P1（単語の境界）の生き残りを調べて P1b・P1c（片側だけの
+  境界）を足すと、これも生き残った（下の「閉じた生き残り」）。fixture に 2 行足して全体を走査し直し、その後に V5d・V5e・
+  V5f・X14 を足して最後の走査をした。**下の表は最後の走査（114 件、足したテストに対するもの）で、110 件が失敗、4 件が
+  生き残り**。生き残りの 4 件はすべて (b)（等価・二重の防御）で、(c) は 0 件。
+- 戻したあとの確認: `git diff --exit-code -- src scripts mise.toml tests/unit/extract-task.test.ts
+  tests/unit/extract-task-contract.test.ts tests/unit/extract-task-script.test.ts` が 0（終了コード 0）。
+  `git hash-object src/lib/ai/extract-task.ts` は HEAD の blob `f95c65d` と同じ。変わったのは、(a) で足した
+  `tests/unit/forbidden-apis.test.ts` と `tests/fixtures/forbidden-apis/uses-forbidden-api.txt` だけ。
+- 「結果」の列の件数は、その変異で失敗した段 4 のテストの数。「最初に落ちたテスト」と「メッセージ」は、レポーターが
+  最初に報告した 1 件で、スタックは省いた。メッセージは 2 行以内に縮めてある。
+
+### タスクの一覧との対応
+
+| `tasks.md` の変異 | ID |
+|-------------------|----|
+| スキーマ: `z.strictObject` → `z.object`、`regex(/\S/)` を外す、`z.iso.date()` を形だけの正規表現に、`.nullable()` → `.nullish()`、`z.enum` → `z.string()` | S1、S2、S3・S3b・S3c、S4、S5 |
+| 分類: 理由の入れ替え、`toCallFailedError` を先にする、重複の除去・並びの固定を外す、`NoOutputGeneratedError` の判定を外す・`result.output` を `try` の外で読む | C1・C1b・C1c、C2、C3b・C3a・C3c、C4、C5 |
+| 漏えい: メッセージに `text`・issue の `message` を入れる、`cause` に SDK のエラーを持たせる | L1・L4・L5、L2、L3a・L3b |
+| 生成要求: 自由文を system 文に、基準日を外す・`new Date()`、`config` の展開、既定の `maxRetries` を 0、SDK の結果をそのまま返す・usage を 0 で埋める | Q1、Q2a・Q2b、Q3、Q4・Q4b、Q5a〜Q5e |
+| 設定: 3 項目の検証を 1 つずつ外す、メッセージに値を入れる、設定エラーの `cause`（タスク 2.2 の修正が加えた項目） | V1・V2・V3、V4a〜V4c、V5a〜V5f |
+| 契約: `import "server-only"` を外す、`supportsStructuredOutputs` を外す、`TASK_FIELDS` から項目を外す | K1、K2・K2b、K3・K3b |
+| スクリプトと設定: `process.env`、`error.message`、`toISOString`、`verify` の依存に `extract` | X1、X2、X3、T1 |
+| 走査: 単語の境界、`src` を外す、接頭辞を `tests/` に広げる、fixture を消す | P1・P1b・P1c、P2a、P3、P4 |
+
+上の対応にない変異は、同じ要件の別の壊し方（分岐・並び・値の組み合わせ）を足したもの。
+
+### 変異の結果（最後の走査、114 件）
+
+### スキーマ（2.4〜2.8）
+
+| ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
+|----|------|------|------|--------------------|------------|
+| S1 | `z.strictObject` -> `z.object` | 2.6 | 失敗 3 件（extract-task） | `rejects a reply with a key besides the three, whatever its value (2.6)` | `Error: extractTask resolved with {"task":{"title":"Send the quarterly report","priority":"high","dueDate":"2026-12-04"},"usage":{"inputTokens":3,"out…` |
+| S2 | remove `.regex(/\S/)` from title | 2.7 | 失敗 4 件（extract-task） | `rejects a title that is only spaces (2.7)` | `Error: extractTask resolved with {"task":{"title":"   ","priority":"high","dueDate":"2026-12-04"},"usage":{"inputTokens":3,"outputTokens":5}}` |
+| S3 | dueDate checked by a shape-only regex (shared date rule kept for referenceDate) | 2.8 | 失敗 4 件（extract-task） | `rejects the dueDate 2026-02-30 (2.8)` | `Error: extractTask resolved with {"task":{"title":"Send the quarterly report","priority":"high","dueDate":"2026-02-30"},"usage":{"inputTokens":3,"out…` |
+| S3b | `CALENDAR_DATE` = shape-only regex (dueDate and referenceDate) | 2.8, 4.2 | 失敗 12 件（extract-task） | `rejects referenceDate with a day that does not exist in the month (4.2)` | `Error: extractTask resolved with {"task":{"title":"Send the quarterly report","priority":"high","dueDate":"2026-12-04"},"usage":{"inputTokens":3,"out…` |
+| S3c | `CALENDAR_DATE` = `z.string()` (the 2.1 survivor) | 2.8 | 失敗 20 件（extract-task） | `rejects referenceDate with a month and day without zero padding (4.2)` | `Error: extractTask resolved with {"task":{"title":"Send the quarterly report","priority":"high","dueDate":"2026-12-04"},"usage":{"inputTokens":3,"out…` |
+| S4 | `.nullable()` -> `.nullish()` | 2.4 | 失敗 2 件（extract-task） | `asks for JSON that follows the task schema (1.4)` | `AssertionError: expected [ 'priority', 'title' ] to deeply equal [ 'dueDate', 'priority', 'title' ]` |
+| S5 | `z.enum(TASK_PRIORITIES)` -> `z.string()` | 2.5 | 失敗 10 件（extract-task） | `asks for JSON that follows the task schema (1.4)` | `ZodError: Invalid input: expected array, received undefined (path: enum)` |
+| S5b | `TASK_PRIORITIES` without `medium` | 2.5 | 失敗 3 件（contract+extract-task） | `lists the fields in TASK_FIELDS in the order of the schema` | `AssertionError: expected [ 'low', 'high' ] to deeply equal [ 'low', 'medium', 'high' ]` |
+| S6 | dueDate not nullable | 2.4 | 失敗 3 件（contract+extract-task） | `accepts a call that leaves maxRetries out (1.2)` | `ExtractFailedError: The model's reply did not match the task schema: dueDate` |
+
+### 分類（3.1〜3.5、3.7、ADR-3）
+
+| ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
+|----|------|------|------|--------------------|------------|
+| C1 | swap `unparsable` and `schema-mismatch` | 3.1, 3.2 | 失敗 26 件（extract-task） | `accepts dueDate null and rejects a reply without the dueDate key (2.4)` | `AssertionError: expected ExtractFailedError: The model's reply cou… { …(2) } to match object { name: 'ExtractFailedError', …(1) } // (1 matching prop…` |
+| C1b | every `NoObjectGeneratedError` is `unparsable` | 3.2 | 失敗 23 件（extract-task） | `accepts dueDate null and rejects a reply without the dueDate key (2.4)` | `AssertionError: expected ExtractFailedError: The model's reply cou… { …(2) } to match object { name: 'ExtractFailedError', …(1) } // (1 matching prop…` |
+| C1c | every `NoObjectGeneratedError` is `schema-mismatch` (`shape`) | 3.1 | 失敗 22 件（extract-task） | `accepts dueDate null and rejects a reply without the dueDate key (2.4)` | `AssertionError: expected [ 'shape' ] to strictly equal [ 'dueDate' ]` |
+| C2 | `toCallFailedError` before the `NoObjectGeneratedError` check | ADR-3, 3.3 | 失敗 31 件（extract-task） | `accepts dueDate null and rejects a reply without the dueDate key (2.4)` | `AssertionError: expected CallFailedError: The model call failed af… { …(2) } to be an instance of ExtractFailedError` |
+| C3a | violations in issue order (fixed order removed) | 3.4 | 失敗 1 件（extract-task） | `removes duplicate violations and sorts them whatever order the issues come in (3.4)` | `AssertionError: expected [ 'shape', 'extra-field', …(3) ] to strictly equal [ Array(5) ]` |
+| C3b | violations not de-duplicated (order kept) | 3.4 | 失敗 1 件（extract-task） | `removes duplicate violations and sorts them whatever order the issues come in (3.4)` | `AssertionError: expected [ Array(8) ] to strictly equal [ Array(5) ]` |
+| C3c | `VIOLATION_ORDER` reversed | 3.4 | 失敗 3 件（extract-task） | `lists several violations once each, in the order title, priority, dueDate, extra-field (3.2, 3.4)` | `AssertionError: expected [ 'extra-field', 'title', …(2) ] to strictly equal [ Array(4) ]` |
+| C3d | `unrecognized_keys` mapped to `shape` | 3.4 | 失敗 4 件（extract-task） | `rejects a reply with a key besides the three, whatever its value (2.6)` | `AssertionError: expected [ 'shape' ] to strictly equal [ 'extra-field' ]` |
+| C3e | non-ZodError cause gives `[]` instead of `["shape"]` | 3.4 | 失敗 1 件（extract-task） | `calls a validation cause that is not a ZodError a mismatch of the shape (3.4)` | `AssertionError: expected [] to strictly equal [ 'shape' ]` |
+| C4 | remove the `NoOutputGeneratedError` check | 3.1, I-2b | 失敗 2 件（extract-task） | `calls an empty reply that finished with length unparsable, after one request (3.1)` | `AssertionError: expected CallFailedError: The model call failed af… { …(2) } to be an instance of ExtractFailedError` |
+| C5 | read `result.output` outside the `try` | 3.1, I-2b | 失敗 2 件（extract-task） | `calls an empty reply that finished with length unparsable, after one request (3.1)` | `AssertionError: expected AI_NoOutputGeneratedError: No output gene… to be an instance of ExtractFailedError` |
+| C6 | a second request after a violation (a repair retry) | 3.3, 7.4 | 失敗 27 件（extract-task） | `accepts dueDate null and rejects a reply without the dueDate key (2.4)` | `AssertionError: expected [ { …(16) }, { …(16) } ] to have a length of 1 but got 2` |
+| C7 | `ExtractConfigError extends ExtractFailedError` | 3.5 | 失敗 2 件（extract-task） | `writes the message as '<field> must be <requirement>' and leaves the value and the text out (4.4)` | `AssertionError: expected 'The model\'s reply did not match the …' to match /^text must be [A-Za-z0-9][^\r\n\t]*$/` |
+| C8 | `toCallFailedError` ignores the SDK reason (swapped) | 3.7 | 失敗 4 件（extract-task） | `stops after maxRetries + 1 requests of 503 with retries-exhausted, maxRetries 1 (3.7, 7.5)` | `AssertionError: expected CallFailedError: The model call failed af… { …(2) } to match object { name: 'CallFailedError', …(2) }` |
+
+### 漏えい（3.6、ADR-4）
+
+| ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
+|----|------|------|------|--------------------|------------|
+| L1 | message of `unparsable` carries `NoObjectGeneratedError.text` | 3.6, ADR-4 | 失敗 2 件（extract-task） | `keeps the text, the reply, the extra key, the values and the system text out of the error (3.6)` | `AssertionError: the unparsable error: expected 'unparsable: VALUE-MARKER-91ab {"title…' not to contain 'EXTRA-FIELD-MARKER-5c2e'` |
+| L2 | violations carry the issue `message` (names the extra key) | 3.6, ADR-4 | 失敗 22 件（extract-task） | `accepts dueDate null and rejects a reply without the dueDate key (2.4)` | `AssertionError: expected [ 'dueDate', …(1) ] to strictly equal [ 'dueDate' ]` |
+| L3a | `cause` = the SDK error on `schema-mismatch` | 3.6, ADR-4 | 失敗 1 件（extract-task） | `keeps the text, the reply, the extra key, the values and the system text out of the error (3.6)` | `AssertionError: cause of the schema-mismatch error: expected AI_NoObjectGeneratedError: No object gene… { …(4) } to be undefined` |
+| L3b | `cause` = the SDK error on `unparsable` | 3.6, ADR-4 | 失敗 1 件（extract-task） | `keeps the text, the reply, the extra key, the values and the system text out of the error (3.6)` | `AssertionError: cause of the unparsable error: expected AI_NoObjectGeneratedError: No object gene… { …(4) } to be undefined` |
+| L4 | message of `schema-mismatch` carries `TypeValidationError.value` | 3.6 | 失敗 2 件（extract-task） | `keeps the text, the reply, the extra key, the values and the system text out of the error (3.6)` | `AssertionError: the schema-mismatch error: expected 'mismatch: {"title":"Send the quarterl…' not to contain 'EXTRA-FIELD-MARKER-5c2e'` |
+| L5 | message of `schema-mismatch` carries the SDK error message | 3.6 | 失敗 2 件（extract-task） | `keeps the text, the reply, the extra key, the values and the system text out of the error (3.6)` | `AssertionError: the schema-mismatch error: expected 'mismatch: [\n  {\n    "code": "invali…' not to contain 'EXTRA-FIELD-MARKER-5c2e'` |
+
+### 生成要求と結果（1.2、1.4〜1.8、2.1〜2.3）
+
+| ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
+|----|------|------|------|--------------------|------------|
+| Q1 | free text appended to the system text | 1.5 | 失敗 2 件（contract+extract-task） | `passes Output.object({ schema: TASK_SCHEMA }) as the output of generateText` | `AssertionError: expected '// Stage 4: structured output. One ge…' to match /\bgenerateText\(\s*\{[^}]*?\boutput:…/s` |
+| Q2a | reference date removed from the system text | 1.6 | 失敗 5 件（extract-task） | `puts the reference date and the three field names in the system message, not the free text (1.5, 1.…` | `AssertionError: expected 'Extract exactly one task from the use…' to contain '2026-12-04'` |
+| Q2b | `new Date()` instead of the reference date | 1.7 | 失敗 6 件（extract-task） | `puts the reference date and the three field names in the system message, not the free text (1.5, 1.…` | `AssertionError: expected 'Extract exactly one task from the use…' to contain '2026-12-04'` |
+| Q2c | system text without the `dueDate` field name | 1.5 | 失敗 1 件（extract-task） | `puts the reference date and the three field names in the system message, not the free text (1.5, 1.…` | `AssertionError: system text must name dueDate: expected 'Extract exactly one task from the use…' to contain 'dueDate'` |
+| Q3 | `...config` spread into `generateText` | 1.2 | 失敗 1 件（extract-task） | `does not forward keys that are not settings, even when the type is widened (1.2)` | `AssertionError: expected 0.9 to be undefined` |
+| Q4 | default `maxRetries` 0 | 1.8 | 失敗 2 件（extract-task） | `reports a schema mismatch that follows a retried 503, after two requests (3.3, ADR-6)` | `AssertionError: expected CallFailedError: The model call failed af… { …(2) } to be an instance of ExtractFailedError` |
+| Q4b | `maxRetries` ignored (always the default) | 1.2 | 失敗 5 件（extract-task） | `accepts maxRetries 0 and hands it to the SDK: 1 request(s) when every call fails (4.3)` | `AssertionError: expected [ { …(16) }, { …(16) }, { …(16) } ] to have a length of 1 but got 3` |
+| Q5a | return the SDK result as it is | 2.3 | 失敗 10 件（contract+extract-task） | `accepts a call that leaves maxRetries out (1.2)` | `TypeError: Cannot read properties of undefined (reading 'priority')` |
+| Q5b | return the SDK `usage` object | 2.3 | 失敗 2 件（extract-task） | `returns the reported token counts as they are (2.2)` | `AssertionError: expected { inputTokens: 17, …(4) } to strictly equal { inputTokens: 17, outputTokens: 29 }` |
+| Q5c | usage filled with 0 when not reported | 2.2 | 失敗 1 件（extract-task） | `returns undefined, not 0, for a count the model did not report (2.2)` | `AssertionError: expected +0 to be undefined` |
+| Q5d | `task` = the SDK `output` object (not rebuilt) | 2.3 | **生き残り** | （なし。191 件が緑） | |
+| Q6 | `title.trim()` in the result | 2.1 | 失敗 1 件（extract-task） | `returns title, priority and dueDate as the model gave them, spaces included (2.1)` | `AssertionError: expected { title: 'Send the report', …(2) } to strictly equal { title: '  Send the report  ', …(2) }` |
+| Q7 | tools offered in the request | 1.4 | 失敗 2 件（contract+extract-task） | `passes Output.object({ schema: TASK_SCHEMA }) as the output of generateText` | `AssertionError: expected '// Stage 4: structured output. One ge…' to match /\bgenerateText\(\s*\{[^}]*?\boutput:…/s` |
+| Q8 | no `output` (no `Output.object`) | 1.4, 5.5 | 失敗 36 件（contract+extract-task） | `accepts a call that leaves maxRetries out (1.2)` | `AssertionError: expected undefined to be 'low' // Object.is equality` |
+| Q9 | free text sent as a second user message | 1.5 | 失敗 2 件（contract+extract-task） | `passes Output.object({ schema: TASK_SCHEMA }) as the output of generateText` | `AssertionError: expected '// Stage 4: structured output. One ge…' to match /\bgenerateText\(\s*\{[^}]*?\boutput:…/s` |
+| Q5e | `task` = the SDK `output`, with a schema transform that gives it a non-plain prototype | 2.3 | 失敗 2 件（contract+extract-task） | `lists the fields in TASK_FIELDS in the order of the schema` | `TypeError: Cannot convert undefined or null to object` |
+
+### 設定（4.1〜4.4、7.5）
+
+| ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
+|----|------|------|------|--------------------|------------|
+| V1 | remove the `text` check | 4.1 | 失敗 11 件（extract-task） | `rejects text that is an empty string (4.1)` | `Error: extractTask resolved with {"task":{"title":"Send the quarterly report","priority":"high","dueDate":"2026-12-04"},"usage":{"inputTokens":3,"out…` |
+| V1b | `text` rejected only when `""` | 4.1 | 失敗 10 件（extract-task） | `rejects text that is one space (4.1)` | `Error: extractTask resolved with {"task":{"title":"Send the quarterly report","priority":"high","dueDate":"2026-12-04"},"usage":{"inputTokens":3,"out…` |
+| V1c | `text` check as `.trim() === ""` (expected equivalent) | 4.1 | **生き残り** | （なし。191 件が緑） | |
+| V2 | remove the `referenceDate` check | 4.2 | 失敗 14 件（extract-task） | `rejects referenceDate with a month and day without zero padding (4.2)` | `Error: extractTask resolved with {"task":{"title":"Send the quarterly report","priority":"high","dueDate":"2026-12-04"},"usage":{"inputTokens":3,"out…` |
+| V2b | `referenceDate` checked by a shape-only regex | 4.2 | 失敗 8 件（extract-task） | `rejects referenceDate with a day that does not exist in the month (4.2)` | `Error: extractTask resolved with {"task":{"title":"Send the quarterly report","priority":"high","dueDate":"2026-12-04"},"usage":{"inputTokens":3,"out…` |
+| V3 | remove the `maxRetries` check | 4.3 | 失敗 8 件（extract-task） | `rejects maxRetries -1 (4.3)` | `AssertionError: expected CallFailedError: The model call failed af… { …(2) } to be an instance of ExtractConfigError` |
+| V3b | `maxRetries` without the integer check | 4.3 | 失敗 3 件（extract-task） | `rejects maxRetries 1.5 (4.3)` | `AssertionError: expected CallFailedError: The model call failed af… { …(2) } to be an instance of ExtractConfigError` |
+| V3c | `maxRetries` `>= 0` -> `> 0` (0 rejected) | 4.3 | 失敗 3 件（extract-task） | `accepts maxRetries 0 and hands it to the SDK: 1 request(s) when every call fails (4.3)` | `AssertionError: expected [] to have a length of 1 but got +0` |
+| V3d | `maxRetries` `>= 0` -> `>= -1` | 4.3 | 失敗 4 件（extract-task） | `rejects maxRetries -1 (4.3)` | `AssertionError: expected CallFailedError: The model call failed af… { …(2) } to be an instance of ExtractConfigError` |
+| V4a | message of the `text` error carries the text | 4.4 | 失敗 1 件（extract-task） | `writes the message as '<field> must be <requirement>' and leaves the value and the text out (4.4)` | `AssertionError: messages of text: ["text must be a string with a character that is not whitespace, not \"\"","text must be a string with a character …` |
+| V4b | message of the `referenceDate` error carries the value | 4.4 | 失敗 1 件（extract-task） | `writes the message as '<field> must be <requirement>' and leaves the value and the text out (4.4)` | `AssertionError: messages of referenceDate: ["referenceDate must be a real calendar date written as YYYY-MM-DD, not 2026-2-3","referenceDate must be a…` |
+| V4c | message of the `maxRetries` error carries the value | 4.4 | 失敗 1 件（extract-task） | `writes the message as '<field> must be <requirement>' and leaves the value and the text out (4.4)` | `AssertionError: messages of maxRetries: ["maxRetries must be an integer of 0 or more, not -1","maxRetries must be an integer of 0 or more, not 1.5","…` |
+| V5a | `cause: config` on the `text` error | 4.4 | 失敗 1 件（extract-task） | `keeps the text out of the error's properties, not only the message, and has no cause (4.4)` | `AssertionError: cause of the text error: expected { text: ' \n\t', …(1) } to be undefined` |
+| V5b | `cause: config` on the `referenceDate` error | 4.4 | 失敗 1 件（extract-task） | `keeps the text out of the error's properties, not only the message, and has no cause (4.4)` | `AssertionError: cause of the referenceDate error: expected { …(2) } to be undefined` |
+| V5c | `cause: config` on the `maxRetries` error | 4.4 | 失敗 1 件（extract-task） | `keeps the text out of the error's properties, not only the message, and has no cause (4.4)` | `AssertionError: cause of the maxRetries error: expected { …(3) } to be undefined` |
+| V6 | wrong `field` on the `referenceDate` error | 4.2 | 失敗 14 件（extract-task） | `rejects referenceDate with a month and day without zero padding (4.2)` | `AssertionError: expected ExtractConfigError: text must be a real c… { field: '…' } to match object { name: 'ExtractConfigError', …(1) }` |
+| V7 | order of checks: `referenceDate` before `text` | 4.1-4.3 | 失敗 1 件（extract-task） | `names the first invalid setting in the order text, referenceDate, maxRetries (4.1 to 4.3)` | `AssertionError: expected ExtractConfigError: referenceDate must be… { field: '…' } to match object { name: 'ExtractConfigError', …(1) }` |
+| V8 | validation after the model call (config checked too late) | 7.5 | 失敗 27 件（extract-task） | `rejects text that is an empty string (4.1)` | `AssertionError: expected CallFailedError: The model call failed af… { …(2) } to be an instance of ExtractConfigError` |
+| V5d | the text copied onto the `referenceDate` error as a property (not `cause`) | 4.4 | 失敗 1 件（extract-task） | `keeps the text out of the error's properties, not only the message, and has no cause (4.4)` | `AssertionError: the inspected referenceDate error: expected 'ExtractConfigError: referenceDate mus…' not to contain 'TEXT-BODY-MARKER-77d1'` |
+| V5e | the text copied into a `Map` on the `maxRetries` error | 4.4 | 失敗 1 件（extract-task） | `keeps the text out of the error's properties, not only the message, and has no cause (4.4)` | `AssertionError: the inspected maxRetries error: expected 'ExtractConfigError: maxRetries must b…' not to contain 'TEXT-BODY-MARKER-77d1'` |
+| V5f | the (blank) text copied onto the `text` error as a property (limit noted in task 2.2) | 4.4 | **生き残り** | （なし。191 件が緑） | |
+
+### 契約（1.1、1.9、2.9、6.1、plan C3）
+
+| ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
+|----|------|------|------|--------------------|------------|
+| K1 | remove `import "server-only"` | 1.9 | 失敗 2 件（contract） | `imports only server-only, ai, zod and ./basics.ts` | `AssertionError: expected [ './basics.ts', 'ai', 'zod' ] to deeply equal [ './basics.ts', 'ai', …(2) ]` |
+| K2 | remove `supportsStructuredOutputs: true` | 6.1 | 失敗 1 件（contract） | `has supportsStructuredOutputs set to true, so that responseFormat reaches Ollama with its schema` | `AssertionError: expected false to be true // Object.is equality` |
+| K2b | `supportsStructuredOutputs: false` | 6.1 | 失敗 1 件（contract） | `has supportsStructuredOutputs set to true, so that responseFormat reaches Ollama with its schema` | `AssertionError: expected false to be true // Object.is equality` |
+| K3 | drop `dueDate` from `TASK_FIELDS` | C3 | 失敗 9 件（contract+extract-task） | `lists the fields in TASK_FIELDS in the order of the schema` | `AssertionError: expected [ 'title', 'priority' ] to deeply equal [ 'title', 'priority', 'dueDate' ]` |
+| K3b | reorder `TASK_FIELDS` | C3 | 失敗 3 件（contract+extract-task） | `lists the fields in TASK_FIELDS in the order of the schema` | `AssertionError: expected [ 'priority', 'title', 'dueDate' ] to deeply equal [ 'title', 'priority', 'dueDate' ]` |
+| K4 | `Task` as a separate interface | 2.9 | 失敗 1 件（contract） | `declares Task only as z.infer of TASK_SCHEMA, with no interface or field list of its own` | `AssertionError: extract-task.ts must declare 'export type Task = ...;': expected null not to be null` |
+| K5 | import `./ollama.ts` in `extract-task.ts` | 1.1 | 失敗 2 件（contract） | `imports only server-only, ai, zod and ./basics.ts` | `AssertionError: expected [ './basics.ts', './ollama.ts', …(3) ] to deeply equal [ './basics.ts', 'ai', …(2) ]` |
+| K6 | import the provider package in `extract-task.ts` | 1.1 | 失敗 2 件（contract） | `imports only server-only, ai, zod and ./basics.ts` | `AssertionError: expected [ './basics.ts', …(4) ] to deeply equal [ './basics.ts', 'ai', …(2) ]` |
+
+### スクリプト（6.2〜6.7）
+
+| ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
+|----|------|------|------|--------------------|------------|
+| X1 | script reads `process.env` | 6.7 | 失敗 2 件（script） | `reads no environment variable (6.7)` | `AssertionError: expected [ Array(1) ] to not include 'process used other than process.exitC…'` |
+| X2 | script prints `error.message` | 6.7 | 失敗 3 件（script） | `names the setting of an ExtractConfigError, and only the name of any other error (6.4, 6.5)` | `AssertionError: expected 'return 'Unexpected error: ${error ins…' to match /\berror\.name\b/` |
+| X3 | `toISOString` for the reference date | 6.2 | 失敗 1 件（script） | `builds the reference date from the local date parts, not from toISOString (6.2)` | `AssertionError: expected '\n\n\n\n\nimport { APICallError } fro…' to match /\.getFullYear\(\)/` |
+| X4 | script prints the error object | 6.7 | 失敗 2 件（script） | `prints a failure to standard error only through explain(error), and exits with 1 (6.4, 6.5, 6.6)` | `AssertionError: expected '{\n  console.error(error);\n  process…' to match /console\.error\(explain\(error\)\);/` |
+| X4b | script prints `error.cause` | 6.7 | 失敗 3 件（script） | `names the setting of an ExtractConfigError, and only the name of any other error (6.4, 6.5)` | `AssertionError: expected 'return 'Unexpected error: ${error ins…' not to match /\.(message¦cause¦stack)\b/` |
+| X5 | script reads `process.argv` for the sentence | 6.2 | 失敗 3 件（script） | `holds the sentence as one string constant and reads no command-line argument (6.2)` | `AssertionError: one const TEXT = '...': Target cannot be null or undefined.` |
+| X6 | remove `maxRetries: 2` | 6.2 | 失敗 1 件（script） | `calls extractTask once, with the sentence, a reference date, and maxRetries: 2 (6.2)` | `AssertionError: expected '(model, {\n    text: TEXT,\n    refer…' to match /\bmaxRetries:\s*2\b/` |
+| X7a | 404 branch removed | 6.5 | 失敗 2 件（script） | `tells how to pull the model when Ollama answers 404 (6.5)` | `AssertionError: the statusCode === 404 branch must be found: expected undefined to be defined` |
+| X7b | connection-failure branch removed | 6.4 | 失敗 2 件（script） | `tells how to start Ollama and pull the model when the connection fails (6.4)` | `AssertionError: the statusCode === undefined branch must be found: expected undefined to be defined` |
+| X8 | violations not printed | 6.6 | 失敗 1 件（script） | `shows the reason, and for schema-mismatch the violations, of an ExtractFailedError (6.6)` | `AssertionError: expected '{\n    \n    if (error.reason === "sc…' to match /\berror\.violations\b/` |
+| X9 | `ExtractConfigError` prints the message, not the field | 6.4 | 失敗 3 件（script） | `names the setting of an ExtractConfigError, and only the name of any other error (6.4, 6.5)` | `AssertionError: expected '{\n    return 'A setting is invalid: …' to match /\berror\.field\b/` |
+| X10 | no reason printed for `schema-mismatch` (branch removed) | 6.6 | 失敗 2 件（script） | `shows the reason, and for schema-mismatch the violations, of an ExtractFailedError (6.6)` | `AssertionError: expected '{\n    \n    if (false) {\n      retu…' to contain '"schema-mismatch"'` |
+| X11 | script builds the provider itself | 6.3 | 失敗 2 件（chat-contract+script） | `keeps the address and the model factory out of every other file in src, scripts and tests` | `AssertionError: expected [ …(2) ] to deeply equal []` |
+| X12 | `dueDate` line not printed | plan C6 | 失敗 1 件（script） | `prints the six lines of a success, in order, and does not set an exit code (plan C6)` | `AssertionError: expected [ 'model', 'title', 'priority', …(2) ] to deeply equal [ 'model', 'title', 'priority', …(3) ]` |
+| X13 | script drops `OLLAMA_MODEL_ID` from the pull command (literal id) | 6.3 | 失敗 1 件（script） | `tells how to start Ollama and pull the model when the connection fails (6.4)` | `AssertionError: expected '\n\n\n\n\nimport { APICallError } fro…' to match /const PULL_COMMAND = 'ollama pull \$\…/` |
+| X14 | an unrelated extra string constant is added to the script (earlier survivor of task 4) | 6.2 | **生き残り** | （なし。191 件が緑） | |
+
+### mise.toml（6.8、6.9）
+
+| ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
+|----|------|------|------|--------------------|------------|
+| T1 | `verify` depends on `extract` | 6.9 | 失敗 1 件（script） | `is not reached from the verify task (6.9)` | `AssertionError: expected [ 'check', 'typecheck', …(5) ] to not include 'extract'` |
+| T2 | `security` depends on `extract` | 6.9 | 失敗 1 件（script） | `is not reached from the security task (6.9)` | `AssertionError: expected [ 'security:osv', …(2) ] to not include 'extract'` |
+| T3 | `extract` run without `--conditions=react-server` | 6.8 | 失敗 1 件（script） | `runs one command, 'node --conditions=react-server scripts/extract-task.ts' (6.8)` | `AssertionError: expected [ 'node scripts/extract-task.ts' ] to deeply equal [ Array(1) ]` |
+| T4 | `extract` has an empty description | 6.8 | 失敗 1 件（script） | `has a description (6.8)` | `AssertionError: expected '' not to be '' // Object.is equality` |
+
+### 走査（5.1〜5.3）
+
+| ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
+|----|------|------|------|--------------------|------------|
+| P0a | a forbidden name in a comment of `src/` | 5.1, 5.2 | 失敗 1 件（forbidden-apis） | `finds none in src, scripts and tests, comments included` | `AssertionError: Forbidden API found (use Output.object instead): // src/lib/ai/extract-task.ts:1 generateObject: expected [ { …(3) } ] to deeply equa…` |
+| P0b | a forbidden name in a comment of `scripts/` | 5.1 | 失敗 1 件（forbidden-apis） | `finds none in src, scripts and tests, comments included` | `AssertionError: Forbidden API found (use Output.object instead): // scripts/extract-task.ts:1 streamObject: expected [ { …(3) } ] to deeply equal []` |
+| P0c | a forbidden name in a comment of `tests/` | 5.1 | 失敗 1 件（forbidden-apis） | `finds none in src, scripts and tests, comments included` | `AssertionError: Forbidden API found (use Output.object instead): // tests/unit/extract-task-contract.test.ts:52 generateObject: expected [ { …(3) } ]…` |
+| P1 | word boundaries removed from the pattern（fixture の 13・14 行目を足す前は生き残り） | 5.1 | 失敗 1 件（forbidden-apis） | `reports the path, the line and the name of each use in the fixture, in code and in comments` | `AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(7) ] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(3) ]` |
+| P2a | `src` removed from the scanned directories | 5.1 | 失敗 1 件（forbidden-apis） | `reads a known file in each of src, scripts and tests, and skips only itself and the fixtures` | `AssertionError: the scan must reach src: expected [ …(35) ] to include 'src/lib/ai/basics.ts'` |
+| P2b | `scripts` removed from the scanned directories | 5.1 | 失敗 1 件（forbidden-apis） | `reads a known file in each of src, scripts and tests, and skips only itself and the fixtures` | `AssertionError: the scan must reach scripts: expected [ 'src/app/api/chat/route.ts', …(41) ] to include 'scripts/hello.ts'` |
+| P2c | `tests` removed from the scanned directories | 5.1 | 失敗 1 件（forbidden-apis） | `reads a known file in each of src, scripts and tests, and skips only itself and the fixtures` | `AssertionError: the scan must reach tests: expected [ …(15) ] to include 'tests/unit/llm-call-basics.test.ts'` |
+| P3 | excluded prefix widened from `tests/fixtures/` to `tests/` | 5.1 | 失敗 1 件（forbidden-apis） | `reads a known file in each of src, scripts and tests, and skips only itself and the fixtures` | `AssertionError: the scan must reach tests: expected [ …(15) ] to include 'tests/unit/llm-call-basics.test.ts'` |
+| P3b | no excluded prefix (fixtures scanned) | 5.1 | 失敗 2 件（forbidden-apis） | `finds none in src, scripts and tests, comments included` | `AssertionError: Forbidden API found (use Output.object instead): // tests/fixtures/forbidden-apis/uses-forbidden-api.txt:5 generateObject` |
+| P3c | the scan test itself is not excluded | 5.1 | 失敗 2 件（forbidden-apis） | `finds none in src, scripts and tests, comments included` | `AssertionError: Forbidden API found (use Output.object instead): // tests/unit/forbidden-apis.test.ts:28 generateObject` |
+| P4 | fixture file deleted | 5.3 | 失敗 2 件（forbidden-apis） | `reports the path, the line and the name of each use in the fixture, in code and in comments` | `AssertionError: expected [] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(3) ]` |
+| P5 | comment-only lines skipped by the scan | 5.1 | 失敗 1 件（forbidden-apis） | `reports the path, the line and the name of each use in the fixture, in code and in comments` | `AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(2) ] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(3) ]` |
+| P6 | scan reads only `.ts` files | 5.1 | 失敗 2 件（forbidden-apis） | `reports the path, the line and the name of each use in the fixture, in code and in comments` | `AssertionError: expected [] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(3) ]` |
+| P7 | failure message without the line number | 5.2 | 失敗 1 件（forbidden-apis） | `words the failure as one 'path:line name' per finding` | `AssertionError: expected 'Forbidden API found (use Output.objec…' to be 'Forbidden API found (use Output.objec…' // Object.is equality` |
+| P8a | `streamObject` removed from the pattern | 5.1 | 失敗 1 件（forbidden-apis） | `reports the path, the line and the name of each use in the fixture, in code and in comments` | `AssertionError: expected [ { …(3) }, { …(3) }, { …(3) } ] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(3) ]` |
+| P8b | `generateObject` removed from the pattern | 5.1 | 失敗 1 件（forbidden-apis） | `reports the path, the line and the name of each use in the fixture, in code and in comments` | `AssertionError: expected [ { …(3) }, { …(3) }, { …(3) } ] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(3) ]` |
+| P9 | the scan records no finding | 5.3 | 失敗 1 件（forbidden-apis） | `reports the path, the line and the name of each use in the fixture, in code and in comments` | `AssertionError: expected [] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(3) ]` |
+| P10 | 0-based line numbers | 5.2 | 失敗 1 件（forbidden-apis） | `reports the path, the line and the name of each use in the fixture, in code and in comments` | `AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(3) ] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(3) ]` |
+| P1b | leading word boundary removed from the pattern（fixture の 13・14 行目を足す前は生き残り） | 5.1 | 失敗 1 件（forbidden-apis） | `reports the path, the line and the name of each use in the fixture, in code and in comments` | `AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(5) ] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(3) ]` |
+| P1c | trailing word boundary removed from the pattern（fixture の 13・14 行目を足す前は生き残り） | 5.1 | 失敗 1 件（forbidden-apis） | `reports the path, the line and the name of each use in the fixture, in code and in comments` | `AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(5) ] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(3) ]` |
+
+### 生き残りの分類（7.9）
+
+走査ごとの生き残りと、分類（a) テストで閉じる、(b) 等価・二重の防御として理由を記録、(c) ユーザーに上げる）。**(c) は 0 件**。
+
+#### (a) テストで閉じた（P1、P1b、P1c）
+
+- 変異: 禁止 API の走査の正規表現 `\b(generateObject|streamObject)\b` から、両側の単語の境界（P1）、先頭の境界（P1b）、
+  末尾の境界（P1c）を外す。5.1 の「単語の境界つき」の規則が走査テストで固定されているかを見る変異。
+- 見つけた時点: 1 回目の走査。P1 は 191 件が緑のまま生き残り、P1b・P1c も同じだった。理由: fixture の名前はすべて単語
+  として独立しており、`regenerateObject` や `generateObjectively` のような長い語の一部としての出現が、fixture にも
+  リポジトリのコードにも無かった。境界を外しても、見つかる件数が変わらなかった。
+- 閉じ方: `tests/fixtures/forbidden-apis/uses-forbidden-api.txt` に 2 行（13 行目 `regenerateObject(upstreamObject)`、
+  14 行目 `generateObjectively + streamObjectLater`）を足し、ヘッダーの文に「13・14 行目は何も報告しない」を足した。
+  `tests/unit/forbidden-apis.test.ts` は `FIXTURE_FINDINGS` を変えず（6 件のまま）、コメントに 13・14 行目の意味を書いた。
+  新しいテストファイルは作っていない。
+- GREEN: 変異のない木で `pnpm exec vitest run tests/unit/forbidden-apis.test.ts tests/unit/chat-contract.test.ts` →
+  2 files、136 passed。足した 2 行は本物の走査に何も報告されない（走査の対象は fixture ではなく、`tests/fixtures/` は除外）。
+- RED（変異を戻す前に失敗すること）: 足したあとに 3 件の変異を適用し直した。いずれも
+  「the scan finds a forbidden API where one is written (5.3) reports the path, the line and the name of each use in the fixture, in code and in comments」が失敗する。
+  - P1（両側の境界なし）: `AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(7) ] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(3) ]`（10 件対 6 件）
+  - P1b（先頭の境界なし）: `expected [ …, …(5) ] to deeply equal [ …, …(3) ]`（8 件対 6 件。`regenerateObject` と `upstreamObject` が一致する）
+  - P1c（末尾の境界なし）: 同じく 8 件対 6 件（`generateObjectively` と `streamObjectLater` が一致する）
+- 時間: 足した行は、最も遅い走査テストの `describe`（fixture の 1 件）が 1.85 ms、リポジトリ全体の走査が 12.05 ms
+  （`{ timeout: 1000 }` の中）。
+
+#### (b) 等価・二重の防御（4 件）
+
+| ID | 変異 | 分類の理由 |
+|----|------|------------|
+| Q5d | `task: { title, priority, dueDate }` → `task: result.output`（再構築しない） | 観測できる違いが無い。`Output.object` の `result.output` は `TASK_SCHEMA` が通した素のオブジェクトで、キーは `title`・`priority`・`dueDate` の 3 つだけ、プロトタイプは `Object.prototype`（2026-11-29、`ai` 7.0.183 の `MockLanguageModelV4` で、キーを入れ替えた応答 `{"dueDate":null,"priority":"low","title":"x"}` を `generateText` に通して確かめた: `KEYS ["title","priority","dueDate"]`、`PROTO_OBJECT true`、`SAME_REF_ON_REREAD true`）。`TASK_SCHEMA` は `z.strictObject` なので、余分な項目も落ちる（S1 が証拠）。2.3 が禁じるのは「AI SDK の結果オブジェクトや SDK が定義する型の値」で、この `output` は SDK の型の値ではなく、スキーマが作った値。再構築は SDK の将来の変更への防御で、`result.output` が素でなくなると 2.3 のテストが落ちる（Q5a・Q5b・Q5e が証拠。Q5e は `output` にプロトタイプを持たせる変換を足すと `expected { marker: true } to be { …(12) } // Object.is equality`）。いまの SDK では再構築と返すだけの違いは参照の同一性だけで、契約に含まれない |
+| V1c | `text` の検査 `!/\S/.test(config.text)` → `config.text.trim() === ""` | 等価な変異。ECMAScript の `\s` と `String.prototype.trim` は同じ文字の集合（WhiteSpace と LineTerminator）を使う。0 から 0xFFFF までのすべてのコード単位と、0x10000 から 0x10FFFF までのすべてのコードポイントについて、`(s.trim() === "") !== (!/\S/.test(s))` が 0 件であることを確かめた（2026-11-29、Node 26.13.1）。2.2 の Notes が `.trim() === ""` を等価と記録したのと同じ結論 |
+| X14 | スクリプトに無関係な文字列定数 `const TEXT2 = 'x'`（と `void TEXT2`）を足す | 振る舞いを変えない追加。6.2 が求めるのは「`extractTask` に渡す文が 1 つの文字列の定数で、`process.argv` を読まない」こと。渡す文は `text: TEXT` の呼び出しの形のテストが固定し（X5 の変異は落ちる）、別の定数を足しても渡る値は変わらない。タスク 4 の Notes が同じ生き残り（`TEXT2`）を無害と記録した。テストで閉じようとすると、定数の個数を数えることになり、課題 2（自由文を変えて試す）のための書き換えを不必要に縛る |
+| V5f | `text` の設定エラーに、不正だった `text` を `input` の項目として載せる | `text` の不正は「空白だけ」なので、載せても空白しか漏れない。空白以外の文字を 1 つでも持つ `text` は有効で、この分岐に来ない。したがって 4.4 の目的（自由文の中身を出さない）は破られず、目印の文字列で検出する形のテストでは原理的に見えない。タスク 2.2 の Notes がこの限界を (b) として記録している。`referenceDate`・`maxRetries` への同じ写し（V5d・V5e）と、`cause` への写し（V5a・V5b・V5c）は失敗する（V5a〜V5e が証拠）。`tasks.md`「脅威の範囲」のとおり、これらの検査は通常の実装の回帰を防ぐもので、意図的に書き換えて通す変更までは対象にしない |
+
+### 限界と注意
+
+- 変異は 114 件、人が選んだ。網羅ではなく、`tasks.md` の 8.1 の一覧（上の対応表）と、各タスクの Notes に残った生き残り・
+  限界（2.1 の `.regex(/\S/)`・`z.iso.date()`・`maxRetries ?? 0`、2.2 の設定エラーの `cause`）を全部含む。
+- 2.1 の生き残りだった 3 つは、このタスクで次のとおり失敗することを確かめた: `.regex(/\S/)` を外す（S2: `rejects a title that is only spaces (2.7)`）、
+  `z.iso.date()` を `z.string()` にする（S3c: `rejects referenceDate with a month and day without zero padding (4.2)`。`dueDate` 側だけの形だけの正規表現 S3 は
+  `rejects the dueDate 2026-02-30 (2.8)`）、`maxRetries ?? 0`（Q4: `reports a schema mismatch that follows a retried 503, after two requests (3.3, ADR-6)`）。
+  `z.strictObject` → `z.object`（S1）も、タスク 2.3 のテスト `rejects a reply with a key besides the three, whatever its value (2.6)` で失敗する。
+- 「結果」の列の「失敗 N 件」には、同じ原因の連鎖（たとえば 1 つの変異で `it.each` の全行が落ちる）が入る。「最初に落ちたテスト」は
+  レポーターの順で最初の 1 件。
+- 型の検査（`@ts-expect-error`、`expectTypeOf`）は Vitest ではなく `mise run typecheck` が受け持つので、この走査の対象外。
+  型の変異（必須の `maxRetries`、添字シグネチャなど）は、タスク 2.1 の PROVE（`tsc` の TS2741・TS2578・TS2345）で確かめた。
+- X11 だけは、段 3 の唯一の定義の走査 `tests/unit/chat-contract.test.ts` も走らせた（目印の文字列を段 4 のテストに書かない
+  規約により、この検査は段 3 のテストが受け持つ）。他の変異は段 4 の 4 ファイルだけを走らせた。
+- スクラッチ: `/tmp/fleet-8-1/`（`mutate.py`、各変異の JSON、走査のログ）。コミットしない。
