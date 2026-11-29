@@ -4,10 +4,12 @@
 MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitution.md)。ここでは
 その原則を「どう書くか」の形で示す。
 
-> 状態（2026-11-27 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
-> `package.json`、`lefthook.yml`、CI、`src/` / `tests/` の基盤）。段 2（spec 002）は `feat/llm-call-basics`
-> で実装済みで、AI SDK（`ai`）、Ollama 用の `@ai-sdk/openai-compatible`、`server-only`、`zod`（`ai` の peer）を
-> 導入した（未マージ）。shadcn/ui と `@ai-sdk/react` は後続の段で導入する。下表の版は確認日つきの参考値で、正本は `mise.toml`、`package.json`、`pnpm-lock.yaml`。
+> 状態（2026-11-29 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
+> `package.json`、`lefthook.yml`、CI、`src/` / `tests/` の基盤）。段 2（spec 002）は PR #10 でマージ済みで、
+> AI SDK（`ai`）、Ollama 用の `@ai-sdk/openai-compatible`、`server-only`、`zod`（`ai` の peer）を導入した。
+> 段 3（spec 003）は `feat/003-streaming-ui` で実装済みで、未マージ（PR なし）。`@ai-sdk/react`（`useChat`）と
+> Tailwind CSS v4（`tailwindcss`、`@tailwindcss/turbopack`）を導入し、`zod` を `/api/chat` の本文の検証に使い始めた。
+> shadcn/ui は部品が増える段 5 以降で導入する。下表の版は確認日つきの参考値で、正本は `mise.toml`、`package.json`、`pnpm-lock.yaml`。
 > 版番号を合否に使わない。
 
 ## Stack
@@ -18,9 +20,9 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 | Package manager | pnpm 12.22 以上 | `mise.toml` と `package.json#packageManager` を一致させる |
 | Language | TypeScript 7.1 beta（Go ネイティブ） | `strict`。stable / RC が出たら切り替える |
 | Framework | Next.js 16.5 canary（App Router / Turbopack）+ React 19.3 | RSC 既定 |
-| AI | Vercel AI SDK 7（`ai`、Ollama 用の `@ai-sdk/openai-compatible`。`@ai-sdk/react` と各社のプロバイダは後続の段） | テストは `ai/test` のモックモデル。`server-only` で AI 呼び出しのモジュールをサーバー専用にする |
-| Validation | Zod 4.6 | システム境界で一度だけ検証。段 2 では `ai` と `@ai-sdk/openai-compatible` の peer として入れただけで、コードは import しない |
-| UI | shadcn/ui + Tailwind CSS v4 | spec 002 以降で導入 |
+| AI | Vercel AI SDK 7（`ai`、Ollama 用の `@ai-sdk/openai-compatible`、画面の `useChat` を持つ `@ai-sdk/react`。各社のプロバイダは後続の段） | テストは `ai/test` のモックモデル。`server-only` で AI 呼び出しのモジュールをサーバー専用にする。`@ai-sdk/react` は `ai` の版に exact に縛られるので、`ai` を上げるときは同じ更新で上げる（spec 003 ADR-1） |
+| Validation | Zod 4.6 | システム境界で一度だけ検証。段 3 の `src/lib/ai/chat-request.ts` が `/api/chat` の本文を strict に検証する（`ai` と `@ai-sdk/openai-compatible` の peer でもある） |
+| UI | Tailwind CSS v4（`tailwindcss`）を Turbopack のローダー `@tailwindcss/turbopack` で組み込む。shadcn/ui は未導入 | 段 3 で導入。`next.config.ts` の `turbopack.rules` に置き、`postcss` は使わない。`src/app/globals.css` は `@import "tailwindcss";` だけを持つ。shadcn/ui は部品が増える段 5 以降 |
 | Lint / Format | Biome | 単一の規約 |
 | Testing | Vitest（unit）/ Playwright（E2E） | 未モック通信は失敗 |
 | Hooks / Security | lefthook / gitleaks / osv-scanner / `pnpm audit` | `mise.toml` で exact pin |
