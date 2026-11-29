@@ -58,16 +58,18 @@ mise を読み込まない GUI の Git クライアントから commit・push �
 | 型検査だけ | `mise run typecheck` |
 | 単体テスト | `mise run test` |
 | E2E smoke | `mise run e2e` |
+| E2E の全 spec（`@smoke` 以外も）。CI の `verify` ジョブが実行する。`verify` とフックには含まれない | `mise run e2e:all` |
 | モデル ID の直書きの検査 | `mise run check:model-ids` |
 | 秘密値の検査（`HEAD` から到達できる履歴） | `mise run check:secrets` |
 | 更新候補の一覧（何も書き換えない） | `mise run outdated` |
 | 使っている版の表示（記録用。合否はない） | `mise run runtime` |
 | 手元の Ollama のモデルを 1 回呼び、応答と usage を表示する（Ollama が要る。`verify` には含まれない） | `mise run hello` |
+| 開発サーバーを起動する（http://localhost:3000）。チャットのルートは手元の Ollama を呼ぶので Ollama が要る。`verify` には含まれない | `mise run dev` |
 | 単体テストを 1 ファイルだけ | `pnpm exec vitest run tests/unit/<subject>.test.ts` |
 
 - `verify` はオフラインで決定論的な検査だけを持つ。ネットワークが必要な検査は `security` に分けてある。
-  CI の必須ジョブは `verify` と `security` を両方実行する。手元では、pre-commit が lint・型・モデル ID・staged の
-  秘密値を、pre-push が `security` と単体テスト・E2E smoke を実行する（下の「Git フック」）。
+  CI の必須ジョブは `verify`、`security`、`e2e:all` を順に実行する。手元では、pre-commit が lint・型・モデル ID・
+  staged の秘密値を、pre-push が `security` と単体テスト・E2E smoke を実行する（下の「Git フック」）。
 - `mise run outdated` の後半の `pnpm outdated` は、更新候補があると **exit 1** になる。これは「候補がある」という
   答えであり、故障ではない。
 
