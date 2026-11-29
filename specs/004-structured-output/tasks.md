@@ -96,7 +96,7 @@
 
 ## 1. 禁止 API の走査
 
-- [ ] 1 (P) fixture で検出を確かめる対照を先に書き、`src`・`scripts`・`tests` のコードから禁止 API の名前を走査する
+- [x] 1 (P) fixture で検出を確かめる対照を先に書き、`src`・`scripts`・`tests` のコードから禁止 API の名前を走査する
   - 決定（plan C5、ADR-8）: 走査関数 `findForbiddenApis(root: string, directories: readonly string[],
     excludedPaths: readonly string[], excludedPrefixes: readonly string[]): readonly Finding[]`（`Finding` は
     `{ path: string; line: number; name: string }`）をテストファイルの中に置く。対象は `directories` の下の
@@ -130,6 +130,8 @@
 
 ### Implementation Notes
 
+- RED: クリーンな fixture で (a) が `expected [] to deeply equal [ { …(3) }, { …(3) } ]`（ENOENT ではない）。GREEN: `pnpm exec vitest run tests/unit/forbidden-apis.test.ts`（4 件、最も遅い 1 件 4〜5 ms）。PROVE: `tests/fixtures/` の除外を外すと (b) が `…uses-forbidden-api.txt:5 generateObject` で、`src/` を除くと (d) が落ちる。コミット `cabcab6`（統合 `b63c024`）。
+
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
 
 ---
@@ -149,7 +151,7 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 形を写す（`tests/unit/helpers/` に共通化しない。plan C7 の Owns）。目印の文字列（自由文・余分な項目の名前・モデルが
 出した値に入れる、ほかに現れない文字列）で漏えいを確かめる。
 
-- [ ] 2.1 (P) 成功の振る舞いと生成要求の内容のテストを先に書き、抽出スキーマと抽出関数の成功の経路を作る
+- [x] 2.1 (P) 成功の振る舞いと生成要求の内容のテストを先に書き、抽出スキーマと抽出関数の成功の経路を作る
   - RED（`tests/unit/extract-task.test.ts`、モックだけの `describe` に `{ timeout: 1000 }`）:
     - 2.1: スキーマに合う応答（前後に空白を持つ `title` を含む）の `title`・`priority`・`dueDate` が、値を変えずに
       `result.task` に入る。`dueDate: null` もそのまま返る。
@@ -271,7 +273,9 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- 2.1: RED は 2 ファイルとも `Cannot find package '@/lib/ai/extract-task'`。GREEN 25 件（最も遅いモックだけの 1 件 17 ms、子プロセス 250 ms）。変異 19 件で PROVE。生き残り `z.strictObject` → `z.object`（2.6）は (a): タスク 2.3 の余分なキーのテストで閉じる（Zod は `z.object` にも `additionalProperties: false` を出すので 1.4 では捕まらない）。コミット `b39e65a`（統合 `6f63a66`）。
+
+<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. --><!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
 
 ---
 
