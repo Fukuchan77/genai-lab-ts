@@ -2,9 +2,11 @@
 
 コードの置き方のパターン。ファイルツリーを列挙せず、パターンと例を残す。
 
-> 状態（2026-11-27 確認）: 段 1（spec 001）で足場を取り込み、段 2（spec 002、`feat/llm-call-basics`、未マージ）で
-> `src/lib/ai/basics.ts` と `scripts/hello.ts` を足した。下表を実物と照合した。`src/` はプレースホルダーのページ、
-> `src/lib/ai/model-allowlist.ts`、`src/lib/ai/basics.ts` で、`src/lib/ai/` のほかのファイル（`model.ts`、
+> 状態（2026-11-29 確認）: 段 1（spec 001）で足場を取り込み、段 2（spec 002、PR #10 でマージ済み）で
+> `src/lib/ai/basics.ts` と `scripts/hello.ts` を足し、段 3（spec 003、`feat/003-streaming-ui`、未マージ・PR なし）で
+> チャット画面とルートを足した。下表を実物と照合した。`src/app/` は `layout.tsx`、`page.tsx`（Server Component）、
+> `chat.tsx`（`src/` で唯一の `"use client"`）、`globals.css`、`api/chat/route.ts`。`src/lib/ai/` は
+> `model-allowlist.ts`、`basics.ts`、`ollama.ts`、`chat.ts`、`chat-request.ts` で、ほかのファイル（`model.ts`、
 > `agent.ts`、`limits.ts` など）は後続の段で作る予定の置き場である。
 
 ## Organization Pattern
@@ -25,12 +27,12 @@ tests/unit/agent-approval.test.ts  # 合格判定テスト（解説から参照�
 
 | Path | Holds |
 |------|-------|
-| `src/app/` | App Router のページとルートハンドラ（例: `api/chat/route.ts`） |
-| `src/lib/ai/` | LLM 呼び出し・構造化出力・エージェント・プロバイダ・上限などのサーバー側ロジック |
+| `src/app/` | App Router のページとルートハンドラ（`layout.tsx`、`page.tsx`、チャット画面の `chat.tsx`、`globals.css`、`api/chat/route.ts`） |
+| `src/lib/ai/` | LLM 呼び出し・構造化出力・エージェント・プロバイダ・上限などのサーバー側ロジック（`basics.ts`、`chat.ts`、`chat-request.ts`、`ollama.ts`、`model-allowlist.ts`） |
 | `tests/unit/` | Vitest。モックモデルでロジックを検証 |
 | `tests/unit/setup/` | Vitest の実行設定から読む部品: 未モック通信を失敗させるガード（`network-guard.ts`）、実行 0 件を失敗にするレポーター（`require-executed-tests.ts`）、`server-only` の代わりに読まれる空のモジュール（`server-only-stub.ts`） |
 | `tests/unit/helpers/` | テスト間で共有する補助（`sandbox.ts`: 一時 git リポジトリ、ツールの絶対パス解決、隔離した環境変数、子プロセスの実行） |
-| `tests/e2e/` | Playwright。`/api/chat` を SSE モックして UI フローを検証。`test` / `expect` は外部通信を遮断する `fixtures.ts` から import し、`reporters/` に実行 0 件を失敗にするレポーターを置く |
+| `tests/e2e/` | Playwright。`/api/chat` を SSE モックして UI フローを検証。`test` / `expect` は外部通信を遮断する `fixtures.ts` から import し、`helpers/` に `/api/chat` のモック（`chat-mock.ts`）、`reporters/` に実行 0 件を失敗にするレポーターを置く |
 | `tests/fixtures/` | テストが入力として使うファイル。`gate/` はゲートの自己検査（`gate-self-check.test.ts`、`network-guard.test.ts`）が入れ子の Vitest / Playwright で実行する fixture と専用設定で、通常の `mise run test` / `mise run e2e` の対象には含めない |
 | `scripts/` | 実行用の小さなスクリプトとリポジトリ検査（例: `check-model-ids.mjs`）。`hello.ts` は実モデル（Ollama）を 1 回呼ぶ手動の実行例で、`mise run hello` からだけ動かし、`verify`・フック・CI は実行しない |
 | `docs/stages/` | 段ごとの解説 |
@@ -48,6 +50,7 @@ tests/unit/agent-approval.test.ts  # 合格判定テスト（解説から参照�
 | 概念 | 唯一の置き場 | 守らせる検査 |
 |------|--------------|--------------|
 | モデル ID | `src/lib/ai/model-allowlist.ts` | `check:model-ids`（テスト fixture は除く） |
+| Ollama の接続先とモデルの生成 | `src/lib/ai/ollama.ts`（`OLLAMA_BASE_URL`、`OLLAMA_MODEL_ID`、`createOllamaModel`） | `tests/unit/chat-contract.test.ts` の走査（`createOpenAICompatible(` と `11434` は `src/`・`scripts/`・`tests/` のほかのファイルに現れない。テスト fixture は除く） |
 | エージェント生成 | `src/lib/ai/agent.ts` の `createGuardedAgent` | `new ToolLoopAgent` のリポジトリ走査テスト |
 | プロバイダ選択 | `src/lib/ai/model.ts` | 環境変数の Zod 検証テスト |
 | 入力上限・レート | `src/lib/ai/limits.ts`（段 8） | 400 / 413 / 429 のテスト |
@@ -70,9 +73,12 @@ tests/unit/agent-approval.test.ts  # 合格判定テスト（解説から参照�
 - `src/app/` は `src/lib/ai/` を呼んでよい。逆方向（`lib` → `app`）は持たない。
 - `src/lib/ai/` のうち API キー参照や AI 呼び出しを含むモジュールは `server-only` を import し、
   クライアントコンポーネントから import しない。
-- `"use client"` のコンポーネントは対話が必要な末端に置き、サーバー専用モジュールに依存しない。
-- LLM を呼ぶ関数はモデルを引数で受け取る。モジュール内でプロバイダを直接生成しない
-  （生成は `model.ts` に集約）。
+- `"use client"` のコンポーネントは対話が必要な末端に置き、サーバー専用モジュールに依存しない
+  （段 3 の時点では `src/app/chat.tsx` だけが持つ）。
+- LLM を呼ぶ関数はモデルを引数で受け取る。モジュール内でプロバイダを直接生成しない。段 3 の時点で Ollama の
+  モデルは `ollama.ts` の `createOllamaModel()` だけが作り、ルート（`api/chat/route.ts`）と `scripts/hello.ts` は
+  それを呼ぶ。段 6 で `model.ts` を作るときも、Ollama の接続先とモデルの生成は `ollama.ts` に残し、`model.ts` は
+  それを呼ぶ（`model.ts` が接続先を持たない）。
 - テストは実 LLM・実ネットワークに依存しない。
 
 ## Where Things Go
