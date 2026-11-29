@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { z } from "zod";
+import type { ModelObject } from "@/lib/ai/basics";
 import {
   extractTask,
   TASK_FIELDS,
@@ -11,6 +12,7 @@ import {
   type Task,
   type TaskField,
 } from "@/lib/ai/extract-task";
+import { createOllamaModel } from "@/lib/ai/ollama";
 import { resolveTool, runCommand } from "./helpers/sandbox";
 
 /**
@@ -201,5 +203,27 @@ describe("structured output goes through Output.object (5.5)", () => {
     expect(source).toMatch(
       /\bgenerateText\(\s*\{[^}]*?\boutput:\s*Output\.object\(\s*\{\s*schema:\s*TASK_SCHEMA\s*\}\s*\)/s,
     );
+  });
+});
+
+/**
+ * What `supportsStructuredOutputs` of `model` holds, or `undefined` when the model has no such property.
+ * The property is not part of `ModelObject`, so `in` narrows the type first: no `any`, no assertion.
+ */
+function readSupportsStructuredOutputs(model: ModelObject): unknown {
+  return "supportsStructuredOutputs" in model ? model.supportsStructuredOutputs : undefined;
+}
+
+describe("the Ollama model sends the JSON schema (6.1, 9.4)", { timeout: 1000 }, () => {
+  it("has supportsStructuredOutputs set to true, so that responseFormat reaches Ollama with its schema", () => {
+    // Only creates the model object: nothing is sent, so the test stays offline (ADR-7). Without the
+    // flag the provider keeps its default (false), drops the schema and warns (research.md I-8).
+    const model = createOllamaModel();
+
+    expect(readSupportsStructuredOutputs(model)).toBe(true);
+  });
+
+  it("reports undefined, not true, for a model that has no such property (control)", () => {
+    expect(readSupportsStructuredOutputs(model())).toBeUndefined();
   });
 });
