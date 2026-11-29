@@ -83,6 +83,12 @@ description = "Call the local Ollama model once and print the reply and token us
 # condition lets `server-only` load outside Next.js (research.md I-9).
 run = "node --conditions=react-server scripts/hello.ts"
 
+[tasks.extract]
+description = "Extract one task from a fixed sentence with the local Ollama model and print it (needs Ollama; not part of verify)"
+# Manual only: verify, security, the git hooks and CI never run it (spec 004, 6.9). The react-server
+# condition lets `server-only` load outside Next.js, as for `hello`.
+run = "node --conditions=react-server scripts/extract-task.ts"
+
 [tasks.runtime]
 description = "Print the versions of Node, pnpm, TypeScript, Next.js, lefthook, gitleaks and osv-scanner (a record, not a check)"
 # Prints only. It compares nothing, so a version change never fails it; versions are pinned elsewhere.

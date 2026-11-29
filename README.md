@@ -8,6 +8,7 @@ Experimental Generative AI app lab built with Next.js, React, TypeScript, Vercel
 [段 1: 開発環境とゲート](docs/stages/1-dev-environment-and-gates.md)。続いて
 [段 2: LLM 呼び出しの基礎](docs/stages/2-llm-call-basics.md)。
 続いて [段 3: ストリーミング UI](docs/stages/3-streaming-ui.md)。
+続いて [段 4: 構造化出力](docs/stages/4-structured-output.md)。
 
 ## セットアップ
 
@@ -65,6 +66,7 @@ mise を読み込まない GUI の Git クライアントから commit・push �
 | 更新候補の一覧（何も書き換えない） | `mise run outdated` |
 | 使っている版の表示（記録用。合否はない） | `mise run runtime` |
 | 手元の Ollama のモデルを 1 回呼び、応答と usage を表示する（Ollama が要る。`verify` には含まれない） | `mise run hello` |
+| 手元の Ollama のモデルに、1 つの文から 1 件のタスクを取り出させ、タスクと usage を表示する（Ollama が要る。`verify` には含まれない） | `mise run extract` |
 | 開発サーバーを起動する（http://localhost:3000）。チャットのルートは手元の Ollama を呼ぶので Ollama が要る。`verify` には含まれない | `mise run dev` |
 | 単体テストを 1 ファイルだけ | `pnpm exec vitest run tests/unit/<subject>.test.ts` |
 

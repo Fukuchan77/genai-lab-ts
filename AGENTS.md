@@ -36,8 +36,21 @@ that defines the Ollama address and model. `src/app/page.tsx` is a Server Compon
 `src/app/chat.tsx`, the one `"use client"` file, which calls `useChat` from `@ai-sdk/react`. Styling is
 Tailwind CSS v4 through `@tailwindcss/turbopack`. Stage 3 also adds the tasks `mise run dev` and
 `mise run e2e:all` (the CI `verify` job runs the latter), unit tests with mock models, and E2E tests that
-mock `/api/chat`. Stages 4 and later add the rest of the AI code. The commands below are the tasks that
-`mise tasks ls` lists.
+mock `/api/chat`.
+
+Stage 4 ([spec 004](specs/004-structured-output/spec.md), structured output) is in progress on the branch
+`feat/004-structured-output`; its PR is not yet opened. It adds `extractTask` and `TASK_SCHEMA`
+(`src/lib/ai/extract-task.ts`: one `generateText` call with `Output.object({ schema })` that turns a
+sentence into a task with a title, a priority, and a due date or `null`; the caller passes the reference
+date). A reply that is not a task is reported as `ExtractFailedError` (reason `unparsable` or
+`schema-mismatch`, with the names of the fields that did not match and never the reply), an invalid setting
+as `ExtractConfigError` before the model is called, and a failed call as stage 2's `CallFailedError`;
+`toCallFailedError` is now exported from `src/lib/ai/basics.ts`, so both stages classify a failure by one
+rule. `createOllamaModel` in `src/lib/ai/ollama.ts` sets `supportsStructuredOutputs`, so that the JSON
+schema reaches Ollama. Stage 4 also adds the manual `mise run extract` script (`scripts/extract-task.ts`,
+which needs a local Ollama) and the scan test `tests/unit/forbidden-apis.test.ts`, which fails when
+`generateObject` or `streamObject` appears in `src/`, `scripts/`, or `tests/`. Stages 5 and later add the
+rest of the AI code. The commands below are the tasks that `mise tasks ls` lists.
 
 ## Sources of truth
 
@@ -71,6 +84,7 @@ mise-managed tools from `PATH`, so mise must be active in the shell.
 | First setup after cloning: frozen install, test browser, git hooks | `mise run setup` |
 | Single unit test file / test name | `pnpm exec vitest run tests/unit/<subject>.test.ts` / `pnpm exec vitest run -t "<name>"` |
 | Call the local Ollama model once and print the reply and usage (needs Ollama; not part of `verify`) | `mise run hello` |
+| Ask the local Ollama model for one task in a fixed sentence and print the task and usage (needs Ollama; not part of `verify`) | `mise run extract` |
 | Start the development server at http://localhost:3000 (the chat route needs a local Ollama; not part of `verify`) | `mise run dev` |
 | Node 27 alpha lane | `MISE_ENV=node27 mise install`, then `MISE_ENV=node27 mise run verify` |
 
@@ -117,7 +131,7 @@ and record the skip in the PR body.
 
 One Next.js App Router app. UI and route handlers live in `src/app/`. Server-side AI
 logic lives in `src/lib/ai/`, one concept per file. `app` may import `lib`; `lib` never
-imports `app`. Gate scripts live in `scripts/`. As of stage 3, `src/` holds:
+imports `app`. Gate scripts live in `scripts/`. As of stage 4, `src/` holds:
 
 - `src/app/layout.tsx`, `src/app/page.tsx` (Server Components; the page renders `<Chat />`), and
   `src/app/globals.css` (Tailwind CSS v4).
@@ -125,11 +139,12 @@ imports `app`. Gate scripts live in `scripts/`. As of stage 3, `src/` holds:
   imports no server-only module.
 - `src/app/api/chat/route.ts`: `POST /api/chat`. It hands the request and `createOllamaModel()` to
   `handleChatRequest` and does nothing else.
-- `src/lib/ai/model-allowlist.ts`, `basics.ts` (`callModel`), `chat.ts` (`streamChat`,
-  `handleChatRequest`), `chat-request.ts` (`parseChatRequest`), and `ollama.ts`.
+- `src/lib/ai/model-allowlist.ts`, `basics.ts` (`callModel`, `toCallFailedError`), `chat.ts`
+  (`streamChat`, `handleChatRequest`), `chat-request.ts` (`parseChatRequest`), `extract-task.ts`
+  (`extractTask`, `TASK_SCHEMA`), and `ollama.ts`.
 
-`scripts/hello.ts` and the chat route (under `mise run dev`) are the only code that calls a real model;
-they run by hand and never under `verify`, the hooks, or CI.
+`scripts/hello.ts`, `scripts/extract-task.ts`, and the chat route (under `mise run dev`) are the only code
+that calls a real model; they run by hand and never under `verify`, the hooks, or CI.
 
 Several concepts have exactly one place where they are defined, and a check enforces it.
 The first two rows exist today; the other rows are planned and arrive with their stage:
@@ -176,7 +191,8 @@ verification notes go to `docs/node27/YYYY-MM-DD-<topic>.md`.
 - Functions that call an LLM take the model as an argument. Tests pass a mock and never
   call a real model.
 - Structured output uses `Output.object({ schema })`. Do not use `generateObject` or
-  `streamObject`.
+  `streamObject`; `tests/unit/forbidden-apis.test.ts` fails when either name appears in `src/`,
+  `scripts/`, or `tests/` (the scan test itself and `tests/fixtures/` excepted).
 - Every agent has three stop conditions: max steps, cumulative tokens, and wall time. It
   returns a stop reason from the closed set
   `completed | step-limit | token-budget | timeout | aborted | error`. Changing this set
