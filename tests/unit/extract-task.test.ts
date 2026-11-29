@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -449,6 +450,25 @@ describe(
       }
       for (const { value } of BLANK_TEXTS) {
         expect(everyMessage).not.toContain(JSON.stringify(value));
+      }
+    });
+
+    it("keeps the text out of the error's properties, not only the message, and has no cause (4.4)", async () => {
+      // In the referenceDate and maxRetries rows the text carries the marker, so a setting that is copied onto
+      // the error (as `cause`, another property, a nested error or a Map) shows up in the inspected error even
+      // when the message is clean. The text row has a blank text, so only its `cause` check can catch a copy.
+      const rejections: Array<{ config: ExtractConfig; field: ExtractConfigField }> = [
+        { config: { ...CONFIG, text: " \n\t" }, field: "text" },
+        { config: { ...CONFIG, referenceDate: "2026-02-30" }, field: "referenceDate" },
+        { config: { ...CONFIG, maxRetries: -1 }, field: "maxRetries" },
+      ];
+      for (const { config, field } of rejections) {
+        const error = await expectConfigRejected(config, field);
+
+        expect(error.cause, `cause of the ${field} error`).toBeUndefined();
+        // `inspect` with hidden, symbol and getter values reaches what JSON.stringify skips.
+        const everything = inspect(error, { depth: null, showHidden: true, getters: true });
+        expect(everything, `the inspected ${field} error`).not.toContain(TEXT_MARKER);
       }
     });
   },
