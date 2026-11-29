@@ -1,0 +1,31 @@
+# 005-tools-and-approval — Traceability
+
+`/sdd-tasks` が骨格を生成し、`/sdd-ship` がテストとコミットの列を埋める。1 つの要件に 1 行。Task 列が空の行は網羅の欠落である。
+
+ID の規約（`~/.claude/sdd/rules/analysis.md`）: `REQ-###` は spec.md の Requirement 番号、`T-#.#` は tasks.md のタスク番号（サブタスクを
+持たない major タスクは `T-2` のように番号だけ）。`DES-3.n` は plan.md「Components」の C`n`（DES-3.1 = C1 TaskStore、DES-3.2 = C2
+AgentTools、DES-3.3 = C3 GuardedAgent、DES-3.4 = C4 RepoScans、DES-3.5 = C5 AgentScript、DES-3.6 = C6 AcceptanceTests、DES-3.7 = C7
+StageGuide、DES-3.8 = C8 GovernanceSync）。
+
+**Design 列の正本は tasks.md の `_Traces:_`**（spec 001〜004 と同じ決定）: その要件を持つタスクが触れる設計の和集合を本表が再掲する。
+受け入れ基準（1.1 など）ごとの対応は tasks.md の `_Requirements:_`、検証方法は plan.md の「Requirements Traceability」にある。
+
+| Requirement | Design | Task | Test | Commit |
+|-------------|--------|------|------|--------|
+| REQ-001 | DES-3.2, DES-3.3, DES-3.4, DES-3.6 | T-3.1, T-3.2, T-3.4 |  |  |
+| REQ-002 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.6 | T-2, T-3.1, T-3.2 |  |  |
+| REQ-003 | DES-3.2, DES-3.3, DES-3.6 | T-3.2, T-3.3 |  |  |
+| REQ-004 | DES-3.3, DES-3.6 | T-3.3 |  |  |
+| REQ-005 | DES-3.2, DES-3.3, DES-3.6 | T-3.2, T-3.4 |  |  |
+| REQ-006 | DES-3.3, DES-3.4, DES-3.6 | T-3.1, T-3.4 |  |  |
+| REQ-007 | DES-3.2, DES-3.3, DES-3.4, DES-3.6 | T-1.2, T-3.2 |  |  |
+| REQ-008 | DES-3.3, DES-3.4, DES-3.6 | T-1.1, T-1.2, T-3.1 |  |  |
+| REQ-009 | DES-3.5, DES-3.6, DES-3.8 | T-4.1, T-4.2, T-5 |  |  |
+| REQ-010 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8 | T-1.2, T-2, T-3.1, T-3.2, T-3.3, T-3.4, T-4.1, T-4.2, T-8.1, T-8.2 |  |  |
+| REQ-011 | DES-3.7 | T-6 |  |  |
+| REQ-012 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8 | T-3.1, T-5, T-7.1, T-7.2, T-8.2 |  |  |
+
+## Gaps
+
+- 要件のないタスク: なし（すべてのタスクが `_Requirements:_` を持つ）。
+- タスクのない要件: なし（受け入れ基準 93 件すべてがいずれかのタスクの `_Requirements:_` に現れる）。
