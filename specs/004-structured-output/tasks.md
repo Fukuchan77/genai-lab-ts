@@ -529,7 +529,7 @@ _Traces:_ REQ-007, REQ-009, DES-3.7, DES-3.9
   _Depends:_ 5
   _Requirements:_ 7.8, 7.9
   _Traces:_ REQ-007, DES-3.7, DES-3.9
-- [ ] 8.2 すべてのファイルが確定した状態で、verify・オフライン・実行時間・依存を確かめる
+- [x] 8.2 すべてのファイルが確定した状態で、verify・オフライン・実行時間・依存を確かめる
   - (a) 7.7 のオフライン: 前提を確かめるスクリプトで行う（「タスク 5」の形）。前提は、ネットワークに出られない
     （`ping -c 1 -t 2 1.1.1.1` と `host example.com` がどちらも失敗する）ことと、API キーを表す環境変数が 1 つもない
     （`env` に `_API_KEY` を含む名前がない。値は表示しない）こと。本体は `mise run verify` の終了コード。切断はユーザーに
@@ -555,4 +555,4 @@ _Traces:_ REQ-007, REQ-009, DES-3.7, DES-3.9
 
 - タスク 8.1: 変異 114 件のうち 110 件がテストに検出され、生き残った 4 件はすべて (b) 同値または記録済み（Q5d、V1c、X14、V5f）で、(c) は 0 件。結果は `research.md` の R-2 と R-3。
 - (a) の穴を 1 件閉じた: 走査の単語境界 `\b` を外してもテストが落ちなかった（P1、P1b、P1c）。fixture に 2 行を足して 10 件・8 件の誤検出で落ちるようにした。新しい `it` は無く、テストは 819 件のまま。変異用のハーネスはコミットしていない。壊したファイルは sha256 で戻りを確かめ、`src`・`scripts`・`mise.toml` と 3 つのテストの差分は 0。
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- タスク 8.2: オフライン（ユーザーが切断）と接続の `mise run verify` はどちらも終了コード 0 で、821 件合格。モックだけのテストの最大は 18.9 ms。依存の差分なし、版は research.md と同じ、`security` と `e2e:all` も緑。結果は `research.md` の R-4。

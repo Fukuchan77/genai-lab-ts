@@ -289,8 +289,8 @@ Extension（light）。段 2 のモデル注入・失敗の正規化・`server-o
 - ❓ `TypeValidationError.cause` が `ZodError` でない場合（SDK が Standard Schema の issue を直接渡す変更） — to resolve in:
   impl。`violations` の変換は `instanceof z.ZodError` で絞る。絞れないときは `schema-mismatch` のまま `violations` を
   `["shape"]`（応答の全体が合わない）にして、空にしない（plan の Error Handling）。
-- ⚠️ 実装時の記録（一部が済み）: 各合格判定テストの RED（7.8）は R-2、変異の結果と生き残りの分類（7.9）は R-3、NFR の
-  15 秒の実測は R-1 (b)（6 秒）に記録した。1 件あたりの実行時間（NFR）の最終の数値は R-4（タスク 8.2）で記録する。
+- ✅ 実装時の記録（済み）: 各合格判定テストの RED（7.8）は R-2、変異の結果と生き残りの分類（7.9）は R-3、NFR の
+  15 秒の実測は R-1 (b)（6 秒）に記録した。1 件あたりの実行時間（NFR）の最終の数値は R-4（タスク 8.2）に記録した（モックだけの最大 18.9 ms）。
 
 ## R-1 手動の確認（タスク 5、2026-11-29）
 
@@ -585,3 +585,29 @@ Extension（light）。段 2 のモデル注入・失敗の正規化・`server-o
 - X11 だけは、段 3 の唯一の定義の走査 `tests/unit/chat-contract.test.ts` も走らせた（目印の文字列を段 4 のテストに書かない
   規約により、この検査は段 3 のテストが受け持つ）。他の変異は段 4 の 4 ファイルだけを走らせた。
 - スクラッチ: `/tmp/fleet-8-1/`（`mutate.py`、各変異の JSON、走査のログ）。コミットしない。
+
+## R-4 最終の確認（タスク 8.2、2026-11-29）
+
+- 環境: HEAD `2399712`。確認日 2026-11-29。スクリプトとログはスクラッチ（コミットしない）。
+- (a) 7.7 のオフライン: 前提を確かめるスクリプト（「タスク 5」の形）で行った。前提は `ping -c 1 -t 2 1.1.1.1` と
+  `host example.com` がどちらも失敗すること、`env` の名前に `_API_KEY` を含むものが無いこと（値は表示しない）。
+  - PROVE: 接続した状態で走らせると `ABORT: ping 1.1.1.1 succeeded (online)`（終了コード 3）で止まり、本体は走らない。
+  - 切断した状態（切断はユーザーが行った、2026-11-29T11:21:05Z）: 前提の 3 つが成り立ち、`mise run verify` が終了コード 0、
+    15 秒。`Test Files 22 passed (22)`、`Tests 821 passed (821)`、`@smoke` 2 passed。
+  - 接続した状態の `mise run verify`: 終了コード 0、21 秒、同じ件数。オフラインと接続で合否は同じ。
+- (b) NFR の実行時間: `pnpm exec vitest run tests/unit/extract-task.test.ts tests/unit/extract-task-contract.test.ts
+  tests/unit/extract-task-script.test.ts tests/unit/forbidden-apis.test.ts --reporter=json`（終了コード 0、191 件合格）。
+  - モックだけのテストで最も遅い 1 件: 18.9 ms（`extract-task-contract.test.ts` の `accepts a call that leaves maxRetries
+    out (1.2)`）。ファイルごとの最大は `extract-task.test.ts` 18.7 ms（`returns title, priority and dueDate as the model gave
+    them, spaces included (2.1)`）、`forbidden-apis.test.ts` 8.2 ms。いずれも 1 秒以内。
+  - 子プロセスのテストは対象外として分ける: `extract-task-contract.test.ts` の 1.9（`node` を起こす）が最大 271 ms、
+    `extract-task-script.test.ts`（`mise tasks ls --json` を起こす）が最大 142 ms。子プロセスを含めても全件が 1 秒以内。
+- (c) 9.1: `git diff --quiet main -- package.json pnpm-lock.yaml` が終了コード 0（差分なし）。
+  `pnpm exec vitest run tests/unit/chat-contract.test.ts tests/unit/repo-policy.test.ts` が終了コード 0、184 件合格（依存の
+  検査を含む）。
+- (d) 9.2: I-1〜I-9 と R-1 がある。`pnpm ls ai zod @ai-sdk/openai-compatible`（終了コード 0）は `ai@7.0.183`、`zod@4.6.7`、
+  `@ai-sdk/openai-compatible@3.0.96` で、「External dependencies」の版と同じ。確かめ直しは要らない。
+- (e) 9.3・9.4: `mise run check:model-ids` が `scanned 66 files, 0 findings`（終了コード 0）。`chat-contract.test.ts` は (c) で緑。
+- (f) CI と同じ確認（接続した状態）: `mise run security` が終了コード 0（osv-scanner `No issues found`、231 packages。
+  `pnpm audit --audit-level=high` `No known vulnerabilities found`）。advisory は 0 件で、`main` との仕分けは要らない。
+  `mise run e2e:all` が終了コード 0、22 passed（13.1 秒）。
