@@ -3,7 +3,7 @@
   "language": "ja",
   "phase": "tasks-generated",
   "created_at": "2026-11-28T06:36:51Z",
-  "updated_at": "2026-11-29T04:15:46Z",
+  "updated_at": "2026-11-29T04:18:08Z",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -18,5 +18,7 @@
       "approved": true
     }
   },
-  "autopilot": {}
+  "autopilot": {
+    "pr_url": "https://github.com/Fukuchan77/genai-lab-ts/pull/11"
+  }
 }
