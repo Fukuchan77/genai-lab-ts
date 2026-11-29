@@ -12,7 +12,13 @@ import {
   TypeValidationError,
 } from "ai";
 import { z } from "zod";
-import { type CallUsage, DEFAULT_MAX_RETRIES, type ModelObject } from "./basics.ts";
+import {
+  type CallFailedError,
+  type CallUsage,
+  DEFAULT_MAX_RETRIES,
+  type ModelObject,
+  toCallFailedError,
+} from "./basics.ts";
 
 export const TASK_PRIORITIES = ["low", "medium", "high"] as const;
 
@@ -104,15 +110,19 @@ function violationsOf(error: TypeValidationError): ExtractViolation[] {
   return VIOLATION_ORDER.filter((violation) => found.has(violation));
 }
 
-/** Turns an SDK error about the reply into an ExtractFailedError. Other errors are returned unchanged. */
-function toExtractFailure(error: unknown): unknown {
+/**
+ * Turns what `generateText` threw into one of the two errors that `extractTask` reports after a call. An SDK
+ * error about the reply is checked first: it is never wrapped in a RetryError, so stage 2's rule would call it
+ * a failed call (spec 004 ADR-3). Everything else is a failed call, classified by stage 2's rule (3.7).
+ */
+function toExtractError(error: unknown, maxRetries: number): ExtractFailedError | CallFailedError {
   if (NoObjectGeneratedError.isInstance(error)) {
     return TypeValidationError.isInstance(error.cause)
       ? new ExtractFailedError("schema-mismatch", violationsOf(error.cause))
       : new ExtractFailedError("unparsable");
   }
   if (NoOutputGeneratedError.isInstance(error)) return new ExtractFailedError("unparsable");
-  return error;
+  return toCallFailedError(error, maxRetries);
 }
 
 /**
@@ -164,6 +174,7 @@ export async function extractTask(
   config: ExtractConfig,
 ): Promise<ExtractResult> {
   validate(config);
+  const maxRetries = config.maxRetries ?? DEFAULT_MAX_RETRIES;
   try {
     // Only these settings are passed, one by one: nothing else in `config` can reach the SDK.
     const result = await generateText({
@@ -171,7 +182,7 @@ export async function extractTask(
       instructions: systemText(config.referenceDate),
       prompt: config.text,
       output: Output.object({ schema: TASK_SCHEMA }),
-      maxRetries: config.maxRetries ?? DEFAULT_MAX_RETRIES,
+      maxRetries,
     });
     // Read inside the same `try`: an empty reply that did not finish with `stop` throws here (research I-2b).
     const { title, priority, dueDate } = result.output;
@@ -183,6 +194,6 @@ export async function extractTask(
       },
     };
   } catch (error) {
-    throw toExtractFailure(error);
+    throw toExtractError(error, maxRetries);
   }
 }

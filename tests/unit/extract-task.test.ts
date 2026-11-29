@@ -3,7 +3,7 @@ import { APICallError, NoObjectGeneratedError, TypeValidationError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { CallConfigError } from "@/lib/ai/basics";
+import { CallConfigError, CallFailedError } from "@/lib/ai/basics";
 import {
   type ExtractConfig,
   ExtractConfigError,
@@ -77,6 +77,18 @@ function retryable(): APICallError {
     statusCode: 503,
     responseHeaders: { "retry-after-ms": "0" },
     isRetryable: true,
+  });
+}
+
+/** An error the SDK does not retry (an authentication failure, for example). */
+function fatal(): APICallError {
+  return new APICallError({
+    message: "denied",
+    url: "https://provider.invalid/v1",
+    requestBodyValues: { prompt: TEXT_MARKER },
+    statusCode: 401,
+    responseHeaders: { "retry-after-ms": "0" },
+    isRetryable: false,
   });
 }
 
@@ -744,3 +756,96 @@ describe(
     });
   },
 );
+
+describe("a model call that fails (1.8, 3.5, 3.7, 7.5)", PER_TEST_TIMEOUT, () => {
+  /** A model whose every call fails with the error that `make` builds. */
+  function alwaysFailing(make: () => APICallError): MockLanguageModelV4 {
+    return new MockLanguageModelV4({
+      doGenerate: async () => {
+        throw make();
+      },
+    });
+  }
+
+  /**
+   * Asserts the rejection is a CallFailedError with `reason` and `attempts`, that its message holds neither the
+   * free text nor a line of the system message (3.7), and that it keeps the last API error as its `cause`.
+   * Returns the error so that a test can read it further.
+   */
+  function expectCallFailed(
+    error: unknown,
+    model: MockLanguageModelV4,
+    expected: { reason: "retries-exhausted" | "not-retryable"; attempts: number },
+  ): CallFailedError {
+    expect(error).toBeInstanceOf(CallFailedError);
+    expect(error).toMatchObject({ name: "CallFailedError", ...expected });
+    if (!(error instanceof CallFailedError)) throw new Error("not a CallFailedError");
+    expect(error.cause).toBeInstanceOf(APICallError);
+    const secrets = [TEXT_MARKER, FREE_TEXT.trim(), ...systemTextOf(model).split("\n")];
+    for (const secret of secrets) {
+      expect(error.message, "the message of the call failure").not.toContain(secret);
+    }
+    return error;
+  }
+
+  it.each([0, 1, 2, 3])(
+    "stops after maxRetries + 1 requests of 503 with retries-exhausted, maxRetries %i (3.7, 7.5)",
+    async (maxRetries) => {
+      const model = alwaysFailing(retryable);
+
+      const error = await rejection(model, { ...CONFIG, maxRetries });
+
+      expectCallFailed(error, model, { reason: "retries-exhausted", attempts: maxRetries + 1 });
+      expect(model.doGenerateCalls).toHaveLength(maxRetries + 1);
+      expect(model.doStreamCalls).toHaveLength(0);
+    },
+  );
+
+  it.each([0, 2])(
+    "stops after one request of 401 with not-retryable, maxRetries %i (3.7, 7.5)",
+    async (maxRetries) => {
+      const model = alwaysFailing(fatal);
+
+      const error = await rejection(model, { ...CONFIG, maxRetries });
+
+      expectCallFailed(error, model, { reason: "not-retryable", attempts: 1 });
+      expect(model.doGenerateCalls).toHaveLength(1);
+      expect(model.doStreamCalls).toHaveLength(0);
+    },
+  );
+
+  it("tries 3 times when maxRetries is left out: the limit of retries is 2 (1.8)", async () => {
+    const model = alwaysFailing(retryable);
+
+    const error = await rejection(model, CONFIG);
+
+    expect(model.doGenerateCalls).toHaveLength(3);
+    expectCallFailed(error, model, { reason: "retries-exhausted", attempts: 3 });
+  });
+
+  it("makes each of the three errors an instance of exactly one error class (3.5)", async () => {
+    const classes = [ExtractFailedError, CallFailedError, ExtractConfigError] as const;
+    const cases = [
+      {
+        label: "a reply that is not a task",
+        error: await rejection(replying(success(taskReply({ priority: "urgent" }))), CONFIG),
+        expected: ExtractFailedError,
+      },
+      {
+        label: "a model call that fails",
+        error: await rejection(alwaysFailing(fatal), CONFIG),
+        expected: CallFailedError,
+      },
+      {
+        label: "an invalid setting",
+        error: await rejection(replying(), { ...CONFIG, text: " " }),
+        expected: ExtractConfigError,
+      },
+    ];
+
+    for (const { label, error, expected } of cases) {
+      const matching = classes.filter((errorClass) => error instanceof errorClass);
+      expect(matching, `the classes that ${label} is an instance of`).toStrictEqual([expected]);
+    }
+  });
+});

@@ -100,7 +100,7 @@ function validate(config: CallConfig): void {
  * (or stopped early after a retry), and the bare error when it did not retry at all. The decision uses the
  * SDK's own `reason` and `isRetryable`, never the text of a message.
  */
-function toCallFailedError(error: unknown, maxRetries: number): CallFailedError {
+export function toCallFailedError(error: unknown, maxRetries: number): CallFailedError {
   if (RetryError.isInstance(error)) {
     const reason = error.reason === "maxRetriesExceeded" ? "retries-exhausted" : "not-retryable";
     return new CallFailedError(reason, error.errors.length, error.lastError);
