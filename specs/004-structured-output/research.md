@@ -136,7 +136,7 @@ Extension（light）。段 2 のモデル注入・失敗の正規化・`server-o
   - この設定はプロバイダの生成時の引数（`createOpenAICompatible` の options）で、`output` を使わない `streamText`
     （段 3 のチャット）の要求本文には `response_format` が入らない。
 - **確認（タスク 5 (a)、R-1）**: Ollama の OpenAI 互換 API は `json_schema` の要求を拒否しなかった（HTTP 400 なし）。
-  `mise run extract` が 1 回目で成功し、`llama3.2:3b` の応答が `TASK_SCHEMA` に合う値になった。`json_schema` が
+  `mise run extract` が 1 回目で成功し、allowlist の `ollama` のモデルの応答が `TASK_SCHEMA` に合う値になった。`json_schema` が
   モデルの出力を制約したかどうかは、この 1 回の結果だけでは断定しない（ADR-7 は戻さない）。
 - **Evidence**: 実験 `body.mjs` の出力。`@ai-sdk/openai-compatible` 3.0.96 `dist/index.js` 34 行目
   （`supportsStructuredOutputs: false` の既定）、495〜527 行目（警告と `response_format` の組み立て）。
@@ -297,7 +297,7 @@ Extension（light）。段 2 のモデル注入・失敗の正規化・`server-o
 - 環境: HEAD `4ff78e7`。Ollama は通常の `ollama serve` と、空の `OLLAMA_MODELS` での `ollama serve` の 2 回を使った。
   前提はいずれも `pgrep -x ollama` と `curl http://localhost:11434/api/tags` で確かめた。各確認は `/tmp/t5/*.sh` の
   スクリプトで行い、前提が成り立たない側で `ABORT`（終了コード 3）になることを確かめてから本体を走らせた。
-- (a) 成功（前提: `/api/tags` が allowlist の `llama3.2:3b` を返す）: `mise run extract` の 1 回目で終了コード 0。
+- (a) 成功（前提: `/api/tags` が allowlist の `ollama` のモデルを返す）: `mise run extract` の 1 回目で終了コード 0。
   出力は 6 行だった（`model:` の行は allowlist のモデル ID）。
   ```
   model: <allowlist のモデル ID>
@@ -335,7 +335,7 @@ Extension（light）。段 2 のモデル注入・失敗の正規化・`server-o
 | 3 Ollama の設定 | `expected false to be true`（`createOllamaModel()` の `supportsStructuredOutputs` が既定の `false`）。`Tests 1 failed \| 14 passed (15)` | `pnpm exec vitest run tests/unit/extract-task-contract.test.ts tests/unit/chat-contract.test.ts tests/unit/chat-stream.test.ts tests/unit/chat-roundtrip.test.ts` → 4 files、175 passed（9.4: 段 3 のチャットのテストが緑のまま） |
 | 4 スクリプトと mise タスク | `16 failed \| 70 passed (86)`。14 件が `ENOENT … scripts/extract-task.ts`、2 件が `mise.toml must define [tasks.extract]` と空の `description` | `pnpm exec vitest run tests/unit/extract-task-script.test.ts` → 1 file、86 passed |
 | 5 Ollama での手動の確認 | N/A（コードもテストも変えない手動の確認）。PROVE に当たるのは、前提が成り立たない側で `ABORT`（終了コード 3）になること（R-1） | R-1 の (a)〜(d) |
-| 6 解説、7.1 `AGENTS.md`・`README.md`、7.2 steering | 未記録（散文のタスクで、新しいテストを足さない。同じ波の別ワーカーが担当しており、その結果はこの worktree（起点 `9a12a23`）にまだ無い）。RED の代わりの PROVE は各タスクの本文に書いた手順（6 は見出しの入れ替えとテストのパスの書き換え、7.1 は古い表記の grep、7.2 は `ls`）で、報告はオーケストレーターが各タスクの Implementation Notes に写す | 6: `docs-structure.test.ts` と `check:model-ids`。7.1・7.2: 完了条件の grep と `ls`。最終の確認はタスク 8.2 の R-4 |
+| 6 解説、7.1 `AGENTS.md`・`README.md`、7.2 steering | 散文のタスクで、新しいテストを足さない。6 は仮のスタブで RED（`docs-structure.test.ts` が 2 件失敗）、解説を書いて 16/16 緑。見出しの入れ替えとテストのパスの書き換えで失敗することを確かめた（PROVE）。7.1 は古い表記の grep（更新前に該当、更新後に 0 件）、7.2 は `ls` と主張の grep で確かめた。結果は各タスクの Implementation Notes | 6: `docs-structure.test.ts` と `check:model-ids`。7.1・7.2: 完了条件の grep と `ls`。最終の確認はタスク 8.2 の R-4 |
 | 8.1 非空虚（このタスク） | 下の R-3 の 1 件（fixture の 13・14 行目）: 足す前は変異 P1・P1b・P1c が生き残り、足したあとは 3 件とも `AssertionError: expected [ { …(3) }, … ] to deeply equal [ { …(3) }, … ]` で失敗する | `pnpm exec vitest run tests/unit/forbidden-apis.test.ts tests/unit/chat-contract.test.ts` → 136 passed |
 
 段 4 の 4 ファイルの合計は 191 件（`extract-task.test.ts` 86、`extract-task-contract.test.ts` 15、

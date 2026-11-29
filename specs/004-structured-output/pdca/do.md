@@ -127,3 +127,14 @@ One task, run in the main session with `/sdd-impl` (no fleet: the wave has one t
 - Results: (a) `mise run extract` exit 0, six lines, first run; (b) Ollama stopped, exit 1, 6 s (limit 15 s), start and `ollama pull` hint; (c) empty `OLLAMA_MODELS`, exit 1, `ollama pull` hint; (d) one chat round trip through `POST /api/chat` returned `Hello!` and `finishReason: stop`.
 - Gate: `mise run verify` exit 0 — `Test Files 22 passed (22)`, `Tests 819 passed (819)` (unchanged from the wave 4 integration), `@smoke` 2 passed.
 - Cross-family review: skipped. The diff is documentation in `specs/` only, and the wave 4 Codex review (`.sdd/reviews/004-structured-output-wave4-codex.md`) covers the code at `64c3b3c`, which is unchanged.
+
+
+## Wave 6 (tasks 6, 7.1, 7.2, 8.1) — 2026-11-29
+
+`/sdd-fleet` with four workers, one worktree each (cap 3: tasks 6, 7.1 and 7.2 first, task 8.1 after they returned, so only one worker ran E2E at a time). Start SHA `9a12a23`. Merges: `06c514a` (6), `0369a30` (7.1), `d02f23b` (7.2), `0b4709f` (8.1). No conflicts.
+
+- Task 6 (`a5bbfca`): RED needed a stub guide, because `docs-structure.test.ts` only scans guides that exist (2 failures with the stub, 16/16 after). PROVE: swapped two headings (`sections are out of order`) and renamed a test path (`names tests/ paths that do not exist`); both restored with `cmp`.
+- Tasks 7.1 (`b86235c`) and 7.2 (`a800c01`): prose only, no new test. RED/PROVE are stale-text greps and `ls`/claim checks against the code; no test reads these files. Worker gate: five non-E2E steps, `Tests 819 passed (819)`.
+- Task 8.1 (`ae376bd`): 114 mutations, 110 killed, 4 survivors all class (b); the class (a) gap (word boundary of the scan, P1, P1b, P1c) is closed with two fixture lines and no new `it`. Results are in `research.md` R-2 and R-3.
+- Integration gate on the merged tree: `mise run verify` exit 0 — `Test Files 22 passed (22)`, `Tests 821 passed (821)`, `@smoke` 2 passed. The two added tests are in `docs-structure.test.ts` (14 → 16, one per new-guide check).
+- Cross-family review: Codex → `.sdd/reviews/004-structured-output-wave6-codex.md`, `REQUEST_CHANGES` from one MEDIUM and two LOW. MEDIUM (spec 9.3: `research.md` held the model ID twice) stands, fixed: both places now say "the allowlist's `ollama` model". LOW (checkboxes and Implementation Notes of 6, 7.1, 7.2, 8.1; the R-2 row saying "not recorded") stands, fixed. LOW (the comment-stripping control is a `.txt` fixture, so a mutation that strips comments only for code extensions would survive) was already open from the task 1 fix review; it needs a new fixture design, which is a test change, so it is left for the user's judgment and not auto-fixed.

@@ -398,7 +398,7 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 
 ## 6. 段 4 の解説
 
-- [ ] 6 (P) `docs/stages/4-structured-output.md` を 4 節で書き、合格判定テストのパスと扱わない話題のリンクを示す
+- [x] 6 (P) `docs/stages/4-structured-output.md` を 4 節で書き、合格判定テストのパスと扱わない話題のリンクを示す
   - 構成（plan C8）: `## 読む` → `## 動かす` → `## 改造する` → `## テストで合格を確かめる` の順（8.1。段 3 の解説と
     同じく、そのあとに `## この段で扱わないこと` を置く）。
     - 読む（8.2）: `Output.object({ schema })`、`TASK_SCHEMA` の 4 つの規則（`z.strictObject`、`regex(/\S/)`、`z.enum`、
@@ -432,7 +432,9 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- RED は仮のスタブ（見出し 1 行だけの `docs/stages/4-structured-output.md`）で作った。`docs-structure.test.ts` は存在する解説だけを走査するので、ファイルが無い間は緑のままである。スタブで 2 件失敗（節が足りない、`tests/` のパスが無い）、解説を書いて 16/16 緑。
+- PROVE: `## 動かす` と `## 改造する` の入れ替えで `sections are out of order`、テストのパスを存在しない名前に変えると `names tests/ paths that do not exist` で失敗。戻して緑。ワーカーの gate は `mise run verify` exit 0（821 件、`@smoke` 2）。
+- 解説の例は research.md R-1 の実際の出力を使う。`dueDate: 2026-11-26`（基準日 2026-11-29 の「金曜まで」の正解は 2026-12-04）は、スキーマが値の形を確かめるだけで正しさを確かめないことの教材にした。`ai` 7.0.183 の同梱文書に構造化出力の repair は無く、「扱わないこと」にそう書いた。
 
 ---
 
@@ -443,7 +445,7 @@ _Depends:_ 5
 _Requirements:_ 9.5, 9.6
 _Traces:_ REQ-009, DES-3.9
 
-- [ ] 7.1 (P) `AGENTS.md`（英語）と `README.md`（日本語。既存の文に揃える）を段 4 の実装後の状態に更新する
+- [x] 7.1 (P) `AGENTS.md`（英語）と `README.md`（日本語。既存の文に揃える）を段 4 の実装後の状態に更新する
   - `README.md`（plan C9）: 段の解説の一覧に `docs/stages/4-structured-output.md` へのリンクを、コマンド表に
     `mise run extract` の行を足す（段 2・3 と同じ同期。`hello` と `dev` の行の書き方に揃える）。
     `docs-structure.test.ts` の README の検査（`mise activate` などの 3 つ）が緑のまま。
@@ -463,7 +465,7 @@ _Traces:_ REQ-009, DES-3.9
   _Depends:_ 5
   _Requirements:_ 9.5
   _Traces:_ REQ-009, DES-3.9
-- [ ] 7.2 (P) steering（`tech.md` と `structure.md`）を段 4 の実装後の状態に更新する（日本語）
+- [x] 7.2 (P) steering（`tech.md` と `structure.md`）を段 4 の実装後の状態に更新する（日本語）
   - `tech.md`: 先頭の状態注記に段 4 を足す。Validation の行に「段 4 の `TASK_SCHEMA` がモデルの構造化出力を strict に
     検証する（SDK が一度だけ検証し、内部で再検証しない）」を足す。構造化出力の規約（`generateText` + `Output.object`、
     禁止 API は走査テストで拒否）を該当の節に書く。
@@ -479,7 +481,9 @@ _Traces:_ REQ-009, DES-3.9
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- タスク 7.1・7.2 は散文のタスクで、新しいテストは足さない。RED の代わりに古い表記の grep: `AGENTS.md` の `As of stage 3`・`Stages 4 and later` と、`README.md` に `4-structured-output`・`mise run extract` が無いことを確かめ、更新後は 0 件・2 件になった。7.2 は steering を読むテストが無いことを grep で確かめ、名前を挙げたパスの `ls` と主張の grep（`extract-task.ts`・`ollama.ts`・`basics.ts`・`mise.toml`）を行った。
+- 新しい記述を `toCallFailedError`（`basics.ts`）、`supportsStructuredOutputs: true`（`ollama.ts`）、`[tasks.extract]`（`mise.toml`）、`forbidden-apis.test.ts` の除外（自分自身と `tests/fixtures/`）に照らして確かめた。`structure.md` の古い「段 3 の時点」2 か所を段 4 に直した。両ワーカーの gate（`e2e` を除く 5 段）は緑、819 件。
+- `AGENTS.md` と steering の段 4 の「PR はまだ」という文言は、PR を開いたら直す。
 
 ---
 
@@ -490,7 +494,7 @@ _Depends:_ 5, 6, 7.1, 7.2
 _Requirements:_ 7.7, 7.8, 7.9, 9.1, 9.2, 9.3, 9.4
 _Traces:_ REQ-007, REQ-009, DES-3.7, DES-3.9
 
-- [ ] 8.1 (P) 段 4 の各合格判定テストの非空虚を変異で確かめ、RED と GREEN の記録をまとめる
+- [x] 8.1 (P) 段 4 の各合格判定テストの非空虚を変異で確かめ、RED と GREEN の記録をまとめる
   - R-2（7.8）: 各 major タスクの Implementation Notes にある RED の失敗のメッセージと GREEN のコマンドを、タスク
     ごとに 1 行で research.md にまとめる。
   - R-3（7.9）: 実装（とスクリプト・設定・fixture）を 1 か所ずつ一時的に壊し、どのテストがどのメッセージで落ちるかを
@@ -549,4 +553,6 @@ _Traces:_ REQ-007, REQ-009, DES-3.7, DES-3.9
 
 ### Implementation Notes
 
+- タスク 8.1: 変異 114 件のうち 110 件がテストに検出され、生き残った 4 件はすべて (b) 同値または記録済み（Q5d、V1c、X14、V5f）で、(c) は 0 件。結果は `research.md` の R-2 と R-3。
+- (a) の穴を 1 件閉じた: 走査の単語境界 `\b` を外してもテストが落ちなかった（P1、P1b、P1c）。fixture に 2 行を足して 10 件・8 件の誤検出で落ちるようにした。新しい `it` は無く、テストは 819 件のまま。変異用のハーネスはコミットしていない。壊したファイルは sha256 で戻りを確かめ、`src`・`scripts`・`mise.toml` と 3 つのテストの差分は 0。
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
