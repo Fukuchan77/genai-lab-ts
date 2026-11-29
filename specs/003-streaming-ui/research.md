@@ -573,3 +573,283 @@ API は full discovery の手順で確かめた。前提の分析は [gap-analys
 
 - **ついでに見つけたこと**: `/favicon.ico` が 404。段 3 の範囲外で、機能に影響しない。
 - **結論**: R1、R2、R3 はすべて成り立った。要件の変更は要らず、Clarifications への追記もない。
+
+### R-2 RED と GREEN の記録（タスク 10.1、8.9）
+
+確認日: 2026-11-29（JST）。一次の出典は tasks.md の各 major タスクの Implementation Notes。そこに失敗のメッセージか GREEN のコマンドが
+ないタスクは、`pdca/do.md` とコミットのメッセージで補い、行ごとに出典を書いた。波 6 のタスク 8、9.1、9.2 はこのタスクと同じ波で
+並行して進んでいるので含めない（タスク 10.2 が足す）。タスク 7 は手動確認でテストを持たず、記録は R-5 にある。GREEN の「統合 gate」は
+`/sdd-fleet` がマージ後に行った `mise run verify`（件数は do.md）。
+
+| タスク | RED（先に失敗を確かめたテストと失敗のメッセージ） | GREEN（コマンドと結果） | コミット |
+|--------|---------------------------------------------------|--------------------------|----------|
+| 1.1 | `repo-policy.test.ts` の 10.2: `expected [ '@ai-sdk/openai-compatible', …(6) ] to deeply equal [ …(7) ]` | `pnpm exec vitest run tests/unit/repo-policy.test.ts`（50 件緑）。統合 gate は 426 件、`@smoke` 2 件（do.md） | `a50b39d` |
+| 1.2 | テストなし。R-6 の RED: `layout.tsx` にクラスだけを付けた状態で、`<link rel="stylesheet">` が 1 つもなく、規則が見つからない（終了コード 1） | R-6: `next dev` の CSS に `.min-h-screen { min-height: 100vh; }`。統合 gate は波 2 の `mise run verify` 469 件、`@smoke` 2 件（do.md） | `3e53ed1` |
+| 2 | (f-1) `status should be non-zero: expected +0 not to be +0`、(f-2) `expected [ '/', '/api/chat' ] to not include '/api/chat'` | `pnpm exec vitest run tests/unit/gate-self-check.test.ts`（9 件）。`mise run verify` は 391 件、`@smoke` 2 件（do.md） | `8737713`、`76f9468` |
+| 3 | `src/lib/ai/ollama.ts must exist: expected false to be true`、7.2 の走査 `expected [ 'src/app/layout.tsx', …(28) ] to include 'src/lib/ai/ollama.ts'` | `pnpm exec vitest run tests/unit/chat-contract.test.ts tests/unit/hello-task.test.ts`（105 件緑） | `a6caf5c` |
+| 4.1 | `chat-contract.test.ts` と `chat-stream.test.ts` が `chat.ts must exist` で失敗。レビュー修正の RED: `logs a fixed kind, never the name the provider put on a plain Error / a TypeError`（`failureKind` が `error.name` を返したため。do.md） | `mise run verify`（469 件、`@smoke` 2 件。do.md） | `7e26398`、`41cef59` |
+| 4.2 | `chat-request.test.ts` の 63 件中 62 件が失敗（`handleChatRequest is not a function`、`parseChatRequest is not a function`）、`chat-roundtrip.test.ts` の 3 件すべてが失敗（do.md） | 統合 gate: `mise run verify` 546 件、`@smoke` 2 件、`mise run e2e:all` 11 件（do.md） | `821c0f3` |
+| 5.1 | 追加した検査 10 件中 9 件が失敗（`mise task "dev" does not exist`、`the verify job needs a mise run e2e:all step`。do.md） | 統合 gate は波 3 と同じ（546 件、`e2e:all` 11 件） | `d243693` |
+| 5.2 | 追加した検査 5 件が失敗（`src/app/api/chat/route.ts must exist`。do.md）。ワーカーの gate は `test` 625 件 | 統合 gate: `mise run verify` 625 件、`@smoke` 2 件、`mise run e2e:all` 22 件（do.md） | `4da1f5e` |
+| 6.1 | tasks.md・do.md・コミットのどこにも失敗のメッセージの記録がなかったので、このタスクで再現した（下の注）: `chat-streaming.smoke.spec.ts` が `locator.fill: Test timeout of 30000ms exceeded. Call log: - waiting for getByRole('textbox', { name: 'Message', exact: true })`、`repo-policy.test.ts` の「chat page (stage 3)」が `expected '// Placeholder for stage 1. It is a R…' to contain '<Chat />'` | `mise run e2e` が `@smoke` をちょうど 2 本実行して緑。統合 gate は 469 件、`@smoke` 2 件（do.md の波 2） | `dfd1128` |
+| 6.2 | `chat.spec.ts` の 9 件中 3 件が失敗（3.1 入力が空にならない、3.5 空白が送られる、3.6 応答中も Send が有効。do.md）。コミットの説明は 3.5 と 3.6 を RED としている | 統合 gate: `mise run verify` 546 件、`@smoke` 2 件、`mise run e2e:all` 11 件（do.md）。後続の修正 `f4c715d`（ハイドレーションの待ち）はリファクタで失敗するテストがなく、`preventDefault()` を外すと待ちが時間切れになることを PROVE で確かめた（do.md） | `8bf70f3`、`f4c715d` |
+| 6.3 | `chat.spec.ts` の 20 件中 12 件が失敗（Regenerate が見つからない、alert の数 0。do.md、コミット） | `mise run e2e:all` 22 件緑、`mise run verify` 625 件、`@smoke` 2 件（do.md） | `802d3a3` |
+
+- **6.1 の RED の再現**: 6.1 のコミット（`dfd1128`）の親（`d53554c`）の木に、`dfd1128` のテストのファイル
+  （`chat-streaming.smoke.spec.ts`、`chat-mock.ts`、`gate-self-check.test.ts`、`repo-policy.test.ts`）だけを重ね、`placeholder.smoke.spec.ts` を
+  消し、`src/` は変えずに（画面がない状態）、リポジトリの外のスクラッチで `pnpm install --frozen-lockfile`（終了コード 0）のあとに
+  `pnpm exec playwright test --grep @smoke` を走らせた。`network-guard.smoke.spec.ts` は通り、`chat-streaming.smoke.spec.ts` が上のメッセージで
+  失敗した。スクラッチには `.git` がなく、同じ実行で失敗した他の検査（`.gitignore` の検査、入れ子の Playwright を使う自己検査）は、この再現の
+  証拠に使わない。
+- **GREEN のコマンドが tasks.md にないタスク**（4.1、4.2、5.1、5.2、6.2、6.3）は、各タスクの完了条件にある `mise run verify` と、do.md の
+  統合 gate の件数で示した。
+- 1.1 の PROVE（do.md）: 未宣言の `left-pad` で 10.2 が失敗、`@radix-ui/react-slot` で 10.2 と 10.4 が失敗、`@ai-sdk/react` を `^4.0.188` にすると
+  既存の exact pin の検査が失敗、`tailwindcss` を外すと 10.2 が失敗。`package.json` は 10.1 の境界の外なので、10.1 では再実行していない。
+
+#### 最初から通ったテスト（理由と、非空虚を確かめた R-3 の行）
+
+| タスク | 最初から通ったテスト | 通った理由 | R-3 の行 |
+|--------|----------------------|------------|----------|
+| 1.1 | `repo-policy.test.ts` の 10.4（shadcn/ui とその部品の依存がない） | 追加した 3 つの依存に該当する名前がないので、実装の前から成り立つ | 範囲外（`package.json` は境界外）。1.1 の PROVE（上）で `@radix-ui/react-slot` を足すと失敗 |
+| 2 | (f-3)（同じオリジンの別のパス `/` は通る） | 変更前のガードも同じオリジンを通す。許す側の正の制御 | F6（同じオリジンをすべて遮断すると (f-3) が失敗） |
+| 2 | (f-4)（`page.route` でモックした `/api/chat` は違反にならない） | Codex のレビューの指摘で、許す側の正の制御として後から足した（変更前から成り立つ） | F7（モックも違反に数えると (f-4) が失敗） |
+| 3 | `hello-task.test.ts` | 規則の変更と同時の変更で、独立の RED が取れない。tasks.md の記録は、規則を戻すと `constant not safe: MODEL_ID` になることで確かめている | HE1、HE2（7.2 の走査）。HE3 は緑のまま（`check:model-ids` が捕まえる: HE3b） |
+| 4.2 | `every refusal code is covered` の `has at least one row for each of the seven codes` | 表の行の集合を見る検査で、実装を呼ばない | P1〜P7b: 7 つのコードのそれぞれが、少なくとも 1 つの壊し方で検出された |
+| 5.1 | Node 27 のジョブが `e2e:all` を実行しない（否定の検査） | `e2e:all` は元々どのジョブにもない | Y3（Node 27 のジョブに足すと失敗） |
+| 5.2 | `"use client"` を持つファイルが `chat.tsx` のほかにない（3.8） | `route.ts` は元々付けていない | R5（`route.ts` に足すと `chat-contract.test.ts` と `repo-policy.test.ts` が失敗） |
+| 6.2 | 3.3、3.4、3.7、3.9、4.1、4.3（9 件のうち、RED で失敗した 3.1・3.5・3.6 を除く 6 件。6.2 のテストの一覧から導いた） | 6.1 の画面が既に満たす | 3.3 → T14、3.4 → T16、3.7 → T10a・T10b、3.9 → T17、4.1 → T8、4.3 → T1・T2 |
+| 6.3 | 6.2 までの検査 8 件（do.md は 12 件が失敗、8 件が緑。6.2 の 9 件のうち、6.3 で Regenerate の検査を足した 4.3 を除く 8 件と読める） | 6.2 の実装が既に満たす | 3.1 → T6、3.3 → T14、3.4 → T16、3.5 → T5、3.6 → T3a・T3b・T3c・T15、3.7 → T10a・T10b、3.9 → T17、4.1 → T8 |
+
+6.2 の PROVE（do.md）では、submit の処理のガード（`if (!canSend) return;`）が生き残り、Enter が `disabled` の Send で止まるため
+テストが差を見ていなかった。`requestSubmit()` の手順で閉じられ、R-3 の T3b がそれをもう一度確かめた（失敗する）。
+
+### R-3 非空虚の確認（タスク 10.1、8.10）
+
+確認日: 2026-11-29（JST）。Node 26.13.1、pnpm 12.22.0、`ai` 7.0.183。手順は `.sdd/patterns/prove-gates-by-breaking-their-value.md`
+のとおり。コミット済みの状態から始め、**1 回に 1 か所だけ**値を変えて壊し、対象のテストを走らせ、`git checkout -- <file>` で戻し、
+`git diff --quiet -- <file>` と `git status --porcelain`（空）で戻ったことを確かめてから、次の壊し方に進んだ。壊す編集は、リポジトリの外
+（スクラッチ）のスクリプトが「置換元の文字列がちょうど 1 回現れる」ことを確かめて行い、`git diff` が空でなければ（編集が効いていれば）
+テストを走らせた。手で行うと見落としやすい「壊す編集が効いていないのに緑を読む」誤りを避けるため。
+
+- **壊した回数**: 103 回（同じ箇所の別の壊し方、強め直した壊し方を含む）。**95 回は対象のテストが失敗した**。**8 回は緑のまま**
+  （F3、F3b、F8、F8b、H5、HE3、P2b、P2c）。緑のままだった壊し方の扱いは「見つけたこと」に分けて書いた。**対照は 13 回で、すべて緑のまま**。
+  すべての壊し方の後で、壊した 1 ファイルは `git diff` が空に戻り、作業ツリーは clean だった。
+- **走らせたテスト**: `chat.ts`・`chat-request.ts`・`route.ts`・`ollama.ts`・`hello.ts`・`mise.toml`・`ci.yml` は、段 3 のユニットの
+  8 ファイル（`chat-stream`、`chat-request`、`chat-roundtrip`、`chat-contract`、`hello-task`、`hooks-config`、`verify-offline-contract`、
+  `repo-policy`。緑のとき 404 件、約 8 秒）。`fixtures.ts` は `gate-self-check.test.ts`（9 件）。`chat.tsx` は
+  `pnpm exec playwright test`（全 E2E 22 件。`mise run e2e:all` と同じ）。失敗した件数は、そのまとまりの中で失敗したテストの数で、
+  壊した箇所の影響の広さを表す（1 件だけが理想とは限らない。たとえば 400 の状態コードを変える H2 は、400 を期待する 50 件が落ちる）。
+- **失敗のメッセージ**は、Vitest と Playwright が出した最初の行で、長いものは 120 字で切った（全文はスクラッチに保存した）。
+  テスト名は、ファイル名と最後の見出しだけにした。モデル ID は書かない（`<モデル ID>`）。
+
+#### `chat.ts`（`streamChat` と `handleChatRequest`）
+
+| ID | 壊した箇所と変え方 | 失敗した件数 | 失敗したテスト（代表） | 失敗のメッセージ（代表） |
+|----|----|----|----|----|
+| S1 | `chat.ts` `streamChat`: `start-step` を捨てる条件を外し、全部の部品を通す | 4 | chat-stream.test.ts: goes start, text-start, text-delta, text-end, finish-step, finish, [DONE], with no start-step | AssertionError: expected [ 'start', 'start-step', …(7) ] to deeply equal [ 'start', 'text-start', …(6) ] |
+| S2 | `chat.ts` `streamChat`: `streamText` に `abortSignal` を渡さない | 5 | chat-stream.test.ts: hands the model a signal that fires when the one passed in fires | AssertionError: the model must receive an abort signal: expected undefined to be defined |
+| S3 | `chat.ts` `streamChat`: `instructions: CHAT_SYSTEM` を渡さない | 4 | chat-stream.test.ts: passes the history of user, assistant, user in the same order, roles, and text, after the fixed system message | AssertionError: expected [ [ 'user', 'First question' ], …(2) ] to deeply equal [ [ 'system', …(1) ], …(3) ] |
+| S4 | `chat.ts` `streamChat`: `toUIMessageStream` の `onError` が `error.message` を返す | 3 | chat-stream.test.ts: answers with the fixed error text and nothing of the error, the address, or the prompt | AssertionError: expected [ { type: 'error', …(1) } ] to deeply equal [ { type: 'error', …(1) } ] |
+| S5a | `chat.ts` `streamChat`: ログに `error.message` を足す | 8 | chat-stream.test.ts: logs the kind of the failure and nothing else | AssertionError: expected [ [ 'error', …(1) ] ] to deeply equal [ [ 'error', …(1) ] ] |
+| S5b | `chat.ts` `failureKind`: ログの種類を `error.name` から取る | 3 | chat-stream.test.ts: logs a fixed kind, never the name the provider put on a plain Error | AssertionError: expected [ [ 'error', …(1) ] ] to deeply equal [ [ 'error', …(1) ] ] |
+| S5c | `chat.ts` `streamChat`: `streamText` の `onError` を外す（SDK 既定のログが出る） | 8 | chat-stream.test.ts: logs the kind of the failure and nothing else | AssertionError: expected [ [ 'error', [ …(1) ] ] ] to deeply equal [ [ 'error', …(1) ] ] |
+| S6 | `chat.ts` `streamChat`: 履歴を逆順にして `convertToModelMessages` に渡す | 6 | chat-stream.test.ts: passes the history of user, assistant, user in the same order, roles, and text, after the fixed system message | AssertionError: expected [ [ 'system', …(1) ], …(3) ] to deeply equal [ [ 'system', …(1) ], …(3) ] |
+| S7 | `chat.ts` `streamChat`: `temperature: 0.7` を足す | 1 | chat-stream.test.ts: sets no temperature and no output limit, so the SDK's defaults stay (1.6) | AssertionError: expected 0.7 to be undefined |
+| S8 | `chat.ts` `streamChat`: 応答を最後までためてから返す（断片を流さない） | 9 | chat-stream.test.ts: can read the first fragment before the model has finished | TestTimeoutError: Test timed out in 1000ms. |
+| S9 | `chat.ts`: `import "server-only"` を外す | 2 | chat-contract.test.ts: has `import "server-only"` as a statement of its own | AssertionError: expected false to be true // Object.is equality |
+| S10 | `chat.ts`: `./ollama.ts` を import する | 1 | chat-contract.test.ts: imports no provider package and not ollama.ts | AssertionError: expected [ './ollama.ts' ] to deeply equal [] |
+| S11 | `chat.ts` `streamChat`: 応答の状態コードを 201 にする | 13 | chat-stream.test.ts: is a 200 event stream | AssertionError: expected 201 to be 200 // Object.is equality |
+| S12 | `chat.ts` `streamChat`: 応答の `content-type` を `text/plain` にする | 9 | chat-stream.test.ts: is a 200 event stream | AssertionError: expected 'text/plain' to contain 'text/event-stream' |
+| S13 | `chat.ts` `streamChat`: `maxOutputTokens: 256` を足す | 1 | chat-stream.test.ts: sets no temperature and no output limit, so the SDK's defaults stay (1.6) | AssertionError: expected 256 to be undefined |
+| S14 | `chat.ts` `streamChat`: `maxRetries: 0` を足す（SDK の既定の再試行を切る） | 1 | chat-stream.test.ts: logs the name of the retry error once, after the SDK's default retries (research.md R5) | AssertionError: expected [ { …(17) } ] to have a length of 3 but got 1 |
+| S15 | `chat.ts` `streamChat`: `tools: {}`（空）を足す | 1 | chat-stream.test.ts: sends no text part when the signal fires before the model produced anything | AssertionError: the SDK must cancel the model's stream: expected false to be true // Object.is equality |
+| S16 | `chat.ts` `streamChat`: 実際の tool（`echo`）を 1 つ `tools` に足す | 2 | chat-stream.test.ts: sends the model no tools (1.6) | AssertionError: expected [ { type: 'function', …(3) } ] to be undefined |
+
+| ID | 壊した箇所と変え方 | 失敗した件数 | 失敗したテスト（代表） | 失敗のメッセージ（代表） |
+|----|----|----|----|----|
+| H1 | `chat.ts` `handleChatRequest`: `request.signal` を `streamChat` に渡さない | 2 | chat-request.test.ts: fires the signal that the model received when the request is aborted | AssertionError: the model must receive an abort signal: expected undefined to be defined |
+| H2 | `chat.ts` `handleChatRequest`: 拒否の状態コードを 400 から 500 にする | 50 | chat-request.test.ts: a lone brace (2.2) | AssertionError: expected 500 to be 400 // Object.is equality |
+| H3 | `chat.ts` `handleChatRequest`: 400 の本文に要求のテキストを入れる | 50 | chat-request.test.ts: a lone brace (2.2) | AssertionError: expected '{"error":"invalid-json","received":"{…' to be '{"error":"invalid-json"}' // Object.is equality |
+| H4 | `chat.ts` `handleChatRequest`: 拒否した要求を `console.error` に出す | 50 | chat-request.test.ts: a lone brace (2.2) | AssertionError: handleChatRequest logs nothing: expected [ [ 'error', …(1) ] ] to deeply equal [] |
+| H5 | `chat.ts` `handleChatRequest`: 拒否した要求で `streamChat` を呼ぶが、返った Response を読まない（効かない壊し方） | 0 | （全部緑）| 壊したのに緑（下の「見つけたこと」） |
+| H5b | `chat.ts` `handleChatRequest`: 拒否した要求でもモデルを呼び、ストリームを読む | 50 | chat-request.test.ts: a lone brace (2.2) | AssertionError: the model must not be called: expected [ { …(17) } ] to have a length of +0 but got 1 |
+
+#### `chat-request.ts`（`parseChatRequest` の 7 段階）
+
+| ID | 壊した箇所と変え方 | 失敗した件数 | 失敗したテスト（代表） | 失敗のメッセージ（代表） |
+|----|----|----|----|----|
+| P1 | `chat-request.ts` 段階 1: 不正な JSON のコードを `invalid-json` から `invalid-shape` に替える | 4 | chat-request.test.ts: a lone brace (2.2) | AssertionError: expected '{"error":"invalid-shape"}' to be '{"error":"invalid-json"}' // Object.is equality |
+| P2a | `chat-request.ts` 段階 2: 本文のキーの検査（`unknown-key`）を外す | 4 | chat-request.test.ts: a body with a `system` key (2.3) | AssertionError: expected '{"error":"invalid-shape"}' to be '{"error":"unknown-key"}' // Object.is equality |
+| P2b | `chat-request.ts` 段階 5: 本文のスキーマを strict でなくす（段階 2〜4 のキー検査は残す） | 0 | （全部緑）| 壊したのに緑（下の「見つけたこと」） |
+| P2c | `chat-request.ts` 段階 5: 5 つの `z.strictObject` をすべて `z.object` にする（段階 2〜4 のキー検査は残す） | 0 | （全部緑）| 壊したのに緑（下の「見つけたこと」） |
+| P2d | `chat-request.ts` 段階 2〜5: 段階 2・3・4 のキー検査 3 つを外し、5 つの `z.strictObject` も `z.object` にする | 8 | chat-request.test.ts: a body with a `system` key (2.3) | AssertionError: expected 200 to be 400 // Object.is equality |
+| P3 | `chat-request.ts` 段階 3: `system` の役割を通す | 2 | chat-request.test.ts: a system message in the right shape (2.4) | AssertionError: expected '{"error":"invalid-shape"}' to be '{"error":"invalid-role"}' // Object.is equality |
+| P4a | `chat-request.ts` 段階 4: `step-start` の部品を通す | 1 | chat-request.test.ts: an assistant step-start part (2.6) | AssertionError: expected '{"error":"invalid-shape"}' to be '{"error":"unsupported-part"}' // Object.is equality |
+| P4b | `chat-request.ts` 段階 4: 部品の種類の検査（`unsupported-part`）を外す | 3 | chat-request.test.ts: a user file part (kind comes before keys, 2.6) | AssertionError: expected '{"error":"unknown-key"}' to be '{"error":"unsupported-part"}' // Object.is equality |
+| P5a | `chat-request.ts` 段階 5: `trigger` を任意の文字列にする | 1 | chat-request.test.ts: `trigger: resume-stream` | AssertionError: expected 200 to be 400 // Object.is equality |
+| P5b | `chat-request.ts` 段階 5: アシスタントの `state` を任意の文字列にする | 1 | chat-request.test.ts: an assistant `state` outside streaming and done | AssertionError: expected 200 to be 400 // Object.is equality |
+| P5c | `chat-request.ts` 段階 5: `metadata` に値を許す | 2 | chat-request.test.ts: `metadata: null` | AssertionError: expected 200 to be 400 // Object.is equality |
+| P5d | `chat-request.ts` 段階 5: 利用者のテキスト部品に `state` を許す | 1 | chat-request.test.ts: a user text part with `state` (2.3) | AssertionError: expected 200 to be 400 // Object.is equality |
+| P5e | `chat-request.ts` 段階 5: アシスタントのテキスト部品に `providerMetadata` を許す | 1 | chat-request.test.ts: an assistant text part with `providerMetadata` (2.3) | AssertionError: expected 200 to be 400 // Object.is equality |
+| P5f | `chat-request.ts` 段階 5: アシスタントのテキスト部品に `citations` を許す | 1 | chat-request.test.ts: an assistant text part with `citations` (2.3) | AssertionError: expected 200 to be 400 // Object.is equality |
+| P6a | `chat-request.ts` 段階 6: 最後がアシスタントの履歴を通す（空だけ拒否） | 2 | chat-request.test.ts: a history that ends with the assistant (2.5) | AssertionError: expected 200 to be 400 // Object.is equality |
+| P6b | `chat-request.ts` 段階 6: 履歴の検査を実質なくす（`system` のときだけ拒否） | 3 | chat-request.test.ts: an empty history (2.5) | AssertionError: expected 200 to be 400 // Object.is equality |
+| P7a | `chat-request.ts` 段階 7: 空白だけのテキストを通す（`trim()` を外す） | 3 | chat-request.test.ts: a user text of only white space (2.7) | AssertionError: expected 200 to be 400 // Object.is equality |
+| P7b | `chat-request.ts` 段階 7: `parts` が空の利用者メッセージを通す | 2 | chat-request.test.ts: a user message without parts (2.7) | AssertionError: expected 200 to be 400 // Object.is equality |
+| P-O1 | `chat-request.ts` 順序: 段階 7 を段階 6 の前に行う | 1 | chat-request.test.ts: a history that ends with the assistant beats an empty user text (stage 6 before 7) | AssertionError: expected '{"error":"empty-text"}' to be '{"error":"invalid-history"}' // Object.is equality |
+| P-O2 | `chat-request.ts` 順序: 段階 4 の中で、部品のキーの検査を種類の検査の前に行う | 2 | chat-request.test.ts: a user file part (kind comes before keys, 2.6) | AssertionError: expected '{"error":"unknown-key"}' to be '{"error":"unsupported-part"}' // Object.is equality |
+| P-O3 | `chat-request.ts` 順序: 段階 2 のキーの検査を段階 3 のあとに行う | 3 | chat-request.test.ts: an unknown top-level key beats a bad message (stage 2 before 3) | AssertionError: expected '{"error":"invalid-role"}' to be '{"error":"unknown-key"}' // Object.is equality |
+| P-O4 | `chat-request.ts` 順序: 段階 3 の中で、role の検査をキーの検査の前に行う | 1 | chat-request.test.ts: a system message that has `content` and no `parts` (keys come first, 2.3) | AssertionError: expected '{"error":"invalid-role"}' to be '{"error":"unknown-key"}' // Object.is equality |
+| P-X1 | `chat-request.ts` `isRecord`: 配列を JSON の object として通す | 2 | chat-request.test.ts: `messages` that holds an array | AssertionError: expected '{"error":"unknown-key"}' to be '{"error":"invalid-shape"}' // Object.is equality |
+| P-I1 | `chat-request.ts`: `import "server-only"` を外す | 2 | chat-contract.test.ts: has `import "server-only"` as a statement of its own | AssertionError: expected false to be true // Object.is equality |
+
+7 つのコード（`invalid-json`・`unknown-key`・`invalid-shape`・`invalid-role`・`unsupported-part`・`invalid-history`・`empty-text`）は、
+それぞれ少なくとも 1 つの壊し方で検出された（P1、P2a、P5a〜P5c、P3、P4a・P4b、P6a・P6b、P7a・P7b）。段階の順序は、段階 2 と 3（P-O3）、
+段階 3 の中（P-O4）、段階 4 の中（P-O2）、段階 6 と 7（P-O1）を入れ替えて確かめた。
+
+#### `route.ts`・`ollama.ts`・`hello.ts`
+
+| ID | 壊した箇所と変え方 | 失敗した件数 | 失敗したテスト（代表） | 失敗のメッセージ（代表） |
+|----|----|----|----|----|
+| R1 | `route.ts`: モデル ID の文字列（allowlist の `ollama` のエントリ）を書く | 2 | chat-contract.test.ts: has no model ID in a string (7.1) | AssertionError: expected [ '<モデル ID>' ] to deeply equal [] |
+| R1b | `route.ts`: R1 と同じ壊し方を `mise run check:model-ids` で見る | - | `check:model-ids`（終了コード 1）| `src/app/api/chat/route.ts:7:16: <モデル ID> (allowlist)` / 同じ 1 行の要約 |
+| R2 | `route.ts`: `process.env` を読む | 2 | chat-contract.test.ts: reads no environment variable (7.3) | AssertionError: expected [ 'process', 'env' ] to deeply equal [] |
+| R3 | `route.ts`: `GET` も export する | 2 | chat-contract.test.ts: exports POST and nothing else | AssertionError: expected [ 'GET', 'POST' ] to deeply equal [ 'POST' ] |
+| R4 | `route.ts`: 本体を 2 文にする | 1 | chat-contract.test.ts: is `export async function POST(request: Request): Promise<Response>` with the one-statement body | AssertionError: expected [ Array(1) ] to deeply equal [] |
+| R5 | `route.ts`: 先頭に `"use client"` を足す | 3 | chat-contract.test.ts: has no file under src/ with the directive except src/app/chat.tsx | AssertionError: expected [ 'src/app/api/chat/route.ts' ] to deeply equal [] |
+| R6 | `route.ts`: プロバイダのパッケージ（`@ai-sdk/openai-compatible`）を import する | 1 | chat-contract.test.ts: imports handleChatRequest from chat.ts and createOllamaModel from ollama.ts, and nothing else | AssertionError: expected [ Array(1) ] to deeply equal [] |
+| O1 | `ollama.ts`: `OLLAMA_MODEL_ID` の初期化子を allowlist の参照でなく文字列にする | 1 | chat-contract.test.ts: initializes OLLAMA_MODEL_ID with MODEL_ALLOWLIST.ollama[0] and nothing else | AssertionError: expected [ Array(1) ] to deeply equal [] |
+| O2 | `ollama.ts`: 接続先を `process.env.OLLAMA_BASE_URL` から読む | 1 | chat-contract.test.ts: has no process, env, import.meta, globalThis, Deno, or Bun in its code | AssertionError: expected [ 'process', 'env' ] to deeply equal [] |
+| O3 | `ollama.ts`: `import "server-only"` を外す | 2 | chat-contract.test.ts: has `import "server-only"` as a statement of its own | AssertionError: expected false to be true // Object.is equality |
+| O4 | `ollama.ts`: `OLLAMA_MODEL_ID` の初期化子に `?? OLLAMA_BASE_URL` を足す | 1 | chat-contract.test.ts: initializes OLLAMA_MODEL_ID with MODEL_ALLOWLIST.ollama[0] and nothing else | AssertionError: expected [ Array(1) ] to deeply equal [] |
+| HE1 | `scripts/hello.ts`: 接続先 `http://localhost:11434/v1` を hello に戻す | 1 | chat-contract.test.ts: keeps the address and the model factory out of every other file in src, scripts and tests | AssertionError: expected [ 'scripts/hello.ts: 11434' ] to deeply equal [] |
+| HE2 | `scripts/hello.ts`: hello が `createOpenAICompatible(` で自前のモデルを作る | 1 | chat-contract.test.ts: keeps the address and the model factory out of every other file in src, scripts and tests | AssertionError: expected [ Array(1) ] to deeply equal [] |
+| HE3 | `scripts/hello.ts`: `MODEL_ID` を allowlist のエントリの文字列にする | 0 | （全部緑）| 壊したのに緑（下の「見つけたこと」） |
+| HE3b | `scripts/hello.ts`: HE3 と同じ壊し方を `mise run check:model-ids` で見る | - | `check:model-ids`（終了コード 1）| `scripts/hello.ts:11:19: <モデル ID> (allowlist)` / `check:model-ids: 1 model ID(s) written outside src/lib/ai/model-allowlist.ts. Import from the allowlist instead.` |
+
+#### `mise.toml`・`ci.yml`
+
+| ID | 壊した箇所と変え方 | 失敗した件数 | 失敗したテスト（代表） | 失敗のメッセージ（代表） |
+|----|----|----|----|----|
+| M1 | `mise.toml`: `verify` から `dev` を呼ぶ | 3 | chat-contract.test.ts: does not reach dev or e2e:all from the verify task (7.7, 8.6) | AssertionError: expected [ 'check', 'typecheck', …(5) ] to not include 'dev' |
+| M2 | `mise.toml`: `verify` から `e2e:all` を呼ぶ | 3 | chat-contract.test.ts: does not reach dev or e2e:all from the verify task (7.7, 8.6) | AssertionError: expected [ 'check', 'typecheck', …(5) ] to not include 'e2e:all' |
+| M3 | `mise.toml`: `e2e:all` に `--grep @smoke` を付ける | 2 | chat-contract.test.ts: runs every E2E spec with one command and no tag filter, `pnpm exec playwright test` (8.5) | AssertionError: expected [ Array(1) ] to deeply equal [ 'pnpm exec playwright test' ] |
+| M4 | `mise.toml`: `dev` の `run` を `pnpm exec next start` にする | 1 | chat-contract.test.ts: starts the development server with one command, `pnpm exec next dev` (7.6) | AssertionError: expected [ 'pnpm exec next start' ] to deeply equal [ 'pnpm exec next dev' ] |
+| M5 | `mise.toml`: `security` から `dev` を呼ぶ | 2 | chat-contract.test.ts: does not reach dev or e2e:all from the security task (7.7, 8.6) | AssertionError: expected [ 'security:osv', …(2) ] to not include 'dev' |
+| Y1 | `ci.yml`: `mise run e2e:all` の手順を消す | 1 | hooks-config.test.ts: runs e2e:all once in the verify job, after security and before the git status check (8.5) | AssertionError: the verify job needs a `mise run e2e:all` step: expected -1 to be greater than -1 |
+| Y2 | `ci.yml`: `mise run e2e:all` を `mise run security` の前に移す | 1 | hooks-config.test.ts: runs e2e:all once in the verify job, after security and before the git status check (8.5) | AssertionError: e2e:all comes after security: expected 4 to be greater than 5 |
+| Y3 | `ci.yml`: Node 27 のジョブにも `mise run e2e:all` を足す | 1 | hooks-config.test.ts: does not run e2e:all in the Node 27 job, which keeps running verify only (8.5, ADR-8) | AssertionError: expected [ …(5) ] to not include 'mise run e2e:all' |
+| Y4 | `ci.yml`: `verify` ジョブに `mise run dev` を足す | 1 | chat-contract.test.ts: is not started by any workflow: CI never runs the development server (7.7) | AssertionError: ci.yml must not run the dev task: expected '# CI for spec 001 (requirement 10). B…' not to match /mise r… |
+
+#### `chat.tsx`（E2E の `@smoke` と `chat.spec.ts`）
+
+| ID | 壊した箇所と変え方 | 失敗した件数 | 失敗したテスト（代表） | 失敗のメッセージ（代表） |
+|----|----|----|----|----|
+| T1 | `chat.tsx`: Stop の `onClick` を空の処理にする（`stop()` を呼ばない） | 3 | chat-streaming.smoke.spec.ts: streams the reply piece by piece and adds no text after Stop @smoke | Error: expect(locator).toBeDisabled() failed |
+| T2 | `chat.tsx`: 定型のエラー文（`alert`）を常に描く | 5 | chat.spec.ts: after a failed first request Regenerate resends the same history, keeping the user message, and the error text goes (5.4, 6.3) | Error: expect(locator).toHaveCount(expected) failed |
+| T3a | `chat.tsx`: Send の `disabled` を常に `false` にする | 1 | chat.spec.ts: while responding, Send is disabled and Enter sends nothing (3.6) | Error: expect(locator).toBeDisabled() failed |
+| T3b | `chat.tsx`: submit の処理の `if (!canSend) return;` を消す | 1 | chat.spec.ts: while responding, Send is disabled and Enter sends nothing (3.6) | Error: expect(received).toBe(expected) // Object.is equality |
+| T3c | `chat.tsx`: Send を常に有効にし、submit の処理の `canSend` の検査も消す | 1 | chat.spec.ts: while responding, Send is disabled and Enter sends nothing (3.6) | Error: expect(locator).toBeDisabled() failed |
+| T4 | `chat.tsx`: Regenerate が `regenerate()` でなく `sendMessage()`（最後のアシスタントを残したまま送る）を呼ぶ | 5 | chat.spec.ts: Regenerate removes the last assistant message and the next request omits it, when the reply completes (5.2) | Error: expect(locator).toHaveText(expected) failed |
+| T5 | `chat.tsx`: 空白だけの入力の検査（`input.trim() === ""`）を消す | 20 | chat.spec.ts: an empty or whitespace-only input sends no request and leaves the list alone (3.5) | Error: expect(locator).toHaveText(expected) failed |
+| T6 | `chat.tsx`: 送信後に入力欄を空にする `setInput("")` を消す | 1 | chat.spec.ts: sending adds the text as a user message, empties the input, and posts the request (3.1) | Error: expect(locator).toHaveValue(expected) failed |
+| T7 | `chat.tsx`: Regenerate の `disabled` を常に `false` にする | 1 | chat.spec.ts: Regenerate is off with no user message and while responding, and on otherwise (5.1) | Error: expect(locator).toBeDisabled() failed |
+| T8 | `chat.tsx`: Stop の `disabled` を常に `false` にする | 4 | chat.spec.ts: Stop is operable only while a response is in progress (4.1) | Error: expect(locator).toBeDisabled() failed |
+| T9 | `chat.tsx`: エラー文から `role="alert"` を外す | 7 | chat.spec.ts: an error part keeps the text shown so far and shows the fixed error text and Regenerate (6.2, 6.6) | Error: expect(locator).toHaveCount(expected) failed |
+| T10a | `chat.tsx`: 応答中の表示を常に `Generating…` にする | 16 | chat.spec.ts: a live region is there before the reply and says Generating… only while it lasts (3.7) | Error: expect(locator).toHaveCount(expected) failed |
+| T10b | `chat.tsx`: 応答中の表示を常に空にする | 5 | chat.spec.ts: a live region is there before the reply and says Generating… only while it lasts (3.7) | Error: expect(locator).toHaveCount(expected) failed |
+| T11 | `chat.tsx`: `canSend` から `error` を外す（失敗のあと送れない） | 7 | chat.spec.ts: a non-success status shows the fixed error text and Regenerate, and Send stays usable (6.1) | Error: expect(locator).toBeEnabled() failed |
+| T12 | `chat.tsx`: エラー文に `error.message` も描く | 3 | chat.spec.ts: a non-success status shows the fixed error text and Regenerate, and Send stays usable (6.1) | Error: expect(locator).toHaveText(expected) failed |
+| T13 | `chat.tsx`: Regenerate が利用者のメッセージの有無を見ない | 1 | chat.spec.ts: Regenerate is off with no user message and while responding, and on otherwise (5.1) | Error: expect(locator).toBeDisabled() failed |
+| T14 | `chat.tsx`: どのメッセージのラベルも `You` にする | 13 | chat.spec.ts: messages are in the order they were sent and received, told apart by label (3.3) | Error: expect(locator).toHaveText(expected) failed |
+| T15 | `chat.tsx`: `canSend` に `streaming` を足す（応答中も送れる） | 2 | chat.spec.ts: while responding, Send is disabled and Enter sends nothing (3.6) | Error: expect(locator).toBeDisabled() failed |
+| T16 | `chat.tsx`: 送信の前に `setMessages([])` で履歴を消す | 7 | chat.spec.ts: the second request carries every earlier user and assistant message (3.4) | Error: expect(locator).toHaveCount(expected) failed |
+| T17 | `chat.tsx`: 会話を `sessionStorage` に保存し、再読み込みで戻す | 1 | chat.spec.ts: a reload starts with an empty conversation (3.9) | Error: expect(locator).toHaveCount(expected) failed |
+| T18 | `chat.tsx`: テキスト部品を `state === "done"` になってから描く（届いた分は出さない） | 15 | chat-streaming.smoke.spec.ts: streams the reply piece by piece and adds no text after Stop @smoke | Error: expect(locator).toHaveText(expected) failed |
+
+#### `tests/e2e/fixtures.ts`（ガード。自己検査 (f-1)〜(f-4)）
+
+| ID | 壊した箇所と変え方 | 失敗した件数 | 失敗したテスト（代表） | 失敗のメッセージ（代表） |
+|----|----|----|----|----|
+| F1 | `fixtures.ts`: 同じオリジンの `/api/chat` をガードが通す（`!isChatPath(url)` を外す） | 2 | gate-self-check.test.ts: (f-1) fails the test in teardown and names the /api/chat violation, never the query or the body | AssertionError: …: status should be non-zero: expected +0 not to be +0（ネストした Playwright が 0 で終了した） |
+| F2 | `fixtures.ts`: `/api/chat` を記録するが abort せずサーバーへ通す | 1 | gate-self-check.test.ts: (f-2) aborts the request before it leaves the browser: the server receives no /api/chat | AssertionError: expected [ '/', '/api/chat' ] to not include '/api/chat' |
+| F3 | `fixtures.ts`: 前方一致を完全一致（`pathname === "/api/chat"`）にする | 0 | （全部緑）| 壊したのに緑（下の「見つけたこと」） |
+| F3b | `fixtures.ts`: F3 を、自己検査と全 E2E で見る | 0 | （全部緑）| 壊したのに緑（下の「見つけたこと」） |
+| F4 | `fixtures.ts`: 違反の文に URL（クエリ込み）を出す | 1 | gate-self-check.test.ts: (f-1) fails the test in teardown and names the /api/chat violation, never the query or the body | AssertionError: output: expected … to match /the test requested \/api\/chat 1 time\(s\) on the app origin without a mock… |
+| F5 | `fixtures.ts`: 違反の文から `/api/chat` の項目を消す | 1 | gate-self-check.test.ts: (f-1) fails the test in teardown and names the /api/chat violation, never the query or the body | AssertionError: output: expected … to match /the test requested \/api\/chat 1 time\(s\) on the app origin without a mock… |
+| F6 | `fixtures.ts`: 同じオリジンの要求をすべて遮断する（`/` も） | 3 | gate-self-check.test.ts: (f-3) lets another path of the same origin through: the server receives / | AssertionError: the fixture printed no server-received-paths line: |
+| F7 | `fixtures.ts`: `page.route` でモックした `/api/chat` も違反に数える | 2 | gate-self-check.test.ts: (f-4) passes when page.route answers /api/chat, and the server receives no /api/chat | AssertionError: …: status …: expected 1 to be +0 // Object.is equality（モックした要求が違反になり、ネストした Playwright が 1 で終了した） |
+| F8 | `fixtures.ts`: `data:` と `blob:` の除外を外す | 0 | （全部緑）| 壊したのに緑（下の「見つけたこと」） |
+| F8b | `fixtures.ts`: F8 を、自己検査と全 E2E で見る | 0 | （全部緑）| 壊したのに緑（下の「見つけたこと」） |
+
+#### 対照（通るべき正当な変更で、緑のままであること）
+
+| ID | 変えた箇所 | 結果 |
+|----|----|----|
+| K1 | `chat.ts`: `CHAT_SYSTEM` の文面を変える | 緑のまま |
+| K3 | `chat.ts`: ローカルの `failureKind` を `kindOf` に改名する（2 か所） | 緑のまま |
+| K5 | `chat-request.ts`: ローカルの `refused` を `reject` に改名する（7 か所） | 緑のまま |
+| K6 | `ollama.ts`: コメントに `process.env` という語を書く | 緑のまま |
+| K7 | `route.ts`: コメントに `process.env` という語を書く | 緑のまま |
+| K8 | `mise.toml`: `dev` の説明文を言い換える | 緑のまま |
+| K9 | `ci.yml`: `e2e:all` の手順の上のコメントを言い換える | 緑のまま |
+| K11 | `scripts/hello.ts`: hello の `PROMPT` の文を変える | 緑のまま |
+| KT1 | `chat.tsx`: Tailwind のクラスを変える（一覧の項目と入力欄） | 緑のまま |
+| KT2 | `chat.tsx`: ローカルの `isResponding` を `busy` に改名する（3 か所） | 緑のまま |
+| KT3 | `chat.tsx`: 定数 `ERROR_TEXT` を `FAILURE_TEXT` に改名する | 緑のまま |
+| KT4 | `chat.tsx`: 役割ラベルの Tailwind のクラスを変える | 緑のまま |
+| KF1 | `fixtures.ts`: 定数 `CHAT_PATH_PREFIX` を `APP_CHAT_PATH` に改名する（3 か所） | 緑のまま |
+
+K6 と K7 は、検査が「コメントの語」でなく「コードの読み取り」を見ていることの対照で、`process.env` と書いたコメントを足しても
+7.3 の検査は緑のままだった。KT4 は、最初の 2 回の実行が環境の負荷で失敗した（下の「負荷のときの E2E」）。3 回目の実行は緑だった。
+
+#### 見つけたこと
+
+**壊したのに緑だった壊し方は 5 か所（8 回）。いずれも、段 3 の合格判定テストが「空虚」なのではなく、その壊し方を観測できる
+テストが段 3 にない（または二重の防御の片方）という種類だった。テストは 10.1 の境界外なので直していない。**
+
+1. **P2b・P2c（`parseChatRequest` のスキーマの strict を外す）**。`chatRequestSchema` だけ、または 5 つの `z.strictObject` のすべてを
+   `z.object` にしても、404 件が緑のまま。段階 2〜4 が、スキーマの `shape` から取ったキーの一覧（`REQUEST_KEYS`、`MESSAGE_KEYS`、
+   `USER_PART_KEYS`、`ASSISTANT_PART_KEYS`）で未知のキーを先に `unknown-key` で拒否するので、段階 5 の strict に届く入力で、strict の有無が
+   結果を変えるものがない（同値の変異）。P2d（段階 2・3・4 のキー検査も外す）では 8 件が失敗し、未知のキーが 200 になる。つまり、
+   未知のキーの拒否は検査されているが、strict は二重の防御であり、単独では観測できない。コード中の「Every object is strict, so a key that
+   is not listed here is refused (2.3)」は、実際には段階 2〜4 が拒否すると書き直せる。strict を残すか外すかは設計の判断なので、ここでは変えない。
+2. **H5（拒否した要求でモデルを呼ぶ）の最初の壊し方**。`streamChat` を呼んでも、返った Response の本文を読まなければ、`streamText` は
+   モデルを呼ばない（応答は読まれたときに流れる）ので、「モデルが呼ばれない」検査には差が出ない。壊し方が効いていなかった（PROVE の
+   Caveats の型）。Response の本文を読む壊し方（H5b）に替えると、400 を期待する 50 件が失敗した。テストは非空虚。
+3. **HE3（hello の `MODEL_ID` に allowlist のエントリの文字列を書く）**。404 件が緑のまま。`hello-task.test.ts` の安全な定数の規則は
+   文字列リテラルを許し（`CONSTANT_KINDS` が `StringLiteral` を含む。リテラルは prompt を写せないため）、`chat-contract.test.ts` の 7.2 の走査は接続先と `createOpenAICompatible(` を探すだけで、モデル ID の文字列は探さない
+   （モデル ID の一元化はタスク 3 の `OLLAMA_MODEL_ID` の構文検査が `ollama.ts` について守る）。この壊し方は別のゲート
+   `mise run check:model-ids` が捕まえる（HE3b、R1b。終了コード 1）。`verify` はそのゲートを含むので、段 3 の `verify` 全体では検出される。
+4. **F3・F3b（ガードの前方一致を完全一致にする）**。`gate-self-check.test.ts` の 9 件も全 E2E の 22 件も緑のまま（F3b は両方を同じ実行で
+   確かめた）。fixture が叩くパスは `/api/chat` ちょうどだけで、`/api/chat/x` や `/api/chat-x` のような配下の要求がない。ADR-11 の
+   「パスの前方一致」は、いまのテストでは縛られていない。ルートは `/api/chat` だけなので、現在の害はない。直すなら、自己検査 (f) に配下の
+   パスの要求を 1 件足す（`tests/fixtures/gate/e2e/` と `gate-self-check.test.ts` が境界）。
+5. **F8・F8b（ガードの `data:` と `blob:` の除外を外す）**。同じく緑のまま。これらの URL を使うテストがない。段 1（spec 001）由来の
+   ガードの挙動で、段 3 の合格判定テストの範囲外。記録だけにする。
+
+**そのほかに分かったこと**
+
+- **T5（空白の入力を送る）で 20 件が失敗する**のは、E2E の `waitForHydration` が、空の入力に対して submit を発火させ「`handleSubmit` が
+  `preventDefault()` して何も送らない」ことをハイドレーションの合図にしているため。空白の検査を外すと、その合図が空のメッセージを送り、
+  ほぼすべてのテストがハイドレーションの待ちで失敗する。3.5 のテスト自身（`an empty or whitespace-only input sends no request…`）も
+  失敗しており、検出はできているが、T5 だけでは 3.5 を単独に切り出せない。
+- **T3b は同値ではない**。submit の処理の `if (!canSend) return;` を消しても、Send の `disabled` だけで Enter は止まりそうだが、3.6 の
+  テスト（`requestSubmit()` で submit を直接発火させる手順を含む）が失敗した。ガードは必要で、テストはそれを縛っている。
+- **S15（空の `tools: {}` を足す）は、対象の検査（`sends the model no tools (1.6)`）が緑のまま**で、別のテスト（中断前に 4.5）が
+  失敗した。モデルが受け取る `tools` は `undefined` のままで、1.6 のテストが見るのはモデルが受け取った値だけ。実際の tool を足す S16 では、
+  そのテストが `expected [ { type: 'function', …(3) } ] to be undefined` で失敗する。S15 で別のテストが落ちる理由は調べていない。
+- **S8（応答をためてから返す）**は、Vitest のテストの時間切れ（1 件 1 秒）で失敗する。1.4 のテストは「完了の部品より前に 1 つ目の断片が
+  読めること」を、完了を送らずに読む手順で確かめるので、ためてから返す実装では読み取りが終わらない（`Test timed out in 1000ms`）。
+
+#### 負荷のときの E2E（環境の注記）
+
+対照 KT4 の最初の実行は `Timed out waiting 60000ms from config.webServer`（テスト 0 件）、2 回目は 22 件中 1 件
+（`while responding, Send is disabled and Enter sends nothing (3.6)`）が `page.evaluate: Test timeout of 30000ms exceeded`、F3b の
+最初の実行は 22 件中 1 件（`Regenerate removes the last assistant message… when the reply completes (5.2)`）が
+`locator.click: Test timeout of 30000ms exceeded` で失敗した。いずれも、変えた箇所（Tailwind のクラス、ガードのパスの比較）とは無関係な
+待ちの時間切れで、そのとき機械の負荷平均が 8〜21（8 コア）だった（自分以外の処理も動いていたとみられるが、原因のプロセスは特定していない）。
+負荷平均が 10 以下に下がってからの KT4 は 14.5 秒で緑、F3b は自己検査と全 E2E が 20.8 秒で緑、何も変えていない作業ツリーの `--repeat-each=3`（66 件）は
+17.2 秒で全部緑だった。`retries: 0` のため、負荷の高い機械では E2E が時間切れで落ちうる。本タスクの結論（壊し方がテストを落とす）には
+影響しない（失敗した壊し方の実行は、いずれも期待したテストが期待した理由で失敗している）。時間切れの再発に備える方針（ワーカーの数を
+絞るなど）は、10.2 と波の運用で決める。
