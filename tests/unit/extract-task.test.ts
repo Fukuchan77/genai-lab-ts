@@ -1,7 +1,14 @@
+import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { type ExtractConfig, extractTask } from "@/lib/ai/extract-task";
+import { CallConfigError } from "@/lib/ai/basics";
+import {
+  type ExtractConfig,
+  ExtractConfigError,
+  type ExtractConfigField,
+  extractTask,
+} from "@/lib/ai/extract-task";
 
 /**
  * Acceptance tests of `extractTask` (spec 004). Only `MockLanguageModelV4` is used: no real model, no
@@ -55,6 +62,39 @@ function taskReply(overrides: Record<string, unknown> = {}): string {
 
 function replying(result: GenerateResult = success(taskReply())): MockLanguageModelV4 {
   return new MockLanguageModelV4({ doGenerate: result });
+}
+
+/** An error the SDK retries, with a zero wait so that no real time passes (plan ADR-10). */
+function retryable(): APICallError {
+  return new APICallError({
+    message: "busy",
+    url: "https://provider.invalid/v1",
+    requestBodyValues: { prompt: TEXT_MARKER },
+    statusCode: 503,
+    responseHeaders: { "retry-after-ms": "0" },
+    isRetryable: true,
+  });
+}
+
+/** A model whose every call fails with a retryable error, so the number of requests shows `maxRetries`. */
+function alwaysBusy(): MockLanguageModelV4 {
+  return new MockLanguageModelV4({
+    doGenerate: async () => {
+      throw retryable();
+    },
+  });
+}
+
+/** Runs `extractTask` and returns what it rejected with. Fails the test when it resolved. */
+async function rejection(model: MockLanguageModelV4, config: ExtractConfig): Promise<unknown> {
+  const outcome = await extractTask(model, config).then(
+    (result) => ({ resolved: result }),
+    (error: unknown) => ({ rejected: error }),
+  );
+  if ("resolved" in outcome) {
+    throw new Error(`extractTask resolved with ${JSON.stringify(outcome.resolved)}`);
+  }
+  return outcome.rejected;
 }
 
 /** The text of the system message of the first request the model received. */
@@ -248,3 +288,168 @@ describe("the request the model receives (1.2, 1.4, 1.5, 1.6, 1.7)", PER_TEST_TI
     expect(widened.doGenerateCalls[0]).toEqual(plain.doGenerateCalls[0]);
   });
 });
+
+describe(
+  "rejecting invalid settings before the model is called (4.1 to 4.4, 7.5)",
+  PER_TEST_TIMEOUT,
+  () => {
+    interface Case<T> {
+      readonly label: string;
+      readonly value: T;
+    }
+
+    const BLANK_TEXTS: readonly Case<string>[] = [
+      { label: "an empty string", value: "" },
+      { label: "one space", value: " " },
+      { label: "several spaces", value: "     " },
+      { label: "spaces, a newline and a tab", value: " \n\t" },
+      { label: "a full-width space", value: "\u3000" },
+      { label: "a no-break space", value: "\u00a0" },
+      { label: "mixed whitespace", value: " \r\n\t\u3000 " },
+    ];
+    const BAD_DATES: readonly Case<string>[] = [
+      { label: "a month and day without zero padding", value: "2026-2-3" },
+      { label: "a day that does not exist in the month", value: "2026-02-30" },
+      { label: "a 31st in a 30-day month", value: "2026-04-31" },
+      { label: "Feb 29 of a common year", value: "2027-02-29" },
+      { label: "Feb 29 of a century that is not a leap year", value: "2100-02-29" },
+      { label: "month 13", value: "2026-13-01" },
+      { label: "a leading space", value: " 2026-12-04" },
+      { label: "a trailing newline", value: "2026-12-04\n" },
+      { label: "no separators", value: "20261204" },
+      { label: "a date with a time", value: "2026-12-04T00:00:00Z" },
+      { label: "an empty string", value: "" },
+    ];
+    const BAD_RETRIES: readonly Case<number>[] = [
+      { label: "-1", value: -1 },
+      { label: "1.5", value: 1.5 },
+      { label: "NaN", value: Number.NaN },
+      { label: "Infinity", value: Number.POSITIVE_INFINITY },
+      { label: "-Infinity", value: Number.NEGATIVE_INFINITY },
+    ];
+
+    /**
+     * Asserts the rejection is an ExtractConfigError for `field`, that it is not a stage 2 error, and that the
+     * model was never asked. Returns the error so that a test can read its message.
+     */
+    async function expectConfigRejected(
+      config: ExtractConfig,
+      field: ExtractConfigField,
+    ): Promise<ExtractConfigError> {
+      const model = replying();
+
+      const error = await rejection(model, config);
+
+      expect(error).toBeInstanceOf(ExtractConfigError);
+      expect(error).not.toBeInstanceOf(CallConfigError);
+      expect(error).toMatchObject({ name: "ExtractConfigError", field });
+      expect(model.doGenerateCalls).toHaveLength(0);
+      expect(model.doStreamCalls).toHaveLength(0);
+      if (!(error instanceof ExtractConfigError)) throw new Error("not an ExtractConfigError");
+      return error;
+    }
+
+    it.each(BLANK_TEXTS)("rejects text that is $label (4.1)", async ({ value }) => {
+      await expectConfigRejected({ ...CONFIG, text: value }, "text");
+    });
+
+    it("accepts text of one character, and text with whitespace around its characters (4.1)", async () => {
+      const short = replying();
+      const padded = replying();
+
+      await extractTask(short, { ...CONFIG, text: "x" });
+      await extractTask(padded, { ...CONFIG, text: " \n x \t" });
+
+      expect(short.doGenerateCalls).toHaveLength(1);
+      expect(padded.doGenerateCalls).toHaveLength(1);
+    });
+
+    it.each(BAD_DATES)("rejects referenceDate with $label (4.2)", async ({ value }) => {
+      await expectConfigRejected({ ...CONFIG, referenceDate: value }, "referenceDate");
+    });
+
+    it.each(["2028-02-29", "2000-02-29", "2026-12-31"])(
+      "accepts the real date %s as referenceDate and writes it in the system message (4.2)",
+      async (date) => {
+        const model = replying();
+
+        await extractTask(model, { ...CONFIG, referenceDate: date });
+
+        expect(model.doGenerateCalls).toHaveLength(1);
+        expect(systemTextOf(model)).toContain(date);
+      },
+    );
+
+    it.each(BAD_RETRIES)("rejects maxRetries $label (4.3)", async ({ value }) => {
+      await expectConfigRejected({ ...CONFIG, maxRetries: value }, "maxRetries");
+    });
+
+    it.each([
+      { maxRetries: 0, requests: 1 },
+      { maxRetries: 1, requests: 2 },
+    ])(
+      "accepts maxRetries $maxRetries and hands it to the SDK: $requests request(s) when every call fails (4.3)",
+      async ({ maxRetries, requests }) => {
+        const model = alwaysBusy();
+
+        await rejection(model, { ...CONFIG, maxRetries });
+
+        expect(model.doGenerateCalls).toHaveLength(requests);
+      },
+    );
+
+    it("names the first invalid setting in the order text, referenceDate, maxRetries (4.1 to 4.3)", async () => {
+      const invalid = { text: " ", referenceDate: "2026-02-30", maxRetries: -1 };
+
+      await expectConfigRejected(invalid, "text");
+      await expectConfigRejected({ ...invalid, text: "ok" }, "referenceDate");
+      await expectConfigRejected(
+        { ...invalid, text: "ok", referenceDate: "2026-12-04" },
+        "maxRetries",
+      );
+      await expectConfigRejected({ ...invalid, referenceDate: "2026-12-04" }, "text");
+      await expectConfigRejected({ ...invalid, text: "ok", maxRetries: 2 }, "referenceDate");
+    });
+
+    it("writes the message as `<field> must be <requirement>` and leaves the value and the text out (4.4)", async () => {
+      const byField: Record<ExtractConfigField, string[]> = {
+        text: [],
+        referenceDate: [],
+        maxRetries: [],
+      };
+      for (const { value } of BLANK_TEXTS) {
+        const error = await expectConfigRejected({ ...CONFIG, text: value }, "text");
+        byField.text.push(error.message);
+      }
+      for (const { value } of BAD_DATES) {
+        const error = await expectConfigRejected(
+          { ...CONFIG, referenceDate: value },
+          "referenceDate",
+        );
+        byField.referenceDate.push(error.message);
+      }
+      for (const { value } of BAD_RETRIES) {
+        const error = await expectConfigRejected({ ...CONFIG, maxRetries: value }, "maxRetries");
+        byField.maxRetries.push(error.message);
+      }
+
+      for (const [field, messages] of Object.entries(byField)) {
+        // The message depends on the field only: a different bad value gives the same message.
+        expect(new Set(messages).size, `messages of ${field}: ${JSON.stringify(messages)}`).toBe(1);
+        for (const message of messages) {
+          expect(message).toMatch(new RegExp(`^${field} must be [A-Za-z0-9][^\\r\\n\\t]*$`));
+          expect(message).not.toContain(TEXT_MARKER);
+        }
+      }
+      // The values themselves are not in the messages either (the check above would miss a value that is
+      // added to every message alike, such as the text that the call was made with).
+      const everyMessage = Object.values(byField).flat().join("\n");
+      for (const { value } of [...BAD_DATES, ...BAD_RETRIES]) {
+        if (String(value).trim() !== "") expect(everyMessage).not.toContain(String(value));
+      }
+      for (const { value } of BLANK_TEXTS) {
+        expect(everyMessage).not.toContain(JSON.stringify(value));
+      }
+    });
+  },
+);
