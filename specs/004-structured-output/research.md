@@ -135,8 +135,9 @@ Extension（light）。段 2 のモデル注入・失敗の正規化・`server-o
     警告は無い。
   - この設定はプロバイダの生成時の引数（`createOpenAICompatible` の options）で、`output` を使わない `streamText`
     （段 3 のチャット）の要求本文には `response_format` が入らない。
-- **未確認**: Ollama の OpenAI 互換 API が `json_schema` を受け付けて `llama3.2:3b` の出力を制約するか。この調査では
-  localhost への接続が許可されなかった。実装時に手動で確かめる（Risks）。
+- **確認（タスク 5 (a)、R-1）**: Ollama の OpenAI 互換 API は `json_schema` の要求を拒否しなかった（HTTP 400 なし）。
+  `mise run extract` が 1 回目で成功し、`llama3.2:3b` の応答が `TASK_SCHEMA` に合う値になった。`json_schema` が
+  モデルの出力を制約したかどうかは、この 1 回の結果だけでは断定しない（ADR-7 は戻さない）。
 - **Evidence**: 実験 `body.mjs` の出力。`@ai-sdk/openai-compatible` 3.0.96 `dist/index.js` 34 行目
   （`supportsStructuredOutputs: false` の既定）、495〜527 行目（警告と `response_format` の組み立て）。
 
@@ -281,9 +282,8 @@ Extension（light）。段 2 のモデル注入・失敗の正規化・`server-o
 
 ## Risks & open questions
 
-- ⚠️ Ollama の OpenAI 互換 API が `response_format: json_schema` を受け付けない可能性（I-8、ADR-7） — mitigation:
-  実装時に `mise run extract` を手動で実行し、成功・失敗と `llama3.2:3b` の出力を記録する。拒否（HTTP 400 など）
-  なら ADR-7 を戻し、spec の Clarifications と解説にその理由を書く。
+- ✅ Ollama の OpenAI 互換 API が `response_format: json_schema` を受け付けない可能性（I-8、ADR-7） — 解消: 実装時に
+  `mise run extract` を実行し、拒否（HTTP 400 など）は起きなかった（R-1 (a)）。ADR-7 は戻さない。
 - ⚠️ 実モデルが違反の応答を返す（コードフェンス、`priority` の大文字） — mitigation: 6.6 の表示で止まることを
   確かめ、解説の「改造する」で例として扱う。合否はモックで判定するので、テストには影響しない。
 - ❓ `TypeValidationError.cause` が `ZodError` でない場合（SDK が Standard Schema の issue を直接渡す変更） — to resolve in:
@@ -291,3 +291,30 @@ Extension（light）。段 2 のモデル注入・失敗の正規化・`server-o
   `["shape"]`（応答の全体が合わない）にして、空にしない（plan の Error Handling）。
 - ❓ 実装時の記録: 各合格判定テストの RED（7.8）、変異の結果と生き残りの分類（7.9）、1 件あたりの実行時間（NFR）、
   NFR の 15 秒の実測（Ollama が止まっていることを確かめる行を含むスクリプトで）。
+
+## R-1 手動の確認（タスク 5、2026-11-29）
+
+- 環境: HEAD `4ff78e7`。Ollama は通常の `ollama serve` と、空の `OLLAMA_MODELS` での `ollama serve` の 2 回を使った。
+  前提はいずれも `pgrep -x ollama` と `curl http://localhost:11434/api/tags` で確かめた。各確認は `/tmp/t5/*.sh` の
+  スクリプトで行い、前提が成り立たない側で `ABORT`（終了コード 3）になることを確かめてから本体を走らせた。
+- (a) 成功（前提: `/api/tags` が allowlist の `llama3.2:3b` を返す）: `mise run extract` の 1 回目で終了コード 0。
+  出力は 6 行だった（`model:` の行は allowlist のモデル ID）。
+  ```
+  model: <allowlist のモデル ID>
+  title: Send quote to client by Friday
+  priority: high
+  dueDate: 2026-11-26
+  inputTokens: 138
+  outputTokens: 35
+  ```
+  `json_schema` の拒否（HTTP 400）は無く、ADR-7 は戻さない（I-8）。残り 2 回は走らせていない。
+- (b) 停止時の失敗（前提: `pgrep -x ollama` が空、11434 に接続できない）: `mise run extract` が終了コード 1。
+  経過 6 秒（NFR の 15 秒以内）。出力は `Could not connect to Ollama.`、起動方法、`ollama pull <allowlist のモデル>`。
+  前提が成り立つとき（Ollama 起動中）は `ABORT: ollama process still running` で終了コード 3 になり、本体は走らない。
+- (c) モデルなし（前提: 空の `OLLAMA_MODELS` で起動した Ollama の `/api/tags` のモデル一覧が空）: 終了コード 1。
+  出力は `Ollama is running, but the model is not pulled yet. Pull it:` と `ollama pull <allowlist のモデル>`。
+  前提が成り立たないとき（モデルがある状態）は `ABORT: model list not empty` 相当で止まる設計。
+- (d) チャット（ADR-7 で `ollama.ts` を変えた後の確認）: `mise run dev` を起動し、`POST /api/chat` に 1 通送った。
+  ストリームが `start` → `text-delta`（`Hello`、`!`）→ `finish`（`finishReason: stop`）→ `[DONE]` で終わった。
+  ブラウザの画面は開いていない。確認後に dev サーバーを止めた。
+- 日付: 2026-11-29。ログは `/tmp/t5/` にある（スクラッチ）。

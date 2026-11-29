@@ -120,3 +120,10 @@ One task, run in the main session with `/sdd-impl` (no fleet: the wave has one t
 - Merges: `659401c` (2.4), `64c3b3c` (4). Integration gate on the merged tree: `mise run gate` exit 0 — `Test Files 22 passed (22)`, `Tests 819 passed (819)`, `@smoke` 2 passed.
 - Cross-family review: Codex (available this wave) → `.sdd/reviews/004-structured-output-wave4-codex.md`, `REQUEST_CHANGES` from one MEDIUM (no RED/PROVE record in do.md) and one LOW (Implementation Notes and checkboxes pending). Both are the tracking records of this ship step and are now written; the risk trigger (`extract-task.test.ts` modified) is explained away: only a `describe` and a helper were added, and the `src` change is an `export` plus a rename inside the module.
 
+
+## Wave 5 (task 5, manual check with Ollama) — 2026-11-29
+
+- Task 5 changes only `specs/004-structured-output/research.md` (R-1, I-8, Risks) and the task's own tracking; no code or test changed. RED/GREEN and mutants are N/A. PROVE for the manual checks: each script was run on its failing-precondition side first — the (b) script with Ollama running printed `ABORT: ollama process still running` (exit 3), the (a) script against an empty model list printed `ABORT: allowlist model not served` (exit 3) — and the body did not run.
+- Results: (a) `mise run extract` exit 0, six lines, first run; (b) Ollama stopped, exit 1, 6 s (limit 15 s), start and `ollama pull` hint; (c) empty `OLLAMA_MODELS`, exit 1, `ollama pull` hint; (d) one chat round trip through `POST /api/chat` returned `Hello!` and `finishReason: stop`.
+- Gate: `mise run verify` exit 0 — `Test Files 22 passed (22)`, `Tests 819 passed (819)` (unchanged from the wave 4 integration), `@smoke` 2 passed.
+- Cross-family review: skipped. The diff is documentation in `specs/` only, and the wave 4 Codex review (`.sdd/reviews/004-structured-output-wave4-codex.md`) covers the code at `64c3b3c`, which is unchanged.

@@ -357,7 +357,7 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 
 ## 5. Ollama での手動の確認
 
-- [ ] 5 Ollama で `mise run extract` の成功・接続できない・モデルがないの 3 つを、前提を確かめるスクリプトで確かめる
+- [x] 5 Ollama で `mise run extract` の成功・接続できない・モデルがないの 3 つを、前提を確かめるスクリプトで確かめる
   - 形（`.sdd/patterns/manual-check-proves-its-precondition.md`）: 確認ごとにスクラッチパッドにスクリプトを置き、本体の
     前に前提を確かめる行を置く。前提が成り立たなければ `exit 3`（`ABORT`）で止め、本体を走らせない。終了コードは
     `PIPESTATUS` を使わずに取り、前提の出力と本体の出力を同じログに残す。各スクリプトは、まず前提が成り立たない側で
@@ -390,7 +390,9 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- 手動の確認 (a)〜(d) はすべて合格し、`research.md` の R-1 に前提・出力・終了コード・(b) の 6 秒を残した。Ollama は `json_schema` を拒否せず（ADR-7 は戻さない）、I-8 の「未確認」は書き換えた。確認用のスクリプトは `/tmp/t5/` のスクラッチに置き、前提が成り立たない側（Ollama 起動中の (b)、モデルが空の (a)）で `ABORT`（終了コード 3）になることを確かめた（PROVE）。
+- (a) は 1 回目で成功したので、残り 2 回は走らせていない。実モデルが違反の応答を返した回は無く、6.6 の表示の証拠は R-1 に無い（解説の「改造する」は、モックで違反の応答を作る方法で示す）。(d) は `POST /api/chat` を直接叩いてストリームで確かめた。ブラウザの画面は開いていない。
+- ハマりどころ: `POST /api/chat` の本体は `id`・`trigger` を持つ（`useChat` の形）。持たないと `invalid-shape` の 400 になる。
 
 ---
 
