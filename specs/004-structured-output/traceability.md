@@ -1,0 +1,37 @@
+# 004-structured-output — Traceability
+
+`/sdd-tasks` が骨格を生成し、`/sdd-ship` がテストとコミットの列を埋める。1 つの要件に 1 行。
+Task 列が空の行は網羅の欠落である。
+
+ID の規約（`~/.claude/sdd/rules/analysis.md`）: `REQ-###` は spec.md の Requirement 番号、`T-#.#` は
+tasks.md のタスク番号（サブタスクを持たない major タスクは `T-1` のように番号だけ）。`DES-#.#` は plan.md の
+「Components」の見出しの順に振る。
+
+- `DES-3.n` — plan.md「Components」の C`n`（DES-3.1 = C1 BasicsReuse、DES-3.2 = C2 OllamaStructuredOutputs、
+  DES-3.3 = C3 TaskSchema、DES-3.4 = C4 ExtractTask、DES-3.5 = C5 ForbiddenApiScan、DES-3.6 = C6 ExtractScript、
+  DES-3.7 = C7 AcceptanceTests、DES-3.8 = C8 StageGuide、DES-3.9 = C9 GovernanceSync）
+
+**Design 列の正本は tasks.md の `_Traces:_`**（spec 001〜003 と同じ決定）: その要件を持つタスクが触れる設計の
+和集合を本表が再掲する。plan.md の各 C 節の `Requirements:` は「設計上の所有者」という別の観点で、本表とは
+一致しない。DES ID で影響範囲を引くときは、tasks.md の `_Traces:_` を使う。
+
+受け入れ基準（1.1 など）ごとの対応は tasks.md の `_Requirements:_`、検証方法は plan.md の
+「Requirements Traceability」にある。
+
+| Requirement | Design | Task | Test | Commit |
+|-------------|--------|------|------|--------|
+| REQ-001 | DES-3.1, DES-3.3, DES-3.4, DES-3.7 | T-2.1, T-2.2, T-2.4 | | |
+| REQ-002 | DES-3.3, DES-3.4, DES-3.7 | T-2.1, T-2.3 | | |
+| REQ-003 | DES-3.1, DES-3.3, DES-3.4, DES-3.7 | T-2.3, T-2.4 | | |
+| REQ-004 | DES-3.4, DES-3.7 | T-2.2 | | |
+| REQ-005 | DES-3.3, DES-3.4, DES-3.5, DES-3.7 | T-1, T-2.1 | | |
+| REQ-006 | DES-3.2, DES-3.6, DES-3.7, DES-3.9 | T-3, T-4, T-5 | | |
+| REQ-007 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.7, DES-3.9 | T-1, T-2.1, T-2.2, T-2.3, T-2.4, T-3, T-4, T-8.1, T-8.2 | | |
+| REQ-008 | DES-3.8 | T-6 | | |
+| REQ-009 | DES-3.2, DES-3.6, DES-3.7, DES-3.9 | T-3, T-5, T-7.1, T-7.2, T-8.2 | | |
+
+## Gaps
+
+- None（受け入れ基準 66 件がすべて 1 つ以上のタスクの `_Requirements:_` にある。どの要件にも結びつかないタスクはない）。
+- 注記: 8.2〜8.4・8.6（解説の散文）と 9.5・9.6（統治文書）は自動テストを持たず、レビューで確かめる（plan.md
+  「Requirements Traceability」）。6.1・6.4・6.5 は手動の確認（タスク 5、research.md R-1）で確かめる。
