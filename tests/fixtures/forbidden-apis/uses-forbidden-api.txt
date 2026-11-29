@@ -1,0 +1,6 @@
+Fixture for tests/unit/forbidden-apis.test.ts (spec 004, requirement 5.3).
+This file is not code. Its .txt extension keeps Biome and tsc away from it,
+so a line below never becomes a real import of the ai package.
+The scan must report the next two lines by path, line number, and name.
+import { generateObject } from "ai";
+const stream = streamObject({ model, schema, prompt });
