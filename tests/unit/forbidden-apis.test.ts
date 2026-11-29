@@ -89,7 +89,9 @@ function describeFindings(findings: readonly Finding[]): string {
 // The fixture is the control: the same scan, pointed at it, must find what it holds (5.3). Its lines are
 // fixed here from the fixture text, not read back from the scan. Lines 5 and 6 are code; lines 7, 8, 10 and
 // 12 put a name in a line comment, a trailing comment, a doc comment and an inline block comment, so a scan
-// that skipped comments would fail here (spec 004 前提: a name in a comment also fails the scan).
+// that skipped comments would fail here (spec 004 前提: a name in a comment also fails the scan). Lines 13 and
+// 14 hold the names only inside longer words (`regenerateObject`, `generateObjectively`, ...) and must give
+// no finding, so a pattern that lost either word boundary would fail here.
 const FIXTURE_FINDINGS: readonly Finding[] = [
   { path: FIXTURE_PATH, line: 5, name: "generateObject" },
   { path: FIXTURE_PATH, line: 6, name: "streamObject" },
