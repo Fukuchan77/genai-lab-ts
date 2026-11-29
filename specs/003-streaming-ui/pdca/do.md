@@ -102,3 +102,36 @@ The Codex review of wave 3 (`.sdd/reviews/003-streaming-ui-wave3-codex.md`) retu
 ### Integration gate (wave 4)
 
 - `mise run verify` → exit 0, 625 unit tests, `@smoke` 2 passed. `mise run e2e:all` → 22 passed.
+
+## Wave 6 (tasks 8, 9.1, 9.2, 10.1) — 2026-11-29
+
+### Task 8 — Test Evidence
+
+- RED: the headings-only guide failed `docs-structure.test.ts` with `3-streaming-ui.md: names no tests/ path for its pass conditions`.
+- PROVE: renaming one test path to `chat-streem.test.ts` failed it with `names tests/ paths that do not exist`; the guide was restored identical (`cmp`).
+- The guide's two E2E claims were checked after integration: renaming `Stop` to `Cancel` fails `@smoke` (exit 1); renaming `Generating…` keeps `@smoke` green and fails 5 tests in `chat.spec.ts`.
+- Commit `6c17fde`, merge `983095f`.
+
+### Task 9.1 — Test Evidence
+
+- RED: N/A (documentation; no new test).
+- PROVE: removing `node_modules/next/dist/docs/` from AGENTS.md fails `repo-policy.test.ts` ("keeps the guidance of the removed block"); restored identical.
+- README rows were added in Japanese to match the existing README; AGENTS.md is English.
+- Commit `23a2d0a`, merge `b1bd981`.
+
+### Task 9.2 — Test Evidence
+
+- RED and PROVE: N/A (no automated test reads steering; checked against `package.json`, `next.config.ts`, and `src/`).
+- Also corrected the tech.md Zod note, which said no code imports `zod`; `chat-request.ts` does since stage 3.
+- Commit `288a7a3`, merge `b415239`.
+
+### Task 10.1 — Test Evidence
+
+- 103 single-place breaks: 95 failed their target test, 8 stayed green at 5 places, recorded in research.md R-3 ("見つけたこと"): the redundant `strict` layer (P2b, P2c), the hello model ID (caught by `check:model-ids`, HE3b), the guard's prefix match (F3, F3b), the `data:`/`blob:` exemption from stage 1 (F8, F8b), and one ineffective break (H5, replaced by H5b, which fails 50 tests).
+- 13 controls stayed green. Every required target in the task text failed its test.
+- Three E2E timeouts under load average 8–21 passed on re-run at lower load.
+- Commit `fc70826`, merge `fdf773c`.
+
+### Integration gate (wave 6)
+
+- `mise run verify` → exit 0, 627 unit tests, `@smoke` 2 passed; `git status --porcelain` empty afterwards. `mise run e2e:all` → 22 passed.

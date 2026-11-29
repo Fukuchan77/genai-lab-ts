@@ -519,7 +519,7 @@ completing this major task. -->
 
 ## 8. 段 3 の解説
 
-- [ ] 8 (P) `docs/stages/3-streaming-ui.md` を「読む → 動かす → 改造する → テストで合格を確かめる」で書く
+- [x] 8 (P) `docs/stages/3-streaming-ui.md` を「読む → 動かす → 改造する → テストで合格を確かめる」で書く
   - 既存の `tests/unit/docs-structure.test.ts` が 4 節の順序（9.1）と、本文の `tests/` のパスが 1 つ以上あり実在する
     こと（9.6）をすべての解説について検査する（新しいテストは足さない）。RED: 先に 4 節の見出しだけのファイルを
     置き、`pnpm exec vitest run tests/unit/docs-structure.test.ts` が「links only test paths that exist」（`names no
@@ -552,8 +552,7 @@ completing this major task. -->
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after
-completing this major task. -->
+- 8: RED は 4 節の見出しだけの段階で `names no tests/ path`、PROVE はテストのパスを `chat-streem.test.ts` に変えると `names tests/ paths that do not exist`。「改造する」の E2E の結果（Stop → Cancel で `@smoke` が落ちる、`Generating…` の変更では `@smoke` は緑で `chat.spec.ts` の 5 件が落ちる）は統合のあとにオーケストレーターが実行して確かめた。コミット `6c17fde`（統合 `983095f`）。
 
 ---
 
@@ -568,7 +567,7 @@ _Traces:_ REQ-010, DES-3.10
 受け持つ。新しいテストは足さず、書き換えのあとに緑のままであることを確かめる。名前・件数・状態を変えたら、古い
 名前と件数（`placeholder page`、`placeholder.smoke.spec.ts`、「As of stage 2」など）を grep で探して残さない。
 
-- [ ] 9.1 (P) `AGENTS.md` と `README.md` を段 3 の状態に合わせる（英語）
+- [x] 9.1 (P) `AGENTS.md` と `README.md` を段 3 の状態に合わせる（英語）
   - `AGENTS.md`: "Current state"（段 3 の内容と、ブランチ・PR の状態）、コマンド表（`mise run dev`、
     `mise run e2e:all`）、CI の節（`verify` ジョブが `mise run e2e:all` を実行する）、Architecture の `src/` の記述
     （`chat.ts`、`chat-request.ts`、`ollama.ts`、`route.ts`、`page.tsx`、`chat.tsx`）、「Defined only in」の表への
@@ -584,7 +583,7 @@ _Traces:_ REQ-010, DES-3.10
   _Depends:_ 7
   _Requirements:_ 10.7
   _Traces:_ REQ-010, DES-3.10
-- [ ] 9.2 (P) steering の 2 ファイルを段 3 の状態に合わせる（日本語）
+- [x] 9.2 (P) steering の 2 ファイルを段 3 の状態に合わせる（日本語）
   - `.sdd/steering/tech.md`: 状態注記と、Stack の AI（`@ai-sdk/react`）と UI（Tailwind CSS v4、
     `@tailwindcss/turbopack`）の行。Testing の規約は `/sdd-remediate` で更新済みなので変えない。
   - `.sdd/steering/structure.md`: 状態注記、`src/` の記述、Single Points of Definition への `ollama.ts` の行、
@@ -598,8 +597,8 @@ _Traces:_ REQ-010, DES-3.10
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after
-completing this major task. -->
+- 9.1: PROVE は `AGENTS.md` の `node_modules/next/dist/docs/` を消すと `repo-policy.test.ts` の「keeps the guidance of the removed block」が失敗。README は既存の本文に合わせて日本語の行で足した（tasks.md の「英語」は AGENTS.md に当たる）。コミット `23a2d0a`（統合 `b1bd981`）。
+- 9.2: PROVE は N/A（steering を検査する自動テストはない）。tech.md の Zod の注記（「コードは import しない」）が段 3 の `chat-request.ts` で事実でなくなっていたので合わせて直した。コミット `288a7a3`（統合 `b415239`）。
 
 ---
 
@@ -610,7 +609,7 @@ _Depends:_ 7, 8, 9.1, 9.2
 _Requirements:_ 7.7, 8.5, 8.6, 8.8, 8.9, 8.10, 10.6
 _Traces:_ REQ-007, REQ-008, REQ-010, DES-3.8, DES-3.10
 
-- [ ] 10.1 (P) 合格判定テストの非空虚を確かめ、RED と GREEN の記録をまとめる
+- [x] 10.1 (P) 合格判定テストの非空虚を確かめ、RED と GREEN の記録をまとめる
   - 手順は `.sdd/patterns/prove-gates-by-breaking-their-value.md`（手順 7 の対照を含む）。コミット済みの状態から
     始め、1 か所ずつ壊して対象のテストが失敗することを確かめ、戻して `git diff` が空であることを確かめる。
   - 壊す対象（少なくとも）: `streamChat`（`start-step` の除去を外す → 2.6、`abortSignal` を渡さない → 4.4・4.5、
@@ -654,5 +653,4 @@ _Traces:_ REQ-007, REQ-008, REQ-010, DES-3.8, DES-3.10
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after
-completing this major task. -->
+- 10.1: 103 回壊して 95 回で対象のテストが失敗、対照 13 回はすべて緑。緑のままだったのは 5 か所（strict の二重防御、hello のモデル ID は `check:model-ids` が捕まえる、ガードの前方一致、`data:`/`blob:` の除外、効かない壊し方）で、R-3「見つけたこと」に記録。コミット `fc70826`（統合 `fdf773c`）。
