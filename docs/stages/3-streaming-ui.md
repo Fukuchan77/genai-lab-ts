@@ -156,7 +156,7 @@ Ollama を使うので、API キーも課金も要らない。`mise run dev` は
 3. `mise run dev` を実行する。開発サーバーが起動する。
 4. ブラウザで `http://localhost:3000` を開く。
 
-送信・Stop・再生成で見えるものを順に確かめる。ここに書く結果は、手動の確認の記録（research.md の R-5）に合わせてある。
+送信・Stop・再生成で見えるものを順に確かめる。ここに書く結果は、手動の確認の記録（research.md の R-5）に合わせてある。R-5 にない点（ターミナルに出る `chat stream failed: <種類>` の 1 行と、Ollama のログの場所）は、コード（`src/lib/ai/chat.ts`）と手元の Ollama で確かめた。
 
 1. **送信**: 入力欄 `Message` に書いて、Send を押すか Enter を押す。自分のメッセージが `You` として一覧に加わり、入力欄が
    空になる。応答が終わるまで、`Generating…` が出て、Stop が押せて、Send は押せない。`Assistant` のテキストは、届いた分から

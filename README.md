@@ -7,6 +7,7 @@ Experimental Generative AI app lab built with Next.js, React, TypeScript, Vercel
 段ごとの解説は [docs/stages/](docs/stages/) にある。最初は
 [段 1: 開発環境とゲート](docs/stages/1-dev-environment-and-gates.md)。続いて
 [段 2: LLM 呼び出しの基礎](docs/stages/2-llm-call-basics.md)。
+続いて [段 3: ストリーミング UI](docs/stages/3-streaming-ui.md)。
 
 ## セットアップ
 
