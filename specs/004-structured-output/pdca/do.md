@@ -96,3 +96,27 @@ One task, run in the main session with `/sdd-impl` (no fleet: the wave has one t
 - Gate on the shipped tree: `mise run gate` (= `verify`) exit 0 — `Test Files 21 passed (21)`, `Tests 725 passed (725)` (691 before wave 3; +34 in `extract-task.test.ts` under "rejecting a reply that is not a task"), `@smoke` 2 passed.
 - Commit: `dd38b3e` (2.3).
 - Left below the threshold: the public `ExtractFailedError` constructor accepts states `extractTask` never builds (plan's declared interface); raw SDK call errors pass through until task 2.4.
+
+## Wave 4 (tasks 2.4 and 4) — 2026-11-29
+
+`/sdd-fleet` with two workers, one worktree each. Start SHA `4ba948b`. Task 2.4 owned E2E; task 4 ran the five non-E2E gate steps. The task 4 worker stopped on a rate limit and was resumed from its uncommitted worktree.
+
+### Task 2.4 — Test Evidence
+
+- RED: `extract-task.test.ts` `8 failed | 78 passed (86)`. Failures: `expected AI_APICallError: busy … to be an instance of CallFailedError` (503, `maxRetries` 0), `expected AI_RetryError: Failed after N attempts … to be an instance of CallFailedError` (N = 2, 3, 4; and 3 for 1.8), `expected AI_APICallError: denied … to be an instance of CallFailedError` (401), and `expected [] to strictly equal [ [Function CallFailedError] ]` (3.5).
+- GREEN: `export` added to `toCallFailedError`; `extractTask` throws `toCallFailedError(error, maxRetries)` after the two SDK-error checks. Worker gate: `mise run verify` exit 0, `Tests 733 passed (733)`, `@smoke` 2.
+- PROVE (13 mutants, restored, `diff` against backup, 0 survivors): `maxRetries ?? 0` (2 failed, the 2.1 survivor, now closed), `?? 1` (1), call failures rethrown raw (8), `DEFAULT_MAX_RETRIES` for the classification (1), stage 2 rule before the NoObject check (29), every failure `retries-exhausted` (3), `attempts` 2 for an unwrapped error (13), message appends `JSON.stringify(cause)` (8), `cause` dropped (15), `wouldRetry = false` (3), `ExtractConfigError extends ExtractFailedError` (2), `Symbol.hasInstance` matching any Error (1), system text in the message (7).
+- Timing: slowest new test 4 ms (`{ timeout: 1000 }`).
+
+### Task 4 — Test Evidence
+
+- RED: `extract-task-script.test.ts` `16 failed | 70 passed (86)`: 14 × `ENOENT … scripts/extract-task.ts`, 2 × the missing `[tasks.extract]` and its empty description.
+- GREEN: `scripts/extract-task.ts` and `[tasks.extract]`. Worker gate (five non-E2E steps): `check`, `typecheck` (script included), `check:model-ids`, `check:secrets`, `test` — `Tests 811 passed (811)`.
+- PROVE (56 mutants across the script, `mise.toml`, `lefthook.yml` and both workflow files; hashes re-checked): 55 failed; 1 survived (an unrelated extra `const TEXT2 = 'x';`) — benign, because 6.2 is pinned by the `text: TEXT` call-shape test and concatenation is caught.
+- Timing: slowest new test 1.5 ms (text-only describe), 459 ms (child-process describe, `mise tasks ls --json`).
+
+### Wave 4 integration and review — 2026-11-29
+
+- Merges: `659401c` (2.4), `64c3b3c` (4). Integration gate on the merged tree: `mise run gate` exit 0 — `Test Files 22 passed (22)`, `Tests 819 passed (819)`, `@smoke` 2 passed.
+- Cross-family review: Codex (available this wave) → `.sdd/reviews/004-structured-output-wave4-codex.md`, `REQUEST_CHANGES` from one MEDIUM (no RED/PROVE record in do.md) and one LOW (Implementation Notes and checkboxes pending). Both are the tracking records of this ship step and are now written; the risk trigger (`extract-task.test.ts` modified) is explained away: only a `describe` and a helper were added, and the `src` change is an `export` plus a rename inside the module.
+

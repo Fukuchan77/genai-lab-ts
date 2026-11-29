@@ -250,7 +250,7 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
   _Depends:_ 2.2
   _Requirements:_ 2.4, 2.5, 2.6, 2.7, 2.8, 3.1, 3.2, 3.3, 3.4, 3.6, 7.3, 7.4, 7.8
   _Traces:_ REQ-002, REQ-003, REQ-007, DES-3.3, DES-3.4, DES-3.7
-- [ ] 2.4 (P) 呼び出しの失敗のテストを先に書き、段 2 の `toCallFailedError` を公開して失敗を正規化する
+- [x] 2.4 (P) 呼び出しの失敗のテストを先に書き、段 2 の `toCallFailedError` を公開して失敗を正規化する
   - RED（`tests/unit/extract-task.test.ts`、`{ timeout: 1000 }`）:
     - 3.7: 503（`retry-after-ms: "0"`）が `maxRetries + 1` 回 → `CallFailedError` の `reason: "retries-exhausted"`、
       `attempts: maxRetries + 1`、モックへの生成要求が `maxRetries + 1` 回。401 → `reason: "not-retryable"`、
@@ -272,6 +272,7 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 
 ### Implementation Notes
 
+- 2.4: RED は新しい 8 件が失敗（`expected AI_RetryError … to be an instance of CallFailedError`、3.5 は `expected [] to strictly equal [ [Function CallFailedError] ]`）、既存 78 件は緑。GREEN は `toCallFailedError` に `export` を足し、`extractTask` の `catch` で `NoObjectGeneratedError`・`NoOutputGeneratedError` のあとに `toCallFailedError(error, maxRetries)` を投げる（`toExtractFailure` を `toExtractError` に改名、`maxRetries` は `try` の前に 1 回だけ決める）。`extract-task.test.ts` 86 件。PROVE は変異 13 件がすべて失敗（2.1 の生き残り `maxRetries ?? 0` を含む。1.8 のテストで閉じた）。最も遅い新規の 1 件 4 ms。コミット `98bd110`（統合 `659401c`）。
 - 2.1: RED は 2 ファイルとも `Cannot find package '@/lib/ai/extract-task'`。GREEN 25 件（最も遅いモックだけの 1 件 17 ms、子プロセス 250 ms）。変異 19 件で PROVE。生き残り `z.strictObject` → `z.object`（2.6）は (a): タスク 2.3 の余分なキーのテストで閉じる（Zod は `z.object` にも `additionalProperties: false` を出すので 1.4 では捕まらない）。コミット `b39e65a`（統合 `6f63a66`）。
 - 2.1 の生き残り（ship のレビューの LOW で追加）: `.regex(/\S/)` を外す（2.7）、`z.iso.date()` → `z.string()`（2.8）、`maxRetries ?? 0`（1.8）も 2.1 のテストでは生き残る。(a) タスク 2.3（2.7・2.8）と 2.4（1.8）のテストで閉じ、タスク 8.1 の変異の一覧で確かめる。
 - 2.2: RED は `ExtractConfigError` が未 export の `instanceof` エラーと `extractTask resolved with {...}`（25 件失敗、既存 18 件は緑）。GREEN は `extract-task.test.ts` 43 件・contract 13 件、verify 緑（688 件、`@smoke` 2）。最も遅い新規の 1 件 2 ms。ワーカーの変異 30 件はすべて検出したが、ship のレビューで、設定を `cause` に載せる変異が生き残った（4.4 の確認がメッセージしか見ていなかった。`.trim() === ""` は等価な変異で (c)）。修正で閉じた（下の 2.2 の修正）。`referenceDate` と `TASK_SCHEMA.dueDate` はモジュールの `CALENDAR_DATE = z.iso.date()` を共有するので、2.1 の生き残り `z.iso.date()` → `z.string()` は共有の定数に対しては 2.2 のテストで捕まる（`dueDate` 側だけの置き換えは引き続きタスク 2.3 で閉じる）。コミット `0098897`（統合 `867fe57`）。
@@ -307,7 +308,7 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 
 ## 4. 抽出スクリプトと mise タスク
 
-- [ ] 4 (P) スクリプトと mise タスクの静的な検査を先に書き、`scripts/extract-task.ts` と `mise run extract` を作る
+- [x] 4 (P) スクリプトと mise タスクの静的な検査を先に書き、`scripts/extract-task.ts` と `mise run extract` を作る
   - 決定（plan C6、ADR-9）: `scripts/hello.ts` と同じ形で、hello と部品を共有しない（スクリプトは上から読む教材）。
     `node --conditions=react-server` で Node の型の除去を通して動くので、消せる構文だけを使い、相対 import に `.ts` を
     付ける。成功時の標準出力は次の 6 行: `model: <OLLAMA_MODEL_ID>`、`title: ...`、`priority: ...`、
@@ -350,7 +351,7 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- 4: RED は 86 件中 16 件が失敗（スクリプトの読み込みが `ENOENT`、`mise.toml must define [tasks.extract]`）。残る 70 件は拒否と対照の断片で、本物のスクリプトを読まない。GREEN は `scripts/extract-task.ts`（79 行）と `[tasks.extract]`。`extract-task-script.test.ts` 86 件（テキストだけの `describe` 11 件、子プロセスと構文木の `describe` 75 件）。PROVE は変異 56 件のうち 55 件が失敗。生き残りは無関係な `const TEXT2 = 'x'` の追加で、6.2 の要件（`extractTask` に渡す文が 1 つの定数）は `text: TEXT` の呼び出しの形のテストが固定するため無害（等価）。最も遅い新規の 1 件は、テキストだけの `describe` が 1.5 ms、子プロセスの `describe` が 459 ms。ポート 3100 は使っていない。実行の確認（6.4・6.5 の分岐の実際の動き）はタスク 5。コミット `5be3ceb`（統合 `64c3b3c`）。
 
 ---
 

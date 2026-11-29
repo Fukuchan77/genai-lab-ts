@@ -20,13 +20,13 @@ tasks.md のタスク番号（サブタスクを持たない major タスクは 
 
 | Requirement | Design | Task | Test | Commit |
 |-------------|--------|------|------|--------|
-| REQ-001 | DES-3.1, DES-3.3, DES-3.4, DES-3.7 | T-2.1, T-2.2, T-2.4 | extract-task.test.ts（1.2・1.4〜1.7）、extract-task-contract.test.ts（1.1・1.3・1.9） | b39e65a, 0098897 |
+| REQ-001 | DES-3.1, DES-3.3, DES-3.4, DES-3.7 | T-2.1, T-2.2, T-2.4 | extract-task.test.ts（1.2・1.4〜1.8）、extract-task-contract.test.ts（1.1・1.3・1.9） | b39e65a, 0098897, 98bd110 |
 | REQ-002 | DES-3.3, DES-3.4, DES-3.7 | T-2.1, T-2.3 | extract-task.test.ts（2.1〜2.3、2.4〜2.8 の受け入れと拒否）、extract-task-contract.test.ts（2.9） | b39e65a, dd38b3e |
-| REQ-003 | DES-3.1, DES-3.3, DES-3.4, DES-3.7 | T-2.3, T-2.4 | extract-task.test.ts（3.1〜3.4・3.6。3.7 はタスク 2.4） | dd38b3e |
+| REQ-003 | DES-3.1, DES-3.3, DES-3.4, DES-3.7 | T-2.3, T-2.4 | extract-task.test.ts（3.1〜3.7） | dd38b3e, 98bd110 |
 | REQ-004 | DES-3.4, DES-3.7 | T-2.2 | extract-task.test.ts（4.1〜4.4。4.4 は `cause` とエラーの `inspect` も確かめる） | 0098897, a0f78e6 |
 | REQ-005 | DES-3.3, DES-3.4, DES-3.5, DES-3.7 | T-1, T-2.1 | forbidden-apis.test.ts（5.1〜5.3）、extract-task-contract.test.ts（5.5 の `Output.object`） | cabcab6, c11ff91, b39e65a |
-| REQ-006 | DES-3.2, DES-3.6, DES-3.7, DES-3.9 | T-3, T-4, T-5 | extract-task-contract.test.ts（6.1 の `supportsStructuredOutputs`。残りはタスク 4・5） | 765f08f |
-| REQ-007 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.7, DES-3.9 | T-1, T-2.1, T-2.2, T-2.3, T-2.4, T-3, T-4, T-8.1, T-8.2 | forbidden-apis.test.ts、extract-task.test.ts（7.5 の設定の拒否を含む）、extract-task-contract.test.ts（7.1・7.2・7.6・7.8 の一部。残りは波 4 以降）、extract-task.test.ts（7.3・7.4） | cabcab6, c11ff91, b39e65a, 0098897, 765f08f, dd38b3e |
+| REQ-006 | DES-3.2, DES-3.6, DES-3.7, DES-3.9 | T-3, T-4, T-5 | extract-task-contract.test.ts（6.1 の `supportsStructuredOutputs`）、extract-task-script.test.ts（6.2〜6.9。残りはタスク 5） | 765f08f, 5be3ceb |
+| REQ-007 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.7, DES-3.9 | T-1, T-2.1, T-2.2, T-2.3, T-2.4, T-3, T-4, T-8.1, T-8.2 | forbidden-apis.test.ts、extract-task.test.ts（7.5 の設定の拒否を含む）、extract-task-contract.test.ts（7.1・7.2・7.6・7.8 の一部。残りは波 4 以降）、extract-task.test.ts（7.3〜7.5）、extract-task-script.test.ts（7.10） | cabcab6, c11ff91, b39e65a, 0098897, 765f08f, dd38b3e, 98bd110, 5be3ceb |
 | REQ-008 | DES-3.8 | T-6 | | |
 | REQ-009 | DES-3.2, DES-3.6, DES-3.7, DES-3.9 | T-3, T-5, T-7.1, T-7.2, T-8.2 | extract-task-contract.test.ts と chat-contract.test.ts・chat-stream.test.ts・chat-roundtrip.test.ts（9.4。残りは後のタスク） | 765f08f |
 
