@@ -87,11 +87,18 @@ describe("gate self-check: Playwright", { timeout: 120_000 }, () => {
   });
 });
 
-/** The pathnames a fixture's loopback server received, from the line the fixture prints. */
-function serverReceivedPaths(result: CommandResult): readonly string[] {
+/**
+ * The pathnames a fixture's loopback server received, from the line the fixture prints. `label` is
+ * the text before the colon: `server-received-paths`, or `server-received-paths-below` for the test
+ * that requests a path below `/api/chat`.
+ */
+function serverReceivedPaths(
+  result: CommandResult,
+  label = "server-received-paths",
+): readonly string[] {
   const output = `${result.stdout}${result.stderr}`;
-  const match = /^server-received-paths: (\[.*\])$/m.exec(output);
-  expect(match, `the fixture printed no server-received-paths line:\n${output}`).not.toBeNull();
+  const match = new RegExp(`^${label}: (\\[.*\\])$`, "m").exec(output);
+  expect(match, `the fixture printed no ${label} line:\n${output}`).not.toBeNull();
   const parsed: unknown = JSON.parse(match?.[1] ?? "null");
   expect(Array.isArray(parsed) && parsed.every((path) => typeof path === "string")).toBe(true);
   return parsed as string[];
@@ -129,6 +136,18 @@ describe("gate self-check: unmocked /api/chat", { timeout: 120_000 }, () => {
 
   it("(f-3) lets another path of the same origin through: the server receives /", () => {
     expect(serverReceivedPaths(unmockedChatRun())).toContain("/");
+  });
+
+  it("(f-5) aborts a request to a path below /api/chat too: the guard matches by path prefix (ADR-11)", () => {
+    const result = unmockedChatRun();
+    // Each of the fixture's two tests posts once and is named once, so the failure shows up twice.
+    const output = `${result.stdout}${result.stderr}`;
+    expect(
+      output.match(/the test requested \/api\/chat 1 time\(s\) on the app origin/g),
+    ).toHaveLength(2);
+    const received = serverReceivedPaths(result, "server-received-paths-below");
+    expect(received).not.toContain("/api/chat/below");
+    expect(received).toContain("/");
   });
 });
 

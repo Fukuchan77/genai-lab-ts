@@ -2,8 +2,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test as guarded, type Page } from "../../../e2e/fixtures";
 
-// Input for gate-self-check.test.ts (f). The page opens `/` and then POSTs to `/api/chat` WITHOUT a
-// mock, on the SAME origin as `baseURL`. The nested config has no `baseURL`, and with none the guard
+// Input for gate-self-check.test.ts (f). Two tests: the page opens `/` and then POSTs to `/api/chat`
+// (the first) or to a path below it (the second) WITHOUT a mock, on the SAME origin as `baseURL`. The nested config has no `baseURL`, and with none the guard
 // blocks everything, which would hide the case under test. So this file starts its own `node:http`
 // server on the loopback interface (random port: offline, deterministic) and serves it as `baseURL`.
 // `test.use({ baseURL })` only takes a value known at load time, and the port is only known after
@@ -43,23 +43,37 @@ const test = guarded.extend<{ loopback: LoopbackOrigin }>({
   },
 });
 
-/** POSTs to the app's own `/api/chat`. A reply or a failure both settle: only the guard matters here. */
-async function postChatWithoutMock(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    fetch("/api/chat?token=not-a-secret", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ messages: [{ role: "user", content: "not-a-secret-body" }] }),
-    }).then(
-      () => undefined,
-      () => undefined,
-    ),
+/**
+ * POSTs to a path of the app's own origin. A reply or a failure both settle: only the guard matters
+ * here. The path is `/api/chat`, or a path below it (the guard matches by prefix, plan ADR-11).
+ */
+async function postChatWithoutMock(page: Page, path: string): Promise<void> {
+  await page.evaluate(
+    (target) =>
+      fetch(`${target}?token=not-a-secret`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ messages: [{ role: "user", content: "not-a-secret-body" }] }),
+      }).then(
+        () => undefined,
+        () => undefined,
+      ),
+    path,
   );
 }
 
 test("calls /api/chat without a mock @smoke", async ({ page, loopback }) => {
   await page.goto("/");
   await expect(page.getByText("loopback origin")).toBeVisible();
-  await postChatWithoutMock(page);
+  await postChatWithoutMock(page, "/api/chat");
   process.stdout.write(`server-received-paths: ${JSON.stringify(loopback.receivedPaths)}\n`);
+});
+
+// A path below `/api/chat` is guarded too (plan ADR-11: the guard matches by path prefix). It prints
+// under another label so that the line of the test above stays the only `server-received-paths` line.
+test("calls a path below /api/chat without a mock @smoke", async ({ page, loopback }) => {
+  await page.goto("/");
+  await expect(page.getByText("loopback origin")).toBeVisible();
+  await postChatWithoutMock(page, "/api/chat/below");
+  process.stdout.write(`server-received-paths-below: ${JSON.stringify(loopback.receivedPaths)}\n`);
 });
