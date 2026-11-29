@@ -20,3 +20,17 @@ Each task ran in its own worktree (`sdd-fleet-worker`) and was merged with `--no
 - Survivor: `z.object` instead of `z.strictObject` (2.6) — classified (a) closed later: task 2.3 tests the extra-key rejection through the SDK; task 8.1 lists this mutation. `additionalProperties: false` is emitted by Zod for plain `z.object` too, so 1.4 cannot catch it.
 - Timing: slowest mock-only test 17 ms; child-process tests 250 ms and 123 ms.
 - Commit: `b39e65a` (one commit: the pre-commit typecheck rejects a tests-only commit; test-first is shown by the RED above).
+
+### Wave 1 ship review — 2026-11-29
+
+- `.sdd/reviews/004-structured-output-wave1-review.md` (fallback `sdd-reviewer`; codex unavailable: `ICA_OPENAI_API_KEY` missing): APPROVE_WITH_NOTES, one MEDIUM. Adjudicated as stands → `/sdd-ship` NO-GO (judgment: the fix edits test code).
+- 2.1 PROVE failure messages (from the worker's report): free text in the system text → "puts the reference date and the three field names in the system message, not the free text (1.5, 1.6)"; `new Date()` → "sends the same request whatever the clock says (1.7)"; `?? 0` → "returns undefined, not 0, for a count the model did not report (2.2)"; `title.trim()` → "returns title, priority and dueDate as the model gave them, spaces included (2.1)"; `...config` → "does not forward keys that are not settings, even when the type is widened (1.2)"; no `server-only` → the import-set test and "imports server-only itself, not only through ./basics.ts" (1.9); type-level: TS2741, TS2578 (×5 for the index signature), TS2345.
+- 2.1 survivors added by the review: `.regex(/\S/)` removed (2.7), `z.iso.date()` → `z.string()` (2.8), `maxRetries ?? 0` (1.8) — (a) closed by tasks 2.3 and 2.4.
+
+### Task 1 fix (`/sdd-impl 004-structured-output 1`) — Test Evidence
+
+- RED: `FIXTURE_FINDINGS` extended to lines 7 (line comment), 8 (trailing comment), 10 (doc comment) before the fixture changed: `expected [ { …(3) }, { …(3) } ] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(2) ]`.
+- GREEN: fixture lines 7–11 added; `pnpm exec vitest run tests/unit/forbidden-apis.test.ts tests/unit/chat-contract.test.ts` → 2 files, 136 passed.
+- PROVE: the scan made to drop `//…` and lines starting with `/**` or `*` fails the fixture test, missing lines 7, 8 and 10 (the same mutation was green before the fix). Restored (`cmp`).
+- Re-review `.sdd/reviews/004-structured-output-1-fix-review.md`: APPROVE_WITH_NOTES; MEDIUM closed (comment-skipping mutations M, N and three variants now killed). Its LOW 1 (inline `/* … */` not in the control) was closed in the same fix: RED `expected [ …(5) ] to deeply equal [ …(6) ]` → fixture line 12 → GREEN; PROVE: stripping `/\/\*.*?\*\//g` before matching fails the fixture test (line 12 missing). Its LOW 2 (comment cases live only in a `.txt` file, so an extension-specific comment filter passes) is left below threshold: the `.txt` extension is ADR-8's choice.
+- Wave 1 ship: GO (fallback reviewer; verify exit 0, 21 files, 657 tests, @smoke 2). Commits: cabcab6, b39e65a, c11ff91 (task 1 comment cases); merges b63c024, 6f63a66.

@@ -20,18 +20,19 @@ tasks.md のタスク番号（サブタスクを持たない major タスクは 
 
 | Requirement | Design | Task | Test | Commit |
 |-------------|--------|------|------|--------|
-| REQ-001 | DES-3.1, DES-3.3, DES-3.4, DES-3.7 | T-2.1, T-2.2, T-2.4 | | |
-| REQ-002 | DES-3.3, DES-3.4, DES-3.7 | T-2.1, T-2.3 | | |
+| REQ-001 | DES-3.1, DES-3.3, DES-3.4, DES-3.7 | T-2.1, T-2.2, T-2.4 | extract-task.test.ts（1.2・1.4〜1.7）、extract-task-contract.test.ts（1.1・1.3・1.9） | b39e65a |
+| REQ-002 | DES-3.3, DES-3.4, DES-3.7 | T-2.1, T-2.3 | extract-task.test.ts（2.1〜2.3）、extract-task-contract.test.ts（2.9） | b39e65a |
 | REQ-003 | DES-3.1, DES-3.3, DES-3.4, DES-3.7 | T-2.3, T-2.4 | | |
 | REQ-004 | DES-3.4, DES-3.7 | T-2.2 | | |
-| REQ-005 | DES-3.3, DES-3.4, DES-3.5, DES-3.7 | T-1, T-2.1 | | |
+| REQ-005 | DES-3.3, DES-3.4, DES-3.5, DES-3.7 | T-1, T-2.1 | forbidden-apis.test.ts（5.1〜5.3）、extract-task-contract.test.ts（5.5 の `Output.object`） | cabcab6, c11ff91, b39e65a |
 | REQ-006 | DES-3.2, DES-3.6, DES-3.7, DES-3.9 | T-3, T-4, T-5 | | |
-| REQ-007 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.7, DES-3.9 | T-1, T-2.1, T-2.2, T-2.3, T-2.4, T-3, T-4, T-8.1, T-8.2 | | |
+| REQ-007 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.7, DES-3.9 | T-1, T-2.1, T-2.2, T-2.3, T-2.4, T-3, T-4, T-8.1, T-8.2 | forbidden-apis.test.ts、extract-task.test.ts、extract-task-contract.test.ts（7.1・7.2・7.6・7.8 の一部。残りは波 2 以降） | cabcab6, c11ff91, b39e65a |
 | REQ-008 | DES-3.8 | T-6 | | |
 | REQ-009 | DES-3.2, DES-3.6, DES-3.7, DES-3.9 | T-3, T-5, T-7.1, T-7.2, T-8.2 | | |
 
 ## Gaps
 
+- 進捗（2026-11-29）: 波 1（タスク 1、2.1）の分だけ Test と Commit を埋めた。ほかの行は、そのタスクが ship されたときに埋める。空の欄は欠落ではなく未着手である。
 - None（受け入れ基準 66 件がすべて 1 つ以上のタスクの `_Requirements:_` にある。どの要件にも結びつかないタスクはない）。
 - 注記: 8.2〜8.4・8.6（解説の散文）と 9.5・9.6（統治文書）は自動テストを持たず、レビューで確かめる（plan.md
   「Requirements Traceability」）。6.1・6.4・6.5 は手動の確認（タスク 5、research.md R-1）で確かめる。

@@ -131,8 +131,7 @@
 ### Implementation Notes
 
 - RED: クリーンな fixture で (a) が `expected [] to deeply equal [ { …(3) }, { …(3) } ]`（ENOENT ではない）。GREEN: `pnpm exec vitest run tests/unit/forbidden-apis.test.ts`（4 件、最も遅い 1 件 4〜5 ms）。PROVE: `tests/fixtures/` の除外を外すと (b) が `…uses-forbidden-api.txt:5 generateObject` で、`src/` を除くと (d) が落ちる。コミット `cabcab6`（統合 `b63c024`）。
-
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- ship のレビュー（wave 1、MEDIUM）: fixture の名前がコードの行にしかなく、「コメントの中も一致する」が確かめられていなかった。fixture に行コメント・行末のコメント・JSDoc の 3 行（7、8、10 行目）を足した。RED `expected [ { …(3) }, { …(3) } ] to deeply equal [ …(5) ]`。PROVE: コメントを読み飛ばす走査で 7・8・10 行が抜けて落ちる（直す前は同じ変異が緑）。再レビューの LOW を受け、1 行の中の `/* … */`（12 行目）も足した。
 
 ---
 
@@ -274,8 +273,7 @@ plan「Interfaces / Contracts」の `src/lib/ai/extract-task.ts` の宣言が公
 ### Implementation Notes
 
 - 2.1: RED は 2 ファイルとも `Cannot find package '@/lib/ai/extract-task'`。GREEN 25 件（最も遅いモックだけの 1 件 17 ms、子プロセス 250 ms）。変異 19 件で PROVE。生き残り `z.strictObject` → `z.object`（2.6）は (a): タスク 2.3 の余分なキーのテストで閉じる（Zod は `z.object` にも `additionalProperties: false` を出すので 1.4 では捕まらない）。コミット `b39e65a`（統合 `6f63a66`）。
-
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. --><!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- 2.1 の生き残り（ship のレビューの LOW で追加）: `.regex(/\S/)` を外す（2.7）、`z.iso.date()` → `z.string()`（2.8）、`maxRetries ?? 0`（1.8）も 2.1 のテストでは生き残る。(a) タスク 2.3（2.7・2.8）と 2.4（1.8）のテストで閉じ、タスク 8.1 の変異の一覧で確かめる。<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
 
 ---
 
