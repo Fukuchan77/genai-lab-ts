@@ -7,7 +7,7 @@ skills one stage at a time, from LLM calls up to tool calling with approval. It 
 on-ramp to `from-genai-to-agentic-ai`. Every test must pass deterministically without API
 keys or network access.
 
-## Current state (2026-11-27)
+## Current state (2026-11-29)
 
 Stage 1 ([spec 001](specs/001-dev-environment-and-gates/spec.md), development environment
 and gates) is complete. Its PR (#2) was merged into `main` on 2026-11-25, and the required
@@ -16,15 +16,27 @@ CI check `verify` is enforced by the `protect-main` ruleset. The Node 27 lane
 recorded in [docs/node27/2026-11-23-initial-lane.md](docs/node27/2026-11-23-initial-lane.md).
 Stage 1 brings the foundation: the toolchain and dependency pins (`mise.toml`,
 `mise.node27.toml`, `package.json`, `pnpm-lock.yaml`), the git hooks (`lefthook.yml`), the
-CI workflows, a placeholder page, the model ID allowlist, the gate scripts in `scripts/`,
-and tests that check the gates themselves.
+CI workflows, a placeholder home page (stage 3 replaced it with the chat screen), the model ID
+allowlist, the gate scripts in `scripts/`, and tests that check the gates themselves.
 
-Stage 2 ([spec 002](specs/002-llm-call-basics/spec.md), LLM call basics) is implemented on the
-branch `feat/llm-call-basics` and is not merged yet; no pull request exists at the time of writing. It
-adds `callModel` (`src/lib/ai/basics.ts`: one `generateText` call with an injected model, five settings,
-a two-field usage, and failures normalised to `CallFailedError`), the manual `mise run hello` script
-(`scripts/hello.ts`, which needs a local Ollama), and mock-model acceptance tests. Stages 3 and later add the
-rest of the AI code. The commands below are the tasks that `mise tasks ls` lists.
+Stage 2 ([spec 002](specs/002-llm-call-basics/spec.md), LLM call basics) is complete. Its PR (#10)
+was merged into `main` on 2026-11-28 (merge commit `30a0785`). It added `callModel`
+(`src/lib/ai/basics.ts`: one `generateText` call with an injected model, five settings, a two-field
+usage, and failures normalised to `CallFailedError`), the manual `mise run hello` script
+(`scripts/hello.ts`, which needs a local Ollama), and mock-model acceptance tests.
+
+Stage 3 ([spec 003](specs/003-streaming-ui/spec.md), streaming UI) is implemented on the branch
+`feat/003-streaming-ui` and is not merged yet; no pull request exists at the time of writing. It adds a
+chat screen that shows the reply while it is generated. `POST /api/chat` (`src/app/api/chat/route.ts`)
+hands the request and the Ollama model to `handleChatRequest` (`src/lib/ai/chat.ts`), which checks the
+body with `parseChatRequest` (`src/lib/ai/chat-request.ts`: strict Zod, a fixed 400 code for a bad body)
+and streams the answer with `streamChat` as a UI message stream. `src/lib/ai/ollama.ts` is the one place
+that defines the Ollama address and model. `src/app/page.tsx` is a Server Component that renders
+`src/app/chat.tsx`, the one `"use client"` file, which calls `useChat` from `@ai-sdk/react`. Styling is
+Tailwind CSS v4 through `@tailwindcss/turbopack`. Stage 3 also adds the tasks `mise run dev` and
+`mise run e2e:all` (the CI `verify` job runs the latter), unit tests with mock models, and E2E tests that
+mock `/api/chat`. Stages 4 and later add the rest of the AI code. The commands below are the tasks that
+`mise tasks ls` lists.
 
 ## Sources of truth
 
@@ -52,11 +64,13 @@ mise-managed tools from `PATH`, so mise must be active in the shell.
 | Secret scan of the history reachable from `HEAD` (gitleaks, values redacted) | `mise run check:secrets` |
 | Unit tests (Vitest) | `mise run test` |
 | E2E smoke tests (Playwright, `@smoke` only) | `mise run e2e` |
+| All E2E specs, `@smoke` included (Playwright; the CI `verify` job runs it, `verify` and the pre-push hook do not) | `mise run e2e:all` |
 | Dependency update candidates (writes nothing; exits 1 when there are candidates) | `mise run outdated` |
 | Print runtime versions (for records, not pass/fail) | `mise run runtime` |
 | First setup after cloning: frozen install, test browser, git hooks | `mise run setup` |
 | Single unit test file / test name | `pnpm exec vitest run tests/unit/<subject>.test.ts` / `pnpm exec vitest run -t "<name>"` |
 | Call the local Ollama model once and print the reply and usage (needs Ollama; not part of `verify`) | `mise run hello` |
+| Start the development server at http://localhost:3000 (the chat route needs a local Ollama; not part of `verify`) | `mise run dev` |
 | Node 27 alpha lane | `MISE_ENV=node27 mise install`, then `MISE_ENV=node27 mise run verify` |
 
 `mise run verify` runs its steps one after another and stops at the first failure:
@@ -66,8 +80,12 @@ enable `passWithNoTests`. Unmocked network access fails the test.
 
 Checks that need the network are not in `verify`; they live in `mise run security`. Both
 sets still run before code lands: the pre-push hook runs `security` together with
-`verify`'s unit and E2E tests, and the required CI job runs all of `verify` and then
-`security`, so the split removes no check.
+`verify`'s unit and E2E smoke tests, and the required CI job runs all of `verify`, then
+`security`, then `e2e:all`, so the split removes no check.
+
+`mise run e2e:all` runs every spec under `tests/e2e/`, not only `@smoke`. Only the CI `verify`
+job runs it, so `verify` and the pre-push hook stay small. Playwright starts its own server on port
+3100 and never reuses the one that `mise run dev` starts on port 3000.
 
 ### Git hooks (lefthook)
 
@@ -85,7 +103,7 @@ fails instead of passing.
 ### CI (GitHub Actions)
 
 - `ci.yml`, job `verify` (required): `mise run runtime`, `mise run verify`,
-  `mise run security`, then fails if tracked files changed.
+  `mise run security`, `mise run e2e:all`, then fails if tracked files changed.
 - `ci.yml`, job `verify-node27` (informational, `continue-on-error`, also weekly):
   `mise run verify` with `MISE_ENV=node27`.
 - `security-daily.yml`: `mise run security` every day.
@@ -98,17 +116,27 @@ and record the skip in the PR body.
 
 One Next.js App Router app. UI and route handlers live in `src/app/`. Server-side AI
 logic lives in `src/lib/ai/`, one concept per file. `app` may import `lib`; `lib` never
-imports `app`. Gate scripts live in `scripts/`. As of stage 2, `src/` holds the
-placeholder page (`src/app/layout.tsx`, `src/app/page.tsx`), `src/lib/ai/model-allowlist.ts`, and
-`src/lib/ai/basics.ts`. `scripts/hello.ts` is the one script that calls a real model; it is run by hand and
-never by `verify`, the hooks, or CI.
+imports `app`. Gate scripts live in `scripts/`. As of stage 3, `src/` holds:
+
+- `src/app/layout.tsx`, `src/app/page.tsx` (Server Components; the page renders `<Chat />`), and
+  `src/app/globals.css` (Tailwind CSS v4).
+- `src/app/chat.tsx`: the chat screen, and the only file with `"use client"`. It calls `useChat` and
+  imports no server-only module.
+- `src/app/api/chat/route.ts`: `POST /api/chat`. It hands the request and `createOllamaModel()` to
+  `handleChatRequest` and does nothing else.
+- `src/lib/ai/model-allowlist.ts`, `basics.ts` (`callModel`), `chat.ts` (`streamChat`,
+  `handleChatRequest`), `chat-request.ts` (`parseChatRequest`), and `ollama.ts`.
+
+`scripts/hello.ts` and the chat route (under `mise run dev`) are the only code that calls a real model;
+they run by hand and never under `verify`, the hooks, or CI.
 
 Several concepts have exactly one place where they are defined, and a check enforces it.
-Only the first row exists today; the other rows are planned and arrive with their stage:
+The first two rows exist today; the other rows are planned and arrive with their stage:
 
 | Concept | Defined only in | Enforced by | Status |
 | --- | --- | --- | --- |
 | Model IDs | `src/lib/ai/model-allowlist.ts` | `check:model-ids` (test fixtures excepted) | in place (stage 1) |
+| Ollama address and model object (`OLLAMA_BASE_URL`, `OLLAMA_MODEL_ID`, `createOllamaModel`) | `src/lib/ai/ollama.ts` | `tests/unit/chat-contract.test.ts` scan: `createOpenAICompatible(` and `11434` appear in no other file under `src/`, `scripts/`, `tests/` (fixtures excepted) | in place (stage 3) |
 | Provider/model selection (`AI_PROVIDER`, `AI_MODEL`) | `src/lib/ai/model.ts` | Zod validation at startup | planned (stage 6) |
 | Agent construction | `createGuardedAgent` in `src/lib/ai/agent.ts` | repo scan rejecting other `new ToolLoopAgent` | planned (stage 5) |
 | Input limits and rate limiting | `src/lib/ai/limits.ts` | 400 / 413 / 429 tests | planned (stage 8) |
@@ -117,9 +145,14 @@ Tests live in `tests/unit/` (Vitest) and `tests/e2e/` (Playwright). Never put te
 to the sources. E2E tests import `test` and `expect` from `tests/e2e/fixtures.ts`, whose
 network guard fails a test that requests another origin. Shared test code lives in
 `tests/unit/setup/` (network guard, zero-test reporter), `tests/unit/helpers/`, and
-`tests/fixtures/` (inputs for the gate self-checks). Planned from the stages that add AI
-code: unit tests use `ai/test` mock models, and E2E tests mock `/api/chat` as a UI message
-stream via `page.route`.
+`tests/fixtures/` (inputs for the gate self-checks). Unit tests that touch AI code use the
+`MockLanguageModelV4` of `ai/test`. E2E tests never reach the real chat route or a real model. They
+mock `/api/chat` as a UI message stream in one of two ways, both in `tests/e2e/helpers/chat-mock.ts`
+(constitution 1.1.1): `routeChat` answers each request at once through `page.route`, and
+`installStreamingChat` wraps the page's `fetch` before the page loads, so that a test pushes the reply
+piece by piece (`route.fulfill` returns a whole body at once). The network guard in
+`tests/e2e/fixtures.ts` also fails a test whose request reaches `/api/chat` on the app's own origin
+without a mock.
 
 ### Stage layout
 
@@ -162,7 +195,8 @@ verification notes go to `docs/node27/YYYY-MM-DD-<topic>.md`.
 - TypeScript `strict`, no `any`, no unjustified type assertions. Biome is the only
   lint/format config.
 - React Server Components by default. Use `"use client"` only on interactive leaf
-  components. Modules that read API keys or call AI import `server-only`.
+  components (`src/app/chat.tsx` is the only one; `tests/unit/repo-policy.test.ts` checks it).
+  Modules that read API keys or call AI import `server-only`.
 - Do not log raw prompts, tool argument values, or secrets.
 
 ## Scope and dependencies
@@ -178,6 +212,10 @@ verification notes go to `docs/node27/YYYY-MM-DD-<topic>.md`.
   `canary`, or `beta` tags or ranges. Pins are snapshots that get raised on security
   fixes and in the weekly update; do not hard-code version numbers in tests or docs
   checks.
+- Raise `ai` and `@ai-sdk/react` in the same update: each `@ai-sdk/react` release depends on one exact
+  `ai` version, so raising only one leaves them mismatched (ADR-1 in
+  [specs/003-streaming-ui/research.md](specs/003-streaming-ui/research.md)). The pairing is the output of
+  `pnpm view @ai-sdk/react@<version> dependencies.ai`.
 - Base claims about library APIs, versions, and model IDs on official docs plus an actual
   install and run, and record the evidence in the stage's `research.md`. AI SDK 7,
   TypeScript 7.1 beta, and Next.js canary often differ from what older write-ups say.

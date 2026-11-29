@@ -67,8 +67,9 @@ describe("gate self-check: Playwright", { timeout: 120_000 }, () => {
     const listed = runNested([...base, "--list"]);
     expectGateSuccess(listed);
     const listing = `${listed.stdout}${listed.stderr}`;
-    expect(listing).toContain("placeholder.smoke.spec.ts");
+    expect(listing).toContain("chat-streaming.smoke.spec.ts");
     expect(listing).toContain("network-guard.smoke.spec.ts");
+    expect(listing).not.toContain("placeholder.smoke.spec.ts");
     // pre-push runs these; the budget is one or two smoke tests (plan D5).
     expect(listing).toMatch(/Total: 2 tests in 2 files/);
   });
@@ -83,5 +84,91 @@ describe("gate self-check: Playwright", { timeout: 120_000 }, () => {
 
     const clean = runNested([...argv, "tests/fixtures/gate/e2e/no-external-request.fixture.ts"]);
     expectGateSuccess(clean);
+  });
+});
+
+/**
+ * The pathnames a fixture's loopback server received, from the line the fixture prints. `label` is
+ * the text before the colon: `server-received-paths`, or `server-received-paths-below` for the test
+ * that requests a path below `/api/chat`.
+ */
+function serverReceivedPaths(
+  result: CommandResult,
+  label = "server-received-paths",
+): readonly string[] {
+  const output = `${result.stdout}${result.stderr}`;
+  const match = new RegExp(`^${label}: (\\[.*\\])$`, "m").exec(output);
+  expect(match, `the fixture printed no ${label} line:\n${output}`).not.toBeNull();
+  const parsed: unknown = JSON.parse(match?.[1] ?? "null");
+  expect(Array.isArray(parsed) && parsed.every((path) => typeof path === "string")).toBe(true);
+  return parsed as string[];
+}
+
+// The guard also fails a test that reaches the SAME origin's /api/chat without a mock (spec 003, 7.7,
+// 8.3, 8.8; plan ADR-11). The fixture serves its own loopback origin as `baseURL`, opens `/`, then
+// POSTs to `/api/chat?token=...` with a body. One nested run feeds (f-1) to (f-3).
+describe("gate self-check: unmocked /api/chat", { timeout: 120_000 }, () => {
+  const FIXTURE_CONFIG = "tests/fixtures/gate/e2e/playwright.fixture.config.ts";
+
+  let cached: CommandResult | undefined;
+  function unmockedChatRun(): CommandResult {
+    cached ??= runNested([
+      ...editArgv(taskArgv("e2e"), { config: FIXTURE_CONFIG }),
+      "tests/fixtures/gate/e2e/unmocked-chat.fixture.ts",
+    ]);
+    return cached;
+  }
+
+  it("(f-1) fails the test in teardown and names the /api/chat violation, never the query or the body", () => {
+    const result = unmockedChatRun();
+    expectGateFailure(result, {
+      output: /the test requested \/api\/chat 1 time\(s\) on the app origin without a mock\./,
+    });
+    const output = `${result.stdout}${result.stderr}`;
+    expect(output).not.toContain("not-a-secret");
+    // same origin only: no external origin is named
+    expect(output).not.toContain("external origin(s)");
+  });
+
+  it("(f-2) aborts the request before it leaves the browser: the server receives no /api/chat", () => {
+    expect(serverReceivedPaths(unmockedChatRun())).not.toContain("/api/chat");
+  });
+
+  it("(f-3) lets another path of the same origin through: the server receives /", () => {
+    expect(serverReceivedPaths(unmockedChatRun())).toContain("/");
+  });
+
+  it("(f-5) aborts a request to a path below /api/chat too: the guard matches by path prefix (ADR-11)", () => {
+    const result = unmockedChatRun();
+    // Each of the fixture's two tests posts once and is named once, so the failure shows up twice.
+    const output = `${result.stdout}${result.stderr}`;
+    expect(
+      output.match(/the test requested \/api\/chat 1 time\(s\) on the app origin/g),
+    ).toHaveLength(2);
+    const received = serverReceivedPaths(result, "server-received-paths-below");
+    expect(received).not.toContain("/api/chat/below");
+    expect(received).toContain("/");
+  });
+});
+
+// The other side of (f): a same-origin /api/chat that `page.route` answers is served before the
+// guard's context-level route, so the guard neither flags it nor aborts it, and the real loopback
+// server never sees it (spec 003, 8.3: the E2E mock path must stay usable).
+describe("gate self-check: mocked /api/chat", { timeout: 120_000 }, () => {
+  it("(f-4) passes when page.route answers /api/chat, and the server receives no /api/chat", () => {
+    const result = runNested([
+      ...editArgv(taskArgv("e2e"), {
+        config: "tests/fixtures/gate/e2e/playwright.fixture.config.ts",
+      }),
+      "tests/fixtures/gate/e2e/mocked-chat.fixture.ts",
+    ]);
+    // exit 0: neither the test body nor the guard's teardown failed
+    expectGateSuccess(result);
+    const output = `${result.stdout}${result.stderr}`;
+    expect(output).not.toContain("without a mock");
+    const paths = serverReceivedPaths(result);
+    // `/` proves the server was reachable and recorded requests; /api/chat must be absent
+    expect(paths).toContain("/");
+    expect(paths).not.toContain("/api/chat");
   });
 });

@@ -100,6 +100,33 @@ function git(args: readonly string[]) {
 // Child processes run mise, git and tsc (spec 001, C6).
 describe("repo policy", { timeout: 120_000 }, () => {
   describe("versions and supply chain", () => {
+    /** The dependency names declared before stage 3 (spec 002). Stage 3 adds only the names in plan C1. */
+    const STAGE2_DEPENDENCIES = [
+      "@ai-sdk/openai-compatible",
+      "ai",
+      "next",
+      "react",
+      "react-dom",
+      "server-only",
+      "zod",
+    ];
+    const STAGE2_DEV_DEPENDENCIES = [
+      "@biomejs/biome",
+      "@playwright/test",
+      "@types/node",
+      "@types/react",
+      "@types/react-dom",
+      "typescript",
+      "vitest",
+    ];
+
+    /** The sorted names of one dependency field of package.json. */
+    function dependencyNames(field: "dependencies" | "devDependencies"): string[] {
+      const deps = readJson("package.json")[field];
+      if (!isRecord(deps)) throw new Error(`package.json: "${field}" is missing`);
+      return Object.keys(deps).sort();
+    }
+
     it("pins every dependency in package.json to an exact version (1.2)", () => {
       const pkg = readJson("package.json");
       for (const field of ["dependencies", "devDependencies"]) {
@@ -109,6 +136,32 @@ describe("repo policy", { timeout: 120_000 }, () => {
           expect(version, `${field}.${name}`).toMatch(EXACT_VERSION);
         }
       }
+    });
+
+    it("declares exactly the stage 2 dependencies plus the three that stage 3 adds (10.2)", () => {
+      expect(dependencyNames("dependencies")).toEqual(
+        [...STAGE2_DEPENDENCIES, "@ai-sdk/react"].sort(),
+      );
+      expect(dependencyNames("devDependencies")).toEqual(
+        [...STAGE2_DEV_DEPENDENCIES, "tailwindcss", "@tailwindcss/turbopack"].sort(),
+      );
+    });
+
+    it("declares no shadcn/ui package or component package (10.4)", () => {
+      // Names that shadcn/ui and its components depend on (spec 003 10.4, plan ADR-1). A name matches by
+      // exact spelling, or by the @radix-ui/ scope.
+      const banned = [
+        "shadcn",
+        "class-variance-authority",
+        "tailwind-merge",
+        "clsx",
+        "lucide-react",
+      ];
+      const names = [...dependencyNames("dependencies"), ...dependencyNames("devDependencies")];
+      const offenders = names.filter(
+        (name) => banned.includes(name) || name.startsWith("@radix-ui/"),
+      );
+      expect(offenders).toEqual([]);
     });
 
     it("pins the five tools in mise.toml to exact versions (1.1)", () => {
@@ -383,17 +436,44 @@ describe("repo policy", { timeout: 120_000 }, () => {
     });
   });
 
-  describe("placeholder page", () => {
+  describe("chat page (stage 3)", () => {
     const pages = ["src/app/page.tsx", "src/app/layout.tsx"];
+    const CLIENT_DIRECTIVE = /^\s*["']use client["']/m;
 
-    it.each(pages)("%s is a Server Component with no client directive (9.2)", (path) => {
-      expect(readText(path)).not.toMatch(/^\s*["']use client["']/m);
+    /** Source files under src/, listed by git so that ignored build output is skipped. */
+    function sourceFiles(): string[] {
+      const result = git([
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
+        "--",
+        "src",
+      ]);
+      expectGateSuccess(result);
+      return result.stdout.split("\0").filter((file) => /\.[cm]?[jt]sx?$/.test(file));
+    }
+
+    it.each(pages)("%s is a Server Component with no client directive (3.8, 9.2)", (path) => {
+      expect(readText(path)).not.toMatch(CLIENT_DIRECTIVE);
     });
 
     it.each(pages)("%s does not call AI or read the environment (9.1)", (path) => {
       const source = readText(path);
       expect(source).not.toContain("process.env");
       expect(source).not.toMatch(/from\s+["'](ai|@ai-sdk\/[^"']*)["']/);
+    });
+
+    it("renders the chat screen as a child of the page, in the Server Component (3.8)", () => {
+      expect(readText("src/app/page.tsx")).toContain("<Chat />");
+    });
+
+    it('has "use client" in src/app/chat.tsx and in no other file under src/ (3.8)', () => {
+      const files = sourceFiles();
+      expect(files, "git must list the source files").toContain("src/app/chat.tsx");
+      const withDirective = files.filter((file) => CLIENT_DIRECTIVE.test(readText(file)));
+      expect(withDirective).toEqual(["src/app/chat.tsx"]);
     });
   });
 
