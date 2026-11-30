@@ -1,4 +1,6 @@
 import { MockLanguageModelV4 } from "ai/test";
+import type { Task } from "@/lib/ai/extract-task";
+import { createTaskStore, type StoredTask, type TaskStore } from "@/lib/ai/task-store";
 
 /**
  * Mock models for the agent tests (spec 005, plan C6). The agent talks to the model once per step, so a mock
@@ -72,6 +74,16 @@ export function toolCallsReply(
   };
 }
 
+/** The model writes some text and then calls these tools: the text is a raw reply that is not the final answer. */
+export function textAndToolCallsReply(
+  text: string,
+  calls: readonly MockToolCall[],
+  usage: MockUsage = DEFAULT_USAGE,
+): MockReply {
+  const callsReply = toolCallsReply(calls, usage);
+  return { ...callsReply, content: [{ type: "text", text }, ...callsReply.content] };
+}
+
 /**
  * A model that gives these replies in order, one per generation request. A request after the last reply fails
  * with a message that names it, so a loop that runs longer than the test expects is visible.
@@ -109,4 +121,79 @@ export function listTasksEveryStep(usage: MockUsage = DEFAULT_USAGE): MockLangua
   return repeatingModel((requestNumber) =>
     toolCallsReply([toolCall(`call-${requestNumber}`, "listTasks")], usage),
   );
+}
+
+/** One generation request that a mock model recorded (`doGenerateCalls[n]`). */
+export type RecordedCall = MockLanguageModelV4["doGenerateCalls"][number];
+
+/** A tool as a generation request offers it to the model: a name and a JSON schema for the input. */
+export type OfferedTool = Extract<NonNullable<RecordedCall["tools"]>[number], { type: "function" }>;
+
+/** Every function tool that a generation request offered to the model, in the order it was offered. */
+export function offeredTools(call: RecordedCall): OfferedTool[] {
+  return (call.tools ?? []).flatMap((offered) => (offered.type === "function" ? [offered] : []));
+}
+
+/** Every tool result in the `tool` messages of a generation request, in order, as the model received it. */
+export function receivedToolResults(call: RecordedCall) {
+  return call.prompt.flatMap((message) =>
+    message.role === "tool"
+      ? message.content.flatMap((part) =>
+          part.type === "tool-result"
+            ? [{ toolCallId: part.toolCallId, toolName: part.toolName, output: part.output }]
+            : [],
+        )
+      : [],
+  );
+}
+
+/** The roles of the messages of a generation request whose JSON text contains `needle`, in order. */
+export function rolesContaining(call: RecordedCall, needle: string): string[] {
+  return call.prompt
+    .filter((message) => JSON.stringify(message).includes(needle))
+    .map((message) => message.role);
+}
+
+/**
+ * A model whose reply depends on what it was sent: `reply` gets the recorded generation request (its prompt
+ * and tools) and the 1-based number of the request. Use it for a scenario in which the model reacts to a tool
+ * result, so that the test also proves that the result reached the model.
+ */
+export function reactiveModel(
+  reply: (call: RecordedCall, requestNumber: number) => MockReply,
+): MockLanguageModelV4 {
+  let requests = 0;
+  return new MockLanguageModelV4({
+    doGenerate: async (call) => {
+      requests += 1;
+      return reply(call, requests);
+    },
+  });
+}
+
+/** A task store that counts its calls. `contents()` reads the tasks without being counted. */
+export interface RecordingStore {
+  readonly store: TaskStore;
+  readonly calls: { list: number; add: number; remove: number };
+  readonly contents: () => readonly StoredTask[];
+}
+
+export function recordingStore(initial: readonly Task[] = []): RecordingStore {
+  const inner = createTaskStore(initial);
+  const calls = { list: 0, add: 0, remove: 0 };
+  const store: TaskStore = {
+    list() {
+      calls.list += 1;
+      return inner.list();
+    },
+    add(task) {
+      calls.add += 1;
+      return inner.add(task);
+    },
+    remove(id) {
+      calls.remove += 1;
+      return inner.remove(id);
+    },
+  };
+  return { store, calls, contents: () => inner.list() };
 }
