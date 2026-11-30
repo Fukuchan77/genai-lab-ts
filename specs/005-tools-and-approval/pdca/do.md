@@ -18,3 +18,24 @@
 
 ### Integration (wave 1)
 - Post-merge `mise run verify`: exit 0, 23 files / 841 tests, E2E @smoke 2 passed
+
+## Wave 2 (fleet, 2026-11-30)
+
+### Task 1.2 — 段 5 の走査テストと fixture
+- Commit: f57d460 `test(ai): add agent-scan tests and fixture for stage 5 forbidden patterns` (merged via d65d80f)
+- RED: fixture without pattern words → 3 fixture tests fail on array mismatch (`expected [] to deeply equal [...]`), not a read error
+- GREEN: `tests/unit/agent-scans.test.ts` (10 tests), fixture `uses-forbidden-agent-code.txt` (25 lines, `.txt`)
+- PROVE: dropping the `tests/fixtures/` exclusion → 6 tests fail listing fixture lines; removing each `\b` → the fixture test fails on the control line (5 variants)
+- Gate: check, typecheck, model-ids, secrets, test (851 tests) green
+
+### Task 3.1 — 生成関数の型・上限の検証・契約
+- Commit: 97a7d15 `feat(ai): add guarded agent types, limits and config validation` (merged via 815e490)
+- RED: `Cannot find package '@/lib/ai/agent'` in both new test files
+- GREEN: `src/lib/ai/agent.ts`, `tests/unit/helpers/agent-mock.ts`, `agent-contract.test.ts` (26), `agent-stop.test.ts` (61)
+- PROVE: `Exact` removed → TS2578 unused `@ts-expect-error`; second agent construction → count 2 ≠ 1; ceiling `>` → `>=` → 6 failures; 22 breaks and 3 controls, no break survived
+- Gate: `mise run verify` green in the worktree
+- Note for 3.4: tighten the import-set check from subset to equality with the six modules
+
+### Integration (wave 2)
+- Post-merge `mise run verify`: exit 0, 26 files / 938 tests, E2E @smoke 2 passed
+

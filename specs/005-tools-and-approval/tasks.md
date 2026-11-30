@@ -117,7 +117,7 @@ _Traces:_ REQ-007, REQ-008, REQ-010, DES-3.4, DES-3.6
   _Depends:_ none
   _Requirements:_ 8.3, 8.6
   _Traces:_ REQ-008, DES-3.4
-- [ ] 1.2 (P) 段 5 の走査テストと fixture を書く（`agent.ts` の外の `new ToolLoopAgent`、`eval(`、`new Function`）
+- [x] 1.2 (P) 段 5 の走査テストと fixture を書く（`agent.ts` の外の `new ToolLoopAgent`、`eval(`、`new Function`）
   - 決定（plan C4、ADR-9）: パターンは `\bnew\s+ToolLoopAgent\b`、`\beval\s*\(`、`\bnew\s+Function\b`。対象は `src/`・
     `scripts/`・`tests/` の拡張子を問わないすべてのファイルで、`tests/unit/agent-scans.test.ts` 自身と `tests/fixtures/` を
     除く。`new ToolLoopAgent` だけは `src/lib/ai/agent.ts` も除く。`agent.ts` にちょうど 1 件あること（8.5）は、`agent.ts` を作る
@@ -172,7 +172,7 @@ _Depends:_ 1.1, 2
 _Requirements:_ 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.8, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 7.1, 7.2, 8.5, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 12.1
 _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-010, REQ-012, DES-3.2, DES-3.3, DES-3.4, DES-3.6
 
-- [ ] 3.1 (P) 生成関数の型・上限の検証・契約を、契約テストと上限のテストを先に書いて作る
+- [x] 3.1 (P) 生成関数の型・上限の検証・契約を、契約テストと上限のテストを先に書いて作る
   - 決定（plan C3、ADR-1、ADR-8、「Interfaces / Contracts」）: `STOP_REASONS`、`StopReason`、`AgentLimits`、
     `DEFAULT_AGENT_LIMITS`（`maxSteps` 8、`maxTotalTokens` 20 000、`timeoutMs` 120 000）、`AGENT_LIMIT_CEILINGS`（20、100 000、
     300 000）、`GuardedAgentOptions`（`model`・`store`・`limits?`）、`Exact<T, Shape> = T & Record<Exclude<keyof T, keyof Shape>, never>`
