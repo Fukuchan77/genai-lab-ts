@@ -1,6 +1,12 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  describeFindings,
+  type Finding,
+  findPattern,
+  listFiles,
+  scannedFiles,
+} from "./helpers/repo-scan.ts";
 
 /**
  * Scan for the two forbidden structured-output APIs (spec 004, requirement 5, plan C5, ADR-8). Structured
@@ -27,39 +33,8 @@ const EXCLUDED_PREFIXES = ["tests/fixtures/"] as const;
 // Whole words only: `generateObjectively` is not the API. The `g` flag finds every name on a line.
 const FORBIDDEN_API_PATTERN = /\b(generateObject|streamObject)\b/g;
 
-interface Finding {
-  readonly path: string;
-  readonly line: number;
-  readonly name: string;
-}
-
-/** Every file under `directories`, as a path relative to `root` with `/` separators, in a stable order. */
-function listFiles(root: string, directories: readonly string[]): string[] {
-  const files: string[] = [];
-  for (const directory of directories) {
-    for (const entry of readdirSync(join(root, directory), {
-      recursive: true,
-      withFileTypes: true,
-    })) {
-      if (!entry.isFile()) continue;
-      files.push(relative(root, join(entry.parentPath, entry.name)).split(sep).join("/"));
-    }
-  }
-  return files.sort();
-}
-
-/** The files the scan reads: everything under `directories` except the excluded paths and prefixes. */
-function scannedFiles(
-  root: string,
-  directories: readonly string[],
-  excludedPaths: readonly string[],
-  excludedPrefixes: readonly string[],
-): string[] {
-  return listFiles(root, directories).filter(
-    (file) =>
-      !excludedPaths.includes(file) && !excludedPrefixes.some((prefix) => file.startsWith(prefix)),
-  );
-}
+// The first line of the failure message; the helper adds one `path:line name` line per finding.
+const FAILURE_TITLE = "Forbidden API found (use Output.object instead):";
 
 /** Every use of a forbidden name in the scanned files, with the file, the 1-based line and the name. */
 function findForbiddenApis(
@@ -68,22 +43,11 @@ function findForbiddenApis(
   excludedPaths: readonly string[],
   excludedPrefixes: readonly string[],
 ): readonly Finding[] {
-  const findings: Finding[] = [];
-  for (const path of scannedFiles(root, directories, excludedPaths, excludedPrefixes)) {
-    const lines = readFileSync(join(root, path), "utf8").split("\n");
-    lines.forEach((text, index) => {
-      for (const match of text.matchAll(FORBIDDEN_API_PATTERN)) {
-        findings.push({ path, line: index + 1, name: match[1] ?? match[0] });
-      }
-    });
-  }
-  return findings;
-}
-
-/** The failure message for a non-empty scan: one `path:line name` per finding. */
-function describeFindings(findings: readonly Finding[]): string {
-  const lines = findings.map(({ path, line, name }) => `${path}:${line} ${name}`);
-  return `Forbidden API found (use Output.object instead):\n${lines.join("\n")}`;
+  return findPattern(
+    root,
+    scannedFiles(root, directories, excludedPaths, excludedPrefixes),
+    FORBIDDEN_API_PATTERN,
+  );
 }
 
 // The fixture is the control: the same scan, pointed at it, must find what it holds (5.3). Its lines are
@@ -117,11 +81,11 @@ describe("the repository code names no forbidden API (5.1, 5.2)", { timeout: 100
       EXCLUDED_PATHS,
       EXCLUDED_PREFIXES,
     );
-    expect(findings, describeFindings(findings)).toEqual([]);
+    expect(findings, describeFindings(FAILURE_TITLE, findings)).toEqual([]);
   });
 
   it("words the failure as one `path:line name` per finding", () => {
-    expect(describeFindings(FIXTURE_FINDINGS)).toBe(
+    expect(describeFindings(FAILURE_TITLE, FIXTURE_FINDINGS)).toBe(
       [
         "Forbidden API found (use Output.object instead):",
         `${FIXTURE_PATH}:5 generateObject`,
