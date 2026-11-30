@@ -63,3 +63,8 @@
 
 ### Integration (wave 3)
 - Post-merge `mise run verify`: exit 0, 28 files / 1020 tests, E2E @smoke 2 passed
+
+### Ship (wave 3)
+- Cross-family review: Codex (`.sdd/reviews/005-tools-and-approval-wave3-codex.md`), verdict APPROVE, no findings
+- Gate: `mise run verify` on the merged result, 28 files / 1020 tests, E2E @smoke 2 passed
+- Boundary: 3.2 touched only `agent.ts`, `agent-mock.ts`, `agent-approval.test.ts`; 4.1 touched only `scripts/agent-session.ts`, `agent-session.test.ts`
