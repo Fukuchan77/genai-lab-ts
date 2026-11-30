@@ -101,7 +101,7 @@ _Depends:_ none
 _Requirements:_ 7.3, 8.1, 8.2, 8.3, 8.4, 8.6, 10.1
 _Traces:_ REQ-007, REQ-008, REQ-010, DES-3.4, DES-3.6
 
-- [ ] 1.1 (P) 段 4 の走査関数を共有の補助へ移し、段 4 の走査テストを期待値を変えずに補助で動かす
+- [x] 1.1 (P) 段 4 の走査関数を共有の補助へ移し、段 4 の走査テストを期待値を変えずに補助で動かす
   - 決定（plan C4、ADR-9）: `tests/unit/helpers/repo-scan.ts` に `listFiles(root, directories)`、
     `scannedFiles(root, directories, excludedPaths, excludedPrefixes)`、`findPattern(root, files, pattern): readonly Finding[]`
     （`Finding` は `{ path: string; line: number; name: string }`、`pattern` は `g` フラグつきの正規表現で、`name` は最初の
@@ -144,7 +144,7 @@ _Traces:_ REQ-007, REQ-008, REQ-010, DES-3.4, DES-3.6
 
 ## 2. タスクストア
 
-- [ ] 2 (P) メモリのタスクストア `createTaskStore` を、ストア単体のテストを先に書いて作る
+- [x] 2 (P) メモリのタスクストア `createTaskStore` を、ストア単体のテストを先に書いて作る
   - 決定（plan C1、ADR-12、「Interfaces / Contracts」）: `StoredTask extends Task { readonly id: string }`、`TaskStore` は
     `list(): readonly StoredTask[]`、`add(task: Task): StoredTask`、`remove(id: string): StoredTask | undefined`。
     `createTaskStore(initial?: readonly Task[])`。ID は「`task-1`、`task-2` … の連番で、除いた ID は使い直さない」。`list()` は
