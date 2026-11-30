@@ -1,0 +1,145 @@
+// Stage 5: the approval round trip of the agent script, as a function that takes everything it touches as an
+// argument. `task-agent.ts` wires it to Ollama, the terminal and the console; the unit tests wire it to fakes
+// (spec 005, 9.1, 9.3, 9.4, 9.5, 9.7, 9.8, ADR-10).
+//
+// Only erasable syntax, and no runtime import at all: the types of the agent and the store come in through
+// `import type`, so this module loads neither the AI SDK nor a model.
+import type {
+  AgentFailure,
+  AgentStopped,
+  ApprovalDecision,
+  AwaitingApproval,
+  GuardedAgent,
+  PendingApproval,
+} from "../src/lib/ai/agent.ts";
+import type { StoredTask } from "../src/lib/ai/task-store.ts";
+
+/**
+ * The most times the run is resumed after a pause. Every run has its own limits, but nothing else bounds how
+ * often a model may ask for approval, so the loop here does (ADR-10).
+ */
+export const MAX_APPROVAL_ROUNDS = 5;
+
+/** Terminal control characters (C0, DEL and C1) move the cursor or draw over the screen, so they are never printed. */
+function plain(text: string): string {
+  return text.replace(/\p{Cc}/gu, "");
+}
+
+/** Only `y` and `yes` approve, in any case and with spaces around. Everything else, an empty line included, denies. */
+export function isApproval(answer: string): boolean {
+  return /^(?:y|yes)$/i.test(answer.trim());
+}
+
+/** What the person decides on: the tool name and the validated input, as one line without control characters. */
+export function describePending(pending: PendingApproval): string {
+  return plain(`${pending.toolName} ${JSON.stringify(pending.input)}`);
+}
+
+export interface AgentSessionDeps {
+  readonly agent: GuardedAgent;
+  readonly request: string;
+  /** The tasks in the store, read after the run ends (9.1). */
+  readonly listTasks: () => readonly StoredTask[];
+  /** `process.stdin.isTTY === true`. When false, nobody can be asked. */
+  readonly interactive: boolean;
+  /** Shows the question and returns the typed line. It is never called when `interactive` is false. */
+  readonly ask: (question: string) => Promise<string>;
+  /** One line of the standard output. */
+  readonly out: (line: string) => void;
+  /** One line of the standard error. */
+  readonly err: (line: string) => void;
+  /** The command that pulls the model, such as `ollama pull <id>`. Built by the caller from the allowlisted ID. */
+  readonly pullCommand: string;
+}
+
+/** The decision for every pending call: asked one by one in a terminal, otherwise all denied (9.3, 9.4). */
+async function decide(
+  deps: AgentSessionDeps,
+  previous: AwaitingApproval,
+): Promise<Record<string, ApprovalDecision>> {
+  const decisions = new Map<string, ApprovalDecision>();
+  if (!deps.interactive) {
+    for (const pending of previous.pending) {
+      decisions.set(pending.approvalId, "deny");
+    }
+    // Only the count is printed: the calls themselves stay out of the error output (9.8).
+    deps.err(
+      `Standard input is not a terminal: denied ${previous.pending.length} pending call(s) without asking.`,
+    );
+    return Object.fromEntries(decisions);
+  }
+  for (const pending of previous.pending) {
+    // One at a time: the person reads and answers each question before the next one is shown.
+    const answer = await deps.ask(`Approve ${describePending(pending)}? [y/N] `);
+    decisions.set(pending.approvalId, isApproval(answer) ? "approve" : "deny");
+  }
+  return Object.fromEntries(decisions);
+}
+
+/** How to recover from a failed model call. Only the reason, the attempts and the fixed commands are printed (9.7, 9.8). */
+function explainFailure(deps: AgentSessionDeps, failure: AgentFailure): void {
+  if (failure.statusCode === undefined) {
+    deps.err("Could not connect to Ollama.");
+    deps.err("Start it (open the Ollama app, or run `ollama serve`), then pull the model:");
+    deps.err(`  ${deps.pullCommand}`);
+    return;
+  }
+  if (failure.statusCode === 404) {
+    deps.err("Ollama is running, but the model is not pulled yet. Pull it:");
+    deps.err(`  ${deps.pullCommand}`);
+    return;
+  }
+  deps.err(`The model call failed: ${failure.reason} after ${failure.attempts} attempt(s).`);
+}
+
+/** The stop reason, the steps, the cumulative tokens and the final task list (9.1). The model's answer is not shown (9.8). */
+function printSummary(deps: AgentSessionDeps, stopped: AgentStopped): void {
+  const { inputTokens, outputTokens } = stopped.usage;
+  deps.out(`stopReason: ${stopped.stopReason}`);
+  deps.out(`steps: ${stopped.steps}`);
+  deps.out(`inputTokens: ${inputTokens}`);
+  deps.out(`outputTokens: ${outputTokens}`);
+  deps.out(`totalTokens: ${inputTokens + outputTokens}`);
+  const tasks = deps.listTasks();
+  if (tasks.length === 0) {
+    deps.out("tasks: none");
+    return;
+  }
+  deps.out("tasks:");
+  for (const task of tasks) {
+    deps.out(
+      plain(`  ${task.id}  ${task.priority}  ${task.dueDate ?? "no due date"}  ${task.title}`),
+    );
+  }
+}
+
+/**
+ * Runs `start`, then asks and `resume`s until the run stops, and resolves to the exit code: 0 when the run
+ * completed, 1 for any other stop reason and for more than `MAX_APPROVAL_ROUNDS` pauses (9.5, ADR-10).
+ * A rejection of the agent itself (a setting that is invalid) is not caught: it is not a stop.
+ */
+export async function runAgentSession(deps: AgentSessionDeps): Promise<0 | 1> {
+  let result = await deps.agent.start(deps.request);
+  let rounds = 0;
+  while (result.status === "awaiting-approval") {
+    if (rounds >= MAX_APPROVAL_ROUNDS) {
+      deps.err(
+        `Stopped: the run asked for approval more than ${MAX_APPROVAL_ROUNDS} times, so it is not resumed again.`,
+      );
+      return 1;
+    }
+    rounds += 1;
+    const decisions = await decide(deps, result);
+    result = await deps.agent.resume(result, decisions);
+  }
+
+  printSummary(deps, result);
+  if (result.stopReason === "completed") {
+    return 0;
+  }
+  deps.err(`Stopped: ${result.stopReason}`);
+  if (result.stopReason === "error") {
+    explainFailure(deps, result.failure);
+  }
+  return 1;
+}
