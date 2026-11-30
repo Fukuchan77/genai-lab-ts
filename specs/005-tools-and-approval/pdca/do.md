@@ -39,3 +39,6 @@
 ### Integration (wave 2)
 - Post-merge `mise run verify`: exit 0, 26 files / 938 tests, E2E @smoke 2 passed
 
+### Ship (wave 2)
+- Cross-family review: Codex (`.sdd/reviews/005-tools-and-approval-wave2-codex.md`), verdict APPROVE, no findings
+- Gate: `mise run verify` on the merged result, 26 files / 938 tests, E2E @smoke 2 passed
