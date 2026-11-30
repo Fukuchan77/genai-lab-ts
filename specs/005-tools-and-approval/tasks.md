@@ -213,7 +213,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008
   _Depends:_ 1.1, 2
   _Requirements:_ 1.1, 1.2, 1.3, 1.7, 1.8, 2.8, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 8.5, 10.1, 10.6, 10.9, 12.1
   _Traces:_ REQ-001, REQ-002, REQ-006, REQ-008, REQ-010, REQ-012, DES-3.3, DES-3.4, DES-3.6
-- [ ] 3.2 (P) ツール 3 つと承認の規則、最初の実行の承認待ちと `completed` の結果を、承認のテストを先に書いて作る
+- [x] 3.2 (P) ツール 3 つと承認の規則、最初の実行の承認待ちと `completed` の結果を、承認のテストを先に書いて作る
   - 決定（plan C2・C3、ADR-12、「Data Model」）: ツールは「`listTasks` は `z.strictObject({})`・`{ tasks: StoredTask[] }`・承認
     不要、`addTask` は `TASK_SCHEMA`・`{ added: StoredTask }`・承認、`deleteTask` は `z.strictObject({ id: z.string() })`・
     `{ deleted: id }` か `{ notFound: id }`・承認」。`toolApproval` はモジュールの定数 `{ addTask: "user-approval", deleteTask:
@@ -313,7 +313,7 @@ _Depends:_ 2, 3.1
 _Requirements:_ 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10, 10.1, 10.13
 _Traces:_ REQ-009, REQ-010, DES-3.5, DES-3.6
 
-- [ ] 4.1 (P) 承認の往復 `runAgentSession` と答えの解釈・問いの文を、偽の依存を注入するテストを先に書いて作る
+- [x] 4.1 (P) 承認の往復 `runAgentSession` と答えの解釈・問いの文を、偽の依存を注入するテストを先に書いて作る
   - 決定（plan C5、ADR-10、「Interfaces / Contracts」の `scripts/agent-session.ts`）: `MAX_APPROVAL_ROUNDS = 5`、
     `isApproval(answer)`（「`y` / `yes`、大文字・小文字を問わない、前後の空白は除く」）、`describePending(pending)`（ツール名と入力の
     JSON。`\p{Cc}` を除く）、`AgentSessionDeps`（`agent`、`request`、`listTasks`、`interactive`、`ask`、`out`、`err`、

@@ -42,3 +42,24 @@
 ### Ship (wave 2)
 - Cross-family review: Codex (`.sdd/reviews/005-tools-and-approval-wave2-codex.md`), verdict APPROVE, no findings
 - Gate: `mise run verify` on the merged result, 26 files / 938 tests, E2E @smoke 2 passed
+
+## Wave 3 (fleet, 2026-11-30)
+
+### Task 3.2 — ツール 3 つと承認の規則
+- Commit: 7af065d `feat(ai): add guarded agent tools and approval rules` (merged via the 3.2 merge commit)
+- RED: new file failed 20 of 33 tests against the 3.1 stub (missing system message, "not implemented", missing `onStepEnd`)
+- GREEN: `src/lib/ai/agent.ts` (tools, `toolApproval`, system text, `start`, result mapping), `agent-approval.test.ts` (34 tests), helpers added to `agent-mock.ts`
+- PROVE: `toolApproval` without `deleteTask` → 13 tests fail; `pending` dropping `input` → 2 tests fail; 36 extra breaks killed; 2 survived and were closed (`listTasks` schema with extra keys → test added; approved write bodies are not covered here)
+- Note for 3.3: re-run the break that skips the store write in the `addTask` / `deleteTask` execute bodies (requirements 2.2-2.4 fall to 3.3). `start` still throws for `tool-without-execute`; 3.4 replaces it; `resume` is a stub until 3.3
+- Gate: `mise run verify` green in the worktree (972 tests, E2E @smoke 2 passed)
+
+### Task 4.1 — 承認の往復
+- Commit: cb9f814 `feat(scripts): add the approval session loop` (merged via the 4.1 merge commit)
+- RED: `Cannot find module '../../scripts/agent-session.ts'`; with a no-behavior stub 33 of 48 tests failed on their own assertions
+- GREEN: `scripts/agent-session.ts` (145 lines, no runtime imports), `tests/unit/agent-session.test.ts` (48 tests)
+- PROVE: non-interactive branch returns `approve` → 2 tests fail; `out(result.text)` on `completed` → 2 tests fail; 19 single-point breaks, all killed, run twice
+- Note for 4.2: display format chosen here (`stopReason:`, `steps:`, token lines, task lines on stdout; `Stopped: <reason>` and guidance on stderr)
+- Gate: `test` 986 tests, check, typecheck, model-ids, secrets green in the worktree (E2E not run, as assigned)
+
+### Integration (wave 3)
+- Post-merge `mise run verify`: exit 0, 28 files / 1020 tests, E2E @smoke 2 passed
