@@ -7,7 +7,14 @@
 // The only imports are `server-only`, `ai`, `zod`, `./basics.ts`, `./extract-task.ts` and `./task-store.ts`
 // (spec 005, 1.1, 1.7).
 import "server-only";
-import { isStepCount, type ModelMessage, ToolLoopAgent, tool } from "ai";
+import {
+  InvalidToolApprovalError,
+  isStepCount,
+  type ModelMessage,
+  type ToolApprovalResponse,
+  ToolLoopAgent,
+  tool,
+} from "ai";
 import { z } from "zod";
 import type { CallFailureReason, ModelObject } from "./basics.ts";
 import { TASK_SCHEMA, type Task } from "./extract-task.ts";
@@ -112,6 +119,12 @@ export type AgentResult = AwaitingApproval | AgentStopped;
 /** The decision of the caller on one pending call. */
 export type ApprovalDecision = "approve" | "deny";
 
+/**
+ * The reason that a denied call carries to the model (4.7). It is the lab's own fixed text: the caller can
+ * choose a decision, never the words that the model reads.
+ */
+const DENIAL_REASON = "The user did not approve this tool call. Do not call it again.";
+
 export interface RunOptions {
   readonly abortSignal?: AbortSignal;
 }
@@ -213,6 +226,33 @@ function createTools(store: TaskStore) {
   };
 }
 
+/**
+ * The IDs of the approval requests in the last assistant message of a history that no later message answers yet,
+ * in the order they were asked. These are the IDs that `resume` needs a decision for (4.4, 4.5).
+ */
+function unansweredApprovalIds(history: readonly ModelMessage[]): string[] {
+  const lastAssistant = history.findLastIndex((message) => message.role === "assistant");
+  const assistant = history[lastAssistant];
+  if (assistant === undefined || typeof assistant.content === "string") {
+    return [];
+  }
+  const answered = new Set<string>();
+  for (const message of history.slice(lastAssistant + 1)) {
+    if (message.role === "tool") {
+      for (const part of message.content) {
+        if (part.type === "tool-approval-response") {
+          answered.add(part.approvalId);
+        }
+      }
+    }
+  }
+  return assistant.content.flatMap((part) =>
+    part.type === "tool-approval-request" && !answered.has(part.approvalId)
+      ? [part.approvalId]
+      : [],
+  );
+}
+
 /** What a run counts as its steps end: how many ended, and the tokens they used (0 for what is not reported). */
 function newRunRecord() {
   return { steps: 0, inputTokens: 0, outputTokens: 0 };
@@ -274,6 +314,36 @@ export function createGuardedAgent<T extends GuardedAgentOptions>(
     return pending;
   }
 
+  /**
+   * Turns the SDK result of one run into the result types. `history` is what `resume` hands back: the messages
+   * the run started from (`previous` for a resumed run, the request for a first run), then what the run produced.
+   */
+  function convertResult(
+    result: SdkResult,
+    record: ReturnType<typeof newRunRecord>,
+    history: readonly ModelMessage[],
+  ): AgentResult {
+    if (result.stoppedBy === "approval") {
+      return {
+        status: "awaiting-approval",
+        pending: pendingApprovals(result.content),
+        history: [...history, ...result.responseMessages],
+      };
+    }
+    const stopped = {
+      status: "stopped",
+      steps: record.steps,
+      usage: { inputTokens: record.inputTokens, outputTokens: record.outputTokens },
+    } as const;
+    if (result.stoppedBy === "model") {
+      return { ...stopped, stopReason: "completed", text: result.text };
+    }
+    if (result.stoppedBy === "stop-condition") {
+      return { ...stopped, stopReason: "step-limit" };
+    }
+    throw new Error("not implemented: the ending of a run that no tool approval or answer ended");
+  }
+
   return {
     // The conversion of the SDK result into the result types covers the two endings of task 3.2 (waiting for
     // approval, and the model's answer) and keeps the limit ending of task 3.1. The classification of the
@@ -289,28 +359,53 @@ export function createGuardedAgent<T extends GuardedAgentOptions>(
           record.outputTokens += step.usage.outputTokens ?? 0;
         },
       });
-      if (result.stoppedBy === "approval") {
-        return {
-          status: "awaiting-approval",
-          pending: pendingApprovals(result.content),
-          history: [{ role: "user", content: request }, ...result.responseMessages],
-        };
-      }
-      const stopped = {
-        status: "stopped",
-        steps: record.steps,
-        usage: { inputTokens: record.inputTokens, outputTokens: record.outputTokens },
-      } as const;
-      if (result.stoppedBy === "model") {
-        return { ...stopped, stopReason: "completed", text: result.text };
-      }
-      if (result.stoppedBy === "stop-condition") {
-        return { ...stopped, stopReason: "step-limit" };
-      }
-      throw new Error("not implemented: the ending of a run that no tool approval or answer ended");
+      return convertResult(result, record, [{ role: "user", content: request }]);
     },
-    async resume() {
-      throw new Error("not implemented: resume");
+    async resume(previous, decisions) {
+      // Checked before the SDK is called: a missing or unknown decision must reach neither a tool nor the model (4.4, 4.5).
+      const asked = unansweredApprovalIds(previous.history);
+      const given = Object.keys(decisions);
+      const missing = asked.filter((id) => !given.includes(id));
+      if (missing.length > 0) {
+        throw new AgentConfigError("decisions", "one decision for every pending approval", missing);
+      }
+      const unknown = given.filter((id) => !asked.includes(id));
+      if (unknown.length > 0) {
+        throw new AgentConfigError("decisions", "decisions only for pending approvals", unknown);
+      }
+
+      const responses: ToolApprovalResponse[] = asked.map((approvalId) =>
+        decisions[approvalId] === "approve"
+          ? { type: "tool-approval-response", approvalId, approved: true }
+          : {
+              type: "tool-approval-response",
+              approvalId,
+              approved: false,
+              reason: DENIAL_REASON,
+            },
+      );
+      const record = newRunRecord();
+      // ADR-6: the history of a resumed run is what was handed back, then the approval answers, then what the run adds.
+      const messages: ModelMessage[] = [...previous.history, { role: "tool", content: responses }];
+      try {
+        const result = await agent.generate({
+          messages,
+          timeout: { totalMs: timeoutMs },
+          onStepEnd: (step) => {
+            record.steps += 1;
+            record.inputTokens += step.usage.inputTokens ?? 0;
+            record.outputTokens += step.usage.outputTokens ?? 0;
+          },
+        });
+        return convertResult(result, record, messages);
+      } catch (error) {
+        if (InvalidToolApprovalError.isInstance(error)) {
+          throw new AgentConfigError("decisions", "decisions only for pending approvals", [
+            error.approvalId,
+          ]);
+        }
+        throw error;
+      }
     },
   };
 }
