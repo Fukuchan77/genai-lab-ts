@@ -92,5 +92,10 @@
 - Post-merge `mise run gate`: exit 0, 29 files / 1044 tests, E2E @smoke 2 passed
 - Boundary: 3.3 touched only `agent.ts`, `agent-approval.test.ts`; 4.2 touched only `mise.toml`, `scripts/task-agent.ts`, `agent-script.test.ts`
 
+### Ship (wave 4)
+- Cross-family review: Codex (`.sdd/reviews/005-tools-and-approval-wave4-codex.md`), verdict APPROVE, no findings
+- Gate: `mise run gate` on the merged result, 29 files / 1044 tests, E2E @smoke 2 passed
+- Traceability: REQ-003, REQ-004, REQ-009, REQ-010 Test and Commit cells filled for 3.3 and 4.2
+
 ### Stash note
 - Three `guard-git: before checkout` stash entries exist and were left in place for the user to review (none dropped). `stash@{0}` is the 3.3 worker's PROVE break (`notFound` → `deleted` in `agent.ts`), restored from the worker's report. `stash@{1}` is gate-self-check fixture work (`tests/fixtures/gate/e2e/unmocked-chat.fixture.ts`, `tests/unit/gate-self-check.test.ts`). `stash@{2}` is stage 002 work (`specs/002-llm-call-basics/`, `tests/unit/hello-task.test.ts`), not this feature
