@@ -68,3 +68,29 @@
 - Cross-family review: Codex (`.sdd/reviews/005-tools-and-approval-wave3-codex.md`), verdict APPROVE, no findings
 - Gate: `mise run verify` on the merged result, 28 files / 1020 tests, E2E @smoke 2 passed
 - Boundary: 3.2 touched only `agent.ts`, `agent-mock.ts`, `agent-approval.test.ts`; 4.1 touched only `scripts/agent-session.ts`, `agent-session.test.ts`
+
+## Wave 4 (fleet, 2026-12-01)
+
+### Task 3.3 — resume の事前検査と再開
+- Commit: 9ed79c8 `feat(ai): resume a paused agent run with approval decisions` (merged via the 3.3 merge commit)
+- RED: 7 new resume tests failed first (`not implemented: resume` or the `AgentConfigError` checks); the 2.2–2.4 store-write tests passed on first run because the tools already existed from 3.2, so the breaks below carry their weight
+- GREEN: `src/lib/ai/agent.ts` (`resume`, missing-decision pre-check, `DENIAL_REASON` not exported per plan C2), `agent-approval.test.ts` (44 tests, 10 added). Scenario (f) (second approval round) passed on the first GREEN: the installed `ai` accepts the ADR-6 history `[...previous.history, { role: "tool", content }]`, so no design stop was needed (research.md I-2 now has evidence)
+- PROVE: store write skipped in `addTask` / `deleteTask` → 5 tests fail (incl. 2.2, 2.3); `DENIAL_REASON` → `""` → 3 tests fail (incl. 4.2/4.7); missing-decision pre-check removed → 4.4 fails (approved delete ran before refusal); 2.4 `notFound` branch extra break → 2.4 fails
+- Scope note: `abortSignal` is in `RunOptions` but not forwarded by `resume`, same as `start`; task 3.4 owns it
+- Gate: `mise run gate` green in the worktree (28 files / 1030 tests, E2E @smoke 2 passed)
+
+### Task 4.2 — スクリプト本体と mise タスク `agent`
+- Commit: 0dda1a4 `feat(scripts): add the agent script and its mise task` (merged via the 4.2 merge commit)
+- RED: `agent-script.test.ts` written first; 9 of 14 failed before the script existed (ENOENT for `scripts/task-agent.ts`, no `agent` task in `mise.toml`); the 5 that passed are negative guards that already held
+- GREEN: `scripts/task-agent.ts` (wiring only: `createOllamaModel()`, `createTaskStore`, `createGuardedAgent`, `readline/promises`, `process.stdin.isTTY`, `process.exitCode = await runAgentSession(...)`), `mise.toml` gains the `agent` task
+- Deviation: the first gate run failed in `chat-contract.test.ts` (7.2) because the 9.6 check listed port 11434 as a literal under `tests/`; the literal was removed from the worker's list, and 7.2 still covers it in `scripts/` and `tests/`, so no coverage was lost
+- PROVE: `process.env.OPENAI_API_KEY` read added to `task-agent.ts` → only `reads no environment variable (9.8)` fails; restored and `cmp`-identical
+- Note for 5: `mise run agent` not run (needs Ollama)
+- Gate: `mise run gate` green in the worktree (29 files / 1034 tests, E2E @smoke 2 passed)
+
+### Integration (wave 4)
+- Post-merge `mise run gate`: exit 0, 29 files / 1044 tests, E2E @smoke 2 passed
+- Boundary: 3.3 touched only `agent.ts`, `agent-approval.test.ts`; 4.2 touched only `mise.toml`, `scripts/task-agent.ts`, `agent-script.test.ts`
+
+### Stash note
+- Three `guard-git: before checkout` stash entries exist and were left in place for the user to review (none dropped). `stash@{0}` is the 3.3 worker's PROVE break (`notFound` → `deleted` in `agent.ts`), restored from the worker's report. `stash@{1}` is gate-self-check fixture work (`tests/fixtures/gate/e2e/unmocked-chat.fixture.ts`, `tests/unit/gate-self-check.test.ts`). `stash@{2}` is stage 002 work (`specs/002-llm-call-basics/`, `tests/unit/hello-task.test.ts`), not this feature

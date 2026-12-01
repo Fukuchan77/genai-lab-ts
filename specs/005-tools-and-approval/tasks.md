@@ -244,7 +244,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008
   _Depends:_ 3.1
   _Requirements:_ 1.2, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 5.1, 5.10, 5.11, 7.1, 7.2, 10.1, 10.2, 10.7, 10.8
   _Traces:_ REQ-001, REQ-002, REQ-003, REQ-005, REQ-007, REQ-010, DES-3.2, DES-3.3, DES-3.6
-- [ ] 3.3 (P) `resume` の事前検査と再開を、2 回続けて承認する筋書きのテストを先に書いて作る
+- [x] 3.3 (P) `resume` の事前検査と再開を、2 回続けて承認する筋書きのテストを先に書いて作る
   - 決定（plan C3、ADR-2、ADR-6、ADR-12）: `resume(previous, decisions, options?)`。SDK を呼ぶ前に、`previous.history` の最後の
     assistant メッセージにある、応答のまだ無い `tool-approval-request` の ID の集合と、`decisions` の鍵の集合を比べる。欠けが
     あれば `AgentConfigError("decisions")` の `approvalIds` に欠けた ID を、履歴にない ID があればその ID を入れて reject し、
@@ -335,7 +335,7 @@ _Traces:_ REQ-009, REQ-010, DES-3.5, DES-3.6
   _Depends:_ 2, 3.1
   _Requirements:_ 9.1, 9.3, 9.4, 9.5, 9.7, 9.8, 10.1
   _Traces:_ REQ-009, REQ-010, DES-3.5, DES-3.6
-- [ ] 4.2 (P) スクリプト本体 `scripts/task-agent.ts` と mise タスク `agent` を、配線の静的な検査を先に書いて作る
+- [x] 4.2 (P) スクリプト本体 `scripts/task-agent.ts` と mise タスク `agent` を、配線の静的な検査を先に書いて作る
   - 決定（plan C5、ADR-10、「Interfaces / Contracts」の mise タスク）: `task-agent.ts` は依頼文と最初のタスクの定数（英語。最初の
     タスクの 1 件は「done」とわかる題名）、`createOllamaModel()`、`createTaskStore`、`createGuardedAgent`、`readline/promises` の
     `ask`、`process.stdin.isTTY === true`、`console.log`・`console.error`、`pullCommand`（`` `ollama pull ${OLLAMA_MODEL_ID}` ``）、
