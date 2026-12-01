@@ -5,8 +5,10 @@ import { tool } from "ai";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import {
+  AgentConfigError,
   type AgentResult,
   type AgentStopped,
+  type ApprovalDecision,
   type AwaitingApproval,
   createGuardedAgent,
   type PendingApproval,
@@ -665,6 +667,283 @@ describe("what the results hold and what they leave out (5.10, 5.11, 10.8)", PER
     // holds them was alive during the run and the check above is not vacuous.
     const second = model.doGenerateCalls[1];
     expect(JSON.stringify(second?.prompt)).toContain(ARG_MARKER);
+  });
+});
+
+describe("resume continues a paused run (4.1-4.7)", PER_TEST, () => {
+  /** The denial text that requirement 4.7 names in full. The test states it, not the module's constant. */
+  const DENIED_REASON = "The user did not approve this tool call. Do not call it again.";
+  const DENIAL_MARKER = "DENIAL-TEXT-MARKER-6b09";
+
+  /** The approval ID that a result asks for on the call of one tool. */
+  function approvalIdFor(result: AwaitingApproval, toolName: PendingApproval["toolName"]): string {
+    const found = result.pending.find((pending) => pending.toolName === toolName);
+    if (found === undefined) {
+      throw new Error(`the result does not wait for ${toolName}`);
+    }
+    return found.approvalId;
+  }
+
+  /** The same decision for every pending call of a result. */
+  function decideAll(
+    result: AwaitingApproval,
+    decision: ApprovalDecision,
+  ): Record<string, ApprovalDecision> {
+    return Object.fromEntries(
+      result.pending.map((pending): [string, ApprovalDecision] => [pending.approvalId, decision]),
+    );
+  }
+
+  /** The generation request with this 0-based index, which the model must have made. */
+  function requestAt(calls: readonly RecordedCall[], index: number): RecordedCall {
+    const call = calls[index];
+    if (call === undefined) {
+      throw new Error(`the model made no request ${index + 1}`);
+    }
+    return call;
+  }
+
+  /** The tool result of one call, as the model received it in a request. */
+  function resultFor(call: RecordedCall, toolCallId: string) {
+    return receivedToolResults(call).find((result) => result.toolCallId === toolCallId);
+  }
+
+  it("runs an approved write once, gives its result to the model and goes on (4.1)", async () => {
+    const { store, calls, contents } = recordingStore([TASK_A, TASK_B]);
+    const model = scriptedModel([
+      toolCallsReply([toolCall("c1", "deleteTask", { id: "task-1" })]),
+      textReply("Deleted."),
+    ]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+
+    const done = expectStopped(await agent.resume(first, decideAll(first, "approve")));
+
+    expect(done).toMatchObject({ stopReason: "completed", text: "Deleted." });
+    expect(calls.remove, "the approved delete ran once").toBe(1);
+    expect(contents()).toEqual([{ id: "task-2", ...TASK_B }]);
+    expect(model.doGenerateCalls, "the loop went on: one request more").toHaveLength(2);
+    expect(resultFor(requestAt(model.doGenerateCalls, 1), "c1")).toMatchObject({
+      toolName: "deleteTask",
+      output: { type: "json", value: { deleted: "task-1" } },
+    });
+  });
+
+  it("does not run a denied write, leaves the store as it was and tells the model the fixed denial (4.2, 4.7)", async () => {
+    const { store, calls, contents } = recordingStore([TASK_A, TASK_B]);
+    const before = contents();
+    const model = scriptedModel([
+      toolCallsReply([toolCall("c1", "deleteTask", { id: "task-1" })]),
+      textReply("Understood."),
+    ]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+
+    const done = expectStopped(await agent.resume(first, decideAll(first, "deny")));
+
+    expect(done).toMatchObject({ stopReason: "completed", text: "Understood." });
+    expect(calls.remove, "the denied delete did not run").toBe(0);
+    expect(contents()).toEqual(before);
+    expect(resultFor(requestAt(model.doGenerateCalls, 1), "c1")?.output).toEqual({
+      type: "execution-denied",
+      reason: DENIED_REASON,
+    });
+  });
+
+  it("runs only the approved calls of a resume that mixes approvals and denials (4.3)", async () => {
+    const { store, calls, contents } = recordingStore([TASK_A, TASK_B]);
+    const model = scriptedModel([
+      toolCallsReply([
+        toolCall("c1", "deleteTask", { id: "task-1" }),
+        toolCall("c2", "addTask", NEW_TASK),
+      ]),
+      textReply("Done."),
+    ]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+    const decisions: Record<string, ApprovalDecision> = {
+      [approvalIdFor(first, "deleteTask")]: "deny",
+      [approvalIdFor(first, "addTask")]: "approve",
+    };
+
+    const done = expectStopped(await agent.resume(first, decisions));
+
+    expect(done.stopReason).toBe("completed");
+    expect([calls.add, calls.remove], "only the approved add ran").toEqual([1, 0]);
+    expect(contents()).toEqual([
+      { id: "task-1", ...TASK_A },
+      { id: "task-2", ...TASK_B },
+      { id: "task-3", ...NEW_TASK },
+    ]);
+    const next = requestAt(model.doGenerateCalls, 1);
+    expect(resultFor(next, "c1")?.output).toEqual({
+      type: "execution-denied",
+      reason: DENIED_REASON,
+    });
+    expect(resultFor(next, "c2")?.output).toEqual({
+      type: "json",
+      value: { added: { id: "task-3", ...NEW_TASK } },
+    });
+  });
+
+  it("refuses decisions that miss a pending approval, before a tool or the model runs (4.4)", async () => {
+    const { store, calls } = recordingStore([TASK_A]);
+    const model = scriptedModel([
+      toolCallsReply([
+        toolCall("c1", "deleteTask", { id: "task-1" }),
+        toolCall("c2", "addTask", NEW_TASK),
+      ]),
+    ]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+    const decisions: Record<string, ApprovalDecision> = {
+      [approvalIdFor(first, "deleteTask")]: "approve",
+    };
+
+    const error = await agent.resume(first, decisions).catch((caught: unknown) => caught);
+
+    expect([calls.add, calls.remove], "no tool ran").toEqual([0, 0]);
+    expect(model.doGenerateCalls, "the model was not called again").toHaveLength(1);
+    expect(error).toBeInstanceOf(AgentConfigError);
+    expect(error).toMatchObject({
+      field: "decisions",
+      approvalIds: [approvalIdFor(first, "addTask")],
+    });
+  });
+
+  it("refuses a decision for an approval ID that the history does not ask for (4.5)", async () => {
+    const { store, calls } = recordingStore([TASK_A]);
+    const model = scriptedModel([toolCallsReply([toolCall("c1", "deleteTask", { id: "task-1" })])]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+    const decisions: Record<string, ApprovalDecision> = {
+      [approvalIdFor(first, "deleteTask")]: "approve",
+      "approval-not-asked": "approve",
+    };
+
+    const error = await agent.resume(first, decisions).catch((caught: unknown) => caught);
+
+    expect(calls.remove, "the approved delete did not run").toBe(0);
+    expect(model.doGenerateCalls, "the model was not called again").toHaveLength(1);
+    expect(error).toBeInstanceOf(AgentConfigError);
+    expect(error).toMatchObject({ field: "decisions", approvalIds: ["approval-not-asked"] });
+  });
+
+  it("pauses again for a second addTask of the resumed run, and runs it after its own approval (4.6, 4.1)", async () => {
+    const { store, calls, contents } = recordingStore([TASK_A]);
+    const SECOND_TASK: Task = { title: "Pack the bags", priority: "high", dueDate: null };
+    const model = scriptedModel([
+      toolCallsReply([toolCall("c1", "addTask", NEW_TASK)]),
+      toolCallsReply([toolCall("c2", "addTask", SECOND_TASK)]),
+      textReply("Both added."),
+    ]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+
+    const second = expectAwaiting(await agent.resume(first, decideAll(first, "approve")));
+
+    expect(second.pending.map((pending) => [pending.toolName, pending.input])).toEqual([
+      ["addTask", SECOND_TASK],
+    ]);
+    expect(calls.add, "the first approval ran once, the second waits").toBe(1);
+    expect(requestedApprovalIds(second.history)).toEqual(
+      second.pending.map((pending) => pending.approvalId),
+    );
+
+    const done = expectStopped(await agent.resume(second, decideAll(second, "approve")));
+
+    expect(done).toMatchObject({ stopReason: "completed", text: "Both added." });
+    expect(calls.add, "each approval ran exactly once").toBe(2);
+    expect(contents()).toEqual([
+      { id: "task-1", ...TASK_A },
+      { id: "task-2", ...NEW_TASK },
+      { id: "task-3", ...SECOND_TASK },
+    ]);
+    expect(model.doGenerateCalls, "three requests in all").toHaveLength(3);
+  });
+
+  it("writes the approved add to the store with a new ID, and returns the added task (2.2)", async () => {
+    const { store, contents } = recordingStore([TASK_A]);
+    const model = scriptedModel([
+      toolCallsReply([toolCall("c1", "addTask", NEW_TASK)]),
+      textReply("Added."),
+    ]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+
+    await agent.resume(first, decideAll(first, "approve"));
+
+    expect(contents()).toEqual([
+      { id: "task-1", ...TASK_A },
+      { id: "task-2", ...NEW_TASK },
+    ]);
+    expect(resultFor(requestAt(model.doGenerateCalls, 1), "c1")?.output).toEqual({
+      type: "json",
+      value: { added: { id: "task-2", ...NEW_TASK } },
+    });
+  });
+
+  it("removes exactly the approved task and returns its ID (2.3)", async () => {
+    const { store, contents } = recordingStore([TASK_A, TASK_B]);
+    const model = scriptedModel([
+      toolCallsReply([toolCall("c1", "deleteTask", { id: "task-1" })]),
+      textReply("Deleted."),
+    ]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+
+    await agent.resume(first, decideAll(first, "approve"));
+
+    expect(contents()).toEqual([{ id: "task-2", ...TASK_B }]);
+    expect(resultFor(requestAt(model.doGenerateCalls, 1), "c1")?.output).toEqual({
+      type: "json",
+      value: { deleted: "task-1" },
+    });
+  });
+
+  it("leaves the store as it was when the approved ID is not in it, and tells the model so (2.4)", async () => {
+    const { store, contents } = recordingStore([TASK_A]);
+    const before = contents();
+    const model = scriptedModel([
+      toolCallsReply([toolCall("c1", "deleteTask", { id: "task-99" })]),
+      textReply("No such task."),
+    ]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+
+    const done = expectStopped(await agent.resume(first, decideAll(first, "approve")));
+
+    expect(done.stopReason).toBe("completed");
+    expect(contents()).toEqual(before);
+    expect(resultFor(requestAt(model.doGenerateCalls, 1), "c1")?.output).toEqual({
+      type: "json",
+      value: { notFound: "task-99" },
+    });
+  });
+
+  it("gives the model only the fixed denial text, whatever the caller passes along (4.7, 10.8)", async () => {
+    const { store, calls, contents } = recordingStore([TASK_A]);
+    const before = contents();
+    const model = scriptedModel([
+      toolCallsReply([toolCall("c1", "deleteTask", { id: "task-1" })]),
+      textReply("Understood."),
+    ]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+    const smuggled = { reason: DENIAL_MARKER, text: DENIAL_MARKER };
+
+    // @ts-expect-error RunOptions has no reason, so a caller cannot pass a denial text (4.7)
+    const done = expectStopped(await agent.resume(first, decideAll(first, "deny"), smuggled));
+
+    expect(done.stopReason).toBe("completed");
+    expect(calls.remove).toBe(0);
+    expect(contents()).toEqual(before);
+    expect(resultFor(requestAt(model.doGenerateCalls, 1), "c1")?.output).toEqual({
+      type: "execution-denied",
+      reason: DENIED_REASON,
+    });
+    const sent = model.doGenerateCalls.map((call) => JSON.stringify(call.prompt)).join("\n");
+    expect(sent, "the caller's text never reaches the model").not.toContain(DENIAL_MARKER);
   });
 });
 
