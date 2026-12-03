@@ -97,5 +97,22 @@
 - Gate: `mise run gate` on the merged result, 29 files / 1044 tests, E2E @smoke 2 passed
 - Traceability: REQ-003, REQ-004, REQ-009, REQ-010 Test and Commit cells filled for 3.3 and 4.2
 
+## Wave 5 (/sdd-impl, 2026-12-03)
+
+### Task 3.4 — 6 つの停止理由と優先順位、例外で終わった実行の記録
+- RED: `agent-stop.test.ts` gained the stop-reason tests (28 failed first, 29 with the contract test: token budget never stopped the loop, so 8 requests; `TimeoutError`, `AI_APICallError` and `AI_RetryError` escaped `start`; a pre-fired signal still made 1 request; mid-run abort hung to the 1 s test timeout). `agent-contract.test.ts`: the import set is now exactly the six modules, and `toCallFailedError` must be imported from `./basics.ts` (failed: type-only import). Two tests first failed for a test bug (tool call IDs used as approval IDs) and were fixed to read `paused.pending`
+- GREEN: `src/lib/ai/agent.ts` — one `run()` for `start` and `resume`: pre-start abort check, `stopWhen: [isStepCount(maxSteps), tokenBudgetReached]`, `timeout.totalMs`, `abortSignal`, `maxRetries: DEFAULT_MAX_RETRIES`; result sorting by `stoppedBy` (`stop-condition` → `token-budget` when the recorded tokens reach the budget, else `step-limit`; `tool-without-execute` → `error`); thrown sorting in `stoppedByThrow` (caller signal → `aborted`, `DOMException` `TimeoutError` → `timeout`, `InvalidToolApprovalError` → `AgentConfigError`, else `toCallFailedError` → `failure: { reason, attempts, statusCode }`). `tests/unit/helpers/agent-mock.ts` gained `hangingModel` and `failingModel`
+- PROVE (each mutation restored, `cmp`-identical): token-budget/step-limit swapped → 10 fail (incl. 5.3, 5.8); pre-start abort check removed → 2 fail (5.6, "expected length 0 but got 1" / resume "1 but got 2"); `cause` added to `failure` → 3 fail (incl. 5.10, 5.11); token stop condition removed → 5 fail; timeout checked before the caller's signal → 5.8 (both) fails; `cause` only on `retries-exhausted` (Codex's proof) → 1 fails after the fix below
+- Ship validation PROVE (second batch, each restored): limit checked before a pending approval → 2 fail (approval and limits); limit checked before the model's answer → 1 fails (priority); thrown stop with a fresh record → 3 fail (steps before timeout / abort / error); `abortSignal` not passed to the SDK → 4 fail. A fixed `timeout: { totalMs: 50 }` first survived: the default-time-limit test's mock ignored its signal, and the SDK waits for the request. The mock now rejects on abort as a provider does, and the mutation fails it ("1 failed | 105 passed"); Codex re-review raised real-time use (MEDIUM), dismissed with evidence in the review file
+- Timing: slowest added test 109 ms (default time limit with a 100 ms model); the time-limit tests 52–53 ms; all mock `describe`s keep `{ timeout: 1000 }`
+- Review: risk trigger `test-modified` (agent-contract, agent-stop, agent-mock; all inside the boundary). Codex (`.sdd/reviews/005-tools-and-approval-wave5-codex.md`): REQUEST_CHANGES with 1 MEDIUM (retries-exhausted result not leak-checked) and 1 LOW (pre-abort vs. invalid decisions). MEDIUM fixed (whole-result `toEqual` + markers), re-review APPROVE; LOW dismissed (plan.md sequence fixes the order)
+- Gate: `mise run verify` exit 0, 29 files / 1090 tests (+46 from 1044), E2E @smoke 2 passed
+
+### Ship (wave 5)
+- Commit: 1bc7b5a `feat(ai): classify the six stop reasons of a guarded agent run`
+- Cross-family review: Codex (`.sdd/reviews/005-tools-and-approval-wave5-codex.md`), final orchestrator verdict APPROVE (1 MEDIUM fixed and re-reviewed, 1 LOW and 1 MEDIUM dismissed with evidence)
+- Gate: `mise run verify` exit 0 on the final tree, 29 files / 1090 tests, E2E @smoke 2 passed
+- Traceability: REQ-001, REQ-005, REQ-006, REQ-010 Test and Commit cells filled for 3.4
+
 ### Stash note
 - Three `guard-git: before checkout` stash entries exist and were left in place for the user to review (none dropped). `stash@{0}` is the 3.3 worker's PROVE break (`notFound` → `deleted` in `agent.ts`), restored from the worker's report. `stash@{1}` is gate-self-check fixture work (`tests/fixtures/gate/e2e/unmocked-chat.fixture.ts`, `tests/unit/gate-self-check.test.ts`). `stash@{2}` is stage 002 work (`specs/002-llm-call-basics/`, `tests/unit/hello-task.test.ts`), not this feature

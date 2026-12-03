@@ -267,7 +267,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008
   _Depends:_ 3.2
   _Requirements:_ 3.6, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 10.1, 10.3, 10.8
   _Traces:_ REQ-003, REQ-004, REQ-010, DES-3.3, DES-3.6
-- [ ] 3.4 6 つの停止理由と優先順位、例外で終わった実行の記録を、停止のテストを先に書いて作る
+- [x] 3.4 6 つの停止理由と優先順位、例外で終わった実行の記録を、停止のテストを先に書いて作る
   - 決定（plan C3、ADR-3、ADR-4、ADR-5、ADR-11、「Error Handling & Edge Cases」）: 順序は「(1) `abortSignal?.aborted` なら SDK を
     呼ばずに `aborted`（steps 0、usage 0）。(2) `stopWhen: [isStepCount(maxSteps), 累積トークンの停止条件]`、`timeout: { totalMs:
     timeoutMs }`、`abortSignal` を渡して `generate()`。(3) 戻ったら `"approval"` → 承認待ち、`"model"` → `completed`、
@@ -303,6 +303,15 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008
 ### Implementation Notes
 
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+
+- タスク 3.4: RED は `agent-stop.test.ts` の停止の 28 件（token-budget で要求が 8 回、`TimeoutError`・`AI_APICallError`・`AI_RetryError` が
+  投げられたまま、開始前に発火済みでも要求 1 回）と `agent-contract.test.ts` の 1 件（`toCallFailedError` の import が無い）。GREEN は
+  `pnpm exec vitest run tests/unit/agent-stop.test.ts tests/unit/agent-contract.test.ts tests/unit/agent-approval.test.ts`（177 件緑）と
+  `mise run verify`（29 ファイル / 1090 件、E2E @smoke 2 件）。追加した `describe` の最も遅い 1 件は 109 ms（既定の時間の上限で
+  100 ms 後に答えるモックが `completed`）、時間の停止の 4 件は 52〜53 ms。
+- SDK の `stoppedBy` は型で省略可能だが `ToolLoopAgent` では必ず入る。`switch` の残りを `undefined` と型付けして網羅を保ち、新しい
+  終わり方が SDK に足されると typecheck が落ちる。`maxRetries` は段 2 の `DEFAULT_MAX_RETRIES` を明示して、失敗の分類と試行回数を揃えた。
+- Codex の指摘（MEDIUM）で、`retries-exhausted` の結果も結果の全体と目印で漏えいを確かめる形に締めた（`toMatchObject` → `toEqual`）。
 
 ---
 
