@@ -133,3 +133,32 @@
 - PROVE (each restored, `cmp`-identical): drop `ABORT_ERR` → 2 fail; drop `ERR_USE_AFTER_CLOSE` → 1 fails; catch every rejection → the `EIO` test fails
 - Manual: pty run sending Ctrl-D twice against the local Ollama → the error line, `completed`, exit 0 (6.2 s / 3.5 s)
 - Codex wave 6 review: Ctrl-D finding escalated and fixed here; pull-line redaction note and ceilings comparison added to R-1 (mechanical); boundary and tool-argument findings dismissed with evidence
+
+## Wave 7 (/sdd-fleet, 2026-12-03)
+
+### Task 6 — stage 5 guide `docs/stages/5-tools-and-approval.md`
+- RED: headings plus a link to `tests/unit/this-test-does-not-exist.test.ts` → `docs-structure.test.ts` "links only test paths that exist" failed (1 failed | 17 passed)
+- GREEN: 451-line guide (read → run → modify → pass the tests), concepts cited by name in `agent.ts`; run section from R-1; no model ID
+- PROVE (restored, `cmp`-identical): `## 改造する` renamed → four-sections test fails; `task-store.test.ts` link renamed → path test fails. Both modify exercises run in a scratch copy (6 `describe`s of `agent-approval.test.ts` fail without the `deleteTask` approval; `maxSteps: 2` → `step-limit`, exit 1)
+- Commit: 928e232 `docs(stages): add the stage 5 tools and approval guide`
+
+### Task 7.1 — AGENTS.md and README.md
+- Stage 5 paragraph (PR not yet open), `mise run agent` rows, `agent.ts` / `task-store.ts` / `scripts/task-agent.ts` in the lists, "Agent construction" in place (enforced by `agent-scans.test.ts` and `agent-contract.test.ts`); stale counts grepped
+- PROVE: N/A (prose); `check:model-ids` 0 findings
+- Commit: ecfbb35 `docs: bring AGENTS.md and README.md up to stage 5`
+
+### Task 7.2 — steering `tech.md` and `structure.md`
+- State notes, Directory Map, Single Points of Definition, Agents / Tool approval write-up from the code; Organization Pattern names fixed (`/sdd-analyze` F-2)
+- Note: task 4.3's handling lives in `askOrDeny` (called by `decide`), not in `decide` itself; behaviour as specified
+- PROVE: N/A (prose)
+- Commit: 6e2b425 `docs(steering): sync tech and structure with the completed stage 5`
+
+### Task 8.1 — RED/GREEN summary and mutation check (research.md R-2, R-3)
+- 279 single-point mutants + 5 controls over `agent.ts`, `task-store.ts`, `agent-session.ts`, `task-agent.ts`, `repo-scan.ts`: 220 killed by unit tests, 11 by `tsc`, 48 survived (33 equivalent / double defense / by design; 15 need a test, proposals C-1..C-8 in R-3, C-1 high: a `resume` decision other than `"approve"` must deny)
+- Every mutated file restored byte for byte (sha256); `git diff --stat e9efc95 HEAD -- src scripts tests mise.toml` empty
+- Escalated: whether to add a Convergence task for C-1..C-8 (test files are outside 8.1's boundary)
+- Commit: 8056eca `docs(spec): record the RED and GREEN summary and the mutation results for stage 5`
+
+### Integration
+- Merges: f181225 (6), e3ffc73 (7.1), be30b24 (7.2), e9ec8aa (8.1), no conflicts, each branch inside its boundary
+- Gate: `mise run verify` on the merged result, 29 files / 1095 tests (+2 from the new guide's `docs-structure` cases), E2E @smoke 2 passed

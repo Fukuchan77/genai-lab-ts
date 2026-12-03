@@ -420,7 +420,7 @@ _Traces:_ REQ-009, REQ-010, DES-3.5, DES-3.6
 
 ## 6. 段 5 の解説
 
-- [ ] 6 (P) `docs/stages/5-tools-and-approval.md` を「読む → 動かす → 改造する → テストで合格を確かめる」で書く
+- [x] 6 (P) `docs/stages/5-tools-and-approval.md` を「読む → 動かす → 改造する → テストで合格を確かめる」で書く
   - 決定（plan C7）: 「読む」はツールと入力スキーマ、承認の規則をサーバー側で決める理由、2 つの結果の形、`resume` が組む
     `tool-approval-response` のメッセージ、停止条件 3 種と 6 つの理由、累積トークンが報告されないモデルでは残りの 2 つが止める
     こと、ツール結果をデータとして扱う理由を、`agent.ts` のどこに当たるかとともに書く（11.2）。承認待ちが停止理由を持たないのは、
@@ -444,6 +444,11 @@ _Traces:_ REQ-009, REQ-010, DES-3.5, DES-3.6
 
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
 
+- RED: 見出しと存在しないテストへのリンクだけのファイルで `docs-structure.test.ts` の「実在するテストのパスだけ」が落ちた
+  （1 failed | 17 passed）。PROVE: 節を 1 つ改名すると 4 節の検査が、リンクを `task-stores.test.ts` にするとパスの検査が落ちる。
+- 「改造する」の 2 課題は作業ツリーの外の複製で実行して確かめた（`deleteTask` の承認を外すと `agent-approval.test.ts` の 6 つの
+  `describe` が落ち、`tsc` は緑。`maxSteps: 2` で `step-limit`・終了コード 1）。`docs/` は走査の対象外で、モデル ID は書かない。
+
 ---
 
 ## 7. 統治文書の同期
@@ -453,7 +458,7 @@ _Depends:_ 1.2, 5
 _Requirements:_ 12.5, 12.6
 _Traces:_ REQ-012, DES-3.8
 
-- [ ] 7.1 (P) `AGENTS.md` と `README.md` を段 5 の完了後の状態にする
+- [x] 7.1 (P) `AGENTS.md` と `README.md` を段 5 の完了後の状態にする
   - 決定（plan C8）: `AGENTS.md` の "Current state"（段 5 を追加。PR の番号とマージの記録はマージ後の振り返りで直す）、コマンド表に
     `mise run agent`、Architecture の `src/` の一覧に `agent.ts`・`task-store.ts`、実モデルを呼ぶコードの一覧に `scripts/task-agent.ts`、
     唯一の定義の表の「Agent construction」を「in place (stage 5)」にし、守らせる検査を `tests/unit/agent-scans.test.ts` にする。
@@ -463,7 +468,7 @@ _Traces:_ REQ-012, DES-3.8
   _Depends:_ 1.2, 5
   _Requirements:_ 12.5
   _Traces:_ REQ-012, DES-3.8
-- [ ] 7.2 (P) steering（`tech.md`・`structure.md`）を段 5 の完了後の状態にする
+- [x] 7.2 (P) steering（`tech.md`・`structure.md`）を段 5 の完了後の状態にする
   - 決定（plan C8）: 状態注記、Directory Map（`src/lib/ai/` と `tests/unit/` と `scripts/` と `tests/fixtures/agent-scans/`）、Single
     Points of Definition の「エージェント生成」の検査、`tech.md` の Agents・Tool approval の書き方（`createGuardedAgent`、`resume` の
     事前検査、停止の分類、`onStepEnd`）。`structure.md` の Organization Pattern の例の 2 行（`specs/005-tools-approval/`、
@@ -479,6 +484,11 @@ _Traces:_ REQ-012, DES-3.8
 
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
 
+- 7.1: AGENTS.md の Current state に段 5（PR 前）、`mise run agent`、`agent.ts`・`task-store.ts`、唯一の定義の表「Agent construction」を
+  in place にし、「The first three rows exist today」に直した。上限の数値は写さず `DEFAULT_AGENT_LIMITS`・`AGENT_LIMIT_CEILINGS` を指す。
+- 7.2: steering の `tech.md`（Agents・Tool approval）と `structure.md`（Directory Map、Organization Pattern の名前、F-2）を実装に合わせた。
+  タスク 4.3 の処理は tasks.md の書き方（`decide`）と違い `askOrDeny` にある（動作は同じ）。PROVE は N/A（散文）、`check:model-ids` 緑。
+
 ---
 
 ## 8. 非空虚・オフライン・実行時間の最終確認
@@ -488,7 +498,7 @@ _Depends:_ 1.2, 5, 6, 7.1, 7.2
 _Requirements:_ 10.10, 10.11, 10.12, 12.1, 12.2, 12.3, 12.4
 _Traces:_ REQ-010, REQ-012, DES-3.6, DES-3.8
 
-- [ ] 8.1 (P) 段 5 の RED と GREEN をまとめ、変異で非空虚を確かめて research.md の R-2・R-3 に記録する
+- [x] 8.1 (P) 段 5 の RED と GREEN をまとめ、変異で非空虚を確かめて research.md の R-2・R-3 に記録する
   - 決定（plan C6、段 4 の R-3 の方法）: 各タスクの Implementation Notes の RED と GREEN を R-2 にまとめる（10.11）。`agent.ts`・
     `task-store.ts`・`agent-session.ts`・`task-agent.ts`・`repo-scan.ts` の主張ごとに 1 か所ずつ壊し、落ちたテストと失敗の
     メッセージを R-3 に記録して戻す（10.12）。生き残った変異は、等価または二重の防御として記録するか、テストで閉じる必要があるものは
@@ -513,3 +523,7 @@ _Traces:_ REQ-010, REQ-012, DES-3.6, DES-3.8
 ### Implementation Notes
 
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+
+- 8.1: 279 個の変異（と 5 個の対照）のうち、単体テストで 220、tsc で 11 が落ち、48 が生き残った。33 は等価・二重の防御・設計どおり、
+  15 はテストで閉じる必要がある（research.md R-3 の C-1〜C-8。C-1 は `resume` の `"approve"` 以外の決定が拒否になることの固定）。
+  テストは境界の外なので、Convergence のタスクを足すかどうかはユーザーの判断に上げた。
