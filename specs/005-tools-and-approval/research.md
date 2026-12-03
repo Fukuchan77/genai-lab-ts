@@ -280,4 +280,55 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
   テストを先に書く。
 - ⚠️ 既定値と天井は見込み（ADR-8） — mitigation: 手動の確認（R-1）で Ollama の実測を記録し、外れていれば数値を改める。
 - ⚠️ 小さなローカルモデルがツールを正しく呼ばない — mitigation: 合否はモックのテストで決め、手動の確認は記録だけにする。
-- ❓ `node:readline/promises` の問いが、端末でないときに止まらないか — to resolve in: 実装（R-1）。
+- ✅ `node:readline/promises` の問いが、端末でないときに止まらないか — 止まらない（R-1 の (e)）。端末での Ctrl-D は R-1 の「見つけたこと」。
+
+## R-1 手動の確認（タスク 5、2026-12-03）
+
+- 環境: HEAD `faf372e`、Node v26.13.1、Ollama.app（`ollama serve`）、モデルは allowlist の `ollama` の 1 件（取得済み）。前提は
+  `curl http://localhost:11434/api/tags`（モデルが一覧にあること）と `pgrep -x ollama` で確かめた。各確認はスクラッチの
+  `t5/*.sh` で行い、前提が成り立たない側では `ABORT`（終了コード 3）で本体を走らせない。
+- 端末の再現: 承認の問いは `process.stdin.isTTY` が真のときだけ出るので、(a) は Python の `pty` で疑似端末を作り、出力に
+  `[y/N]` が現れたときだけ答えを 1 行書く小さな駆動スクリプトで動かした（入力を閉じない）。
+- (a) 承認の往復（9.1、9.3、9.5）: 4 回走らせた。依頼文は固定（追加 1 件と、済んだタスクの削除）。
+  - 1 回目（`y`）: `addTask {"title":"Write the report","priority":"high","dueDate":null}` を承認 → `stopReason: completed`、
+    `steps: 1`、入力 210 / 出力 65、一覧は `task-1`（既存）と `task-2  high  no due date  Write the report`。終了コード 0、3.6 秒。
+  - 2 回目（`n`）: `addTask` を拒否 → `completed`、`steps: 1`、入力 300 / 出力 49、一覧は `task-1` だけ。終了コード 0、3.3 秒。
+  - 3・4 回目（`n` → `y`）: `addTask` を拒否したあと、再開した実行で `deleteTask` を求め、それを承認した。モデルが渡した ID は
+    `"done"` と `"(ID of the already done task)"` で、どちらも存在しないので一覧は変わらない（`notFound`、ADR-12）。`completed`、
+    `steps: 1`、合計 276 / 291 トークン、終了コード 0、3.5 / 3.7 秒。
+  - 表示のステップ数と累積トークンは、最後に再開した実行の分だけ（Clarifications の「その実行で終わったステップの分だけ」の
+    とおり）。小さなモデルは一覧を見ずに ID を推測した（Risks の「ツールを正しく呼ばない」。合否はモックのテストで決める）。
+- (b) 標準入力が端末でない（9.4）: `mise run agent < /dev/null` を 2 回。標準エラーに
+  `Standard input is not a terminal: denied 1 pending call(s) without asking.`（2 回目は `2 pending call(s)`）、問いは出ない。
+  `completed`、`steps: 2`、合計 599 / 611 トークン、一覧は `task-1` だけ、終了コード 0、3 / 2 秒。
+- (c) Ollama が止まっている（9.7、NFR の 15 秒）: 前提を確かめる行は `pgrep -x ollama` が空、`curl http://localhost:11434/api/tags`
+  の終了コード 7（接続できない）。Ollama.app はユーザーが手で終了した（AppleScript の `quit` は `User canceled (-128)` で
+  拒まれたため）。`mise run agent < /dev/null` は経過 **7 秒**（15 秒以内）、終了コード **1**。標準出力は `stopReason: error`、
+  `steps: 0`、トークン 0、一覧は `task-1`。標準エラーは次の 4 行（mise の行を除く）。
+  ```
+  Stopped: error
+  Could not connect to Ollama.
+  Start it (open the Ollama app, or run `ollama serve`), then pull the model:
+    ollama pull <allowlist の ollama のモデル ID>
+  ```
+  4 行目は実際には allowlist の `ollama` のモデル ID を含む完全な `ollama pull` コマンドで（`task-agent.ts` が `OLLAMA_MODEL_ID` から
+  組む `pullCommand` と一致）、ここでは `check:model-ids` の規則に合わせて ID を伏せた。
+  確認後に `open -a Ollama` で起動し直し、2 秒で `/api/tags` が応答した。
+- (d) 既定値と天井（ADR-8）: 観測した 1 回の実行は最大 2 ステップ、最大 616 トークン、最長 3.7 秒（起動を含む全体）。既定値
+  `maxSteps` 8、`maxTotalTokens` 20 000、`timeoutMs` 120 000 のどれにも届かず、`step-limit`・`token-budget`・`timeout` の停止は
+  起きなかった。見込み（1 ステップ 1〜2 千トークン、十数秒）より小さいが、既定値は安全側の上限なので改めない。天井
+  （`maxSteps` 20、`maxTotalTokens` 100 000、`timeoutMs` 300 000）は既定値より大きく、観測値は既定値にも届かないので、天井も
+  改めない。
+- (e) `readline/promises` が端末でないときに止まらないか（Risks の ❓）: 止まらない。`< /dev/null` と
+  `printf 'y\n' |`（パイプ。`denied 1 pending call(s)` が 2 回出て `completed`、終了コード 0、3 秒）のどちらでも、問いは呼ばれず
+  入力の終わりで待ち続けない。
+- **見つけたこと（9.3 との不一致、タスク 5 の境界の外）**: 端末で問いに **Ctrl-D**（入力の終わり）を打つと、
+  `terminal.question()` が `AbortError: Aborted with Ctrl+D`（`ABORT_ERR`）で拒否され、`runAgentSession` もスクリプトも捕まえない
+  ので、スタックトレースを出して終了コード 1 で落ちる（停止の表示も一覧も出ない）。疑似端末で `\x04` を送って再現した（5.8 秒）。
+  最初の試し（`script` に答えをまとめて流した）では、問いより先に届いた行を readline が捨て、入力の終わりで閉じたあとに
+  `question()` が `ERR_USE_AFTER_CLOSE` で落ちた（同じ原因の別の形）。9.3 は「`y` / `yes` 以外はすべて拒否」なので、
+  タスクの境界の外なのでユーザーの判断に上げ、ユーザーの判断（2026-12-03）でタスク 4.3 を足して直した。`agent-session.ts` の
+  `decide` が、`ask` の `ABORT_ERR` と `ERR_USE_AFTER_CLOSE` の拒否をその呼び出しの拒否にし、標準エラーに
+  `The input ended at the question: the call is denied.` を出して往復を続ける（ほかの拒否はそのまま投げる）。直したあと、疑似端末で
+  Ctrl-D を送る実行を 2 回行い、どちらも上の 1 行を出して `completed`、終了コード 0（6.2 / 3.5 秒）で終わった。
+- 日付: 2026-12-03。ログはスクラッチの `t5/` にある。

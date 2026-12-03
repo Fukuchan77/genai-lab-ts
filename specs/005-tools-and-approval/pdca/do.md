@@ -116,3 +116,20 @@
 
 ### Stash note
 - Three `guard-git: before checkout` stash entries exist and were left in place for the user to review (none dropped). `stash@{0}` is the 3.3 worker's PROVE break (`notFound` → `deleted` in `agent.ts`), restored from the worker's report. `stash@{1}` is gate-self-check fixture work (`tests/fixtures/gate/e2e/unmocked-chat.fixture.ts`, `tests/unit/gate-self-check.test.ts`). `stash@{2}` is stage 002 work (`specs/002-llm-call-basics/`, `tests/unit/hello-task.test.ts`), not this feature
+
+## Wave 6 (/sdd-impl, 2026-12-03)
+
+### Task 5 — `mise run agent` on the local Ollama (manual, recorded in research.md R-1)
+- (a) Interactive round trip through a Python pty driver that answers only on `[y/N]`: 4 runs, `y` → task added, `n` → not added, `n`→`y` on `deleteTask` with a guessed ID → `notFound`; all `completed`, exit 0, 3.3–3.7 s
+- (b) `< /dev/null`: all pending calls denied without asking, `completed`, exit 0, 2–3 s; (e) piped stdin also does not hang
+- (c) Ollama quit by the user (AppleScript `quit` was refused with -128); precondition `pgrep -x ollama` empty and curl exit 7; run took 7 s, exit 1, "Could not connect to Ollama." plus start and pull lines; Ollama restarted with `open -a Ollama`
+- (d) Max observed 2 steps / 616 tokens / 3.7 s; ADR-8 defaults unchanged
+- Finding (outside the task boundary): Ctrl-D at the prompt rejects `question()` with `AbortError` and the script crashes with a stack trace and exit 1 instead of denying (spec 9.3). First attempt via `script` showed the same root cause as `ERR_USE_AFTER_CLOSE`. Raised to the user, who chose to add task 4.3 and fix it
+- PROVE: N/A (manual record); the precondition lines are the evidence that Ollama was stopped
+
+### Task 4.3 — deny the call when the input ends at the question (added by the user's decision)
+- RED: `agent-session.test.ts` gained 3 tests in "input that ends at the question": `ABORT_ERR` then `ERR_USE_AFTER_CLOSE` → both denied, one error line without the tool input, exit 0; an answered call followed by `ABORT_ERR` → `approve` then `deny`; `EIO` → the session rejects and nothing is resumed. The first two failed ("2 failed | 49 passed"); the third passed already (guard against over-catching, proven below)
+- GREEN: `scripts/agent-session.ts` — `askOrDeny` wraps `deps.ask`; the two readline `code`s become an empty answer (deny) plus `The input ended at the question: the call is denied.` on `err`; any other rejection is rethrown. `task-agent.ts` unchanged
+- PROVE (each restored, `cmp`-identical): drop `ABORT_ERR` → 2 fail; drop `ERR_USE_AFTER_CLOSE` → 1 fails; catch every rejection → the `EIO` test fails
+- Manual: pty run sending Ctrl-D twice against the local Ollama → the error line, `completed`, exit 0 (6.2 s / 3.5 s)
+- Codex wave 6 review: Ctrl-D finding escalated and fixed here; pull-line redaction note and ceilings comparison added to R-1 (mechanical); boundary and tool-argument findings dismissed with evidence

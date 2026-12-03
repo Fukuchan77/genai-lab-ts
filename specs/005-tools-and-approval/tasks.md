@@ -363,16 +363,34 @@ _Traces:_ REQ-009, REQ-010, DES-3.5, DES-3.6
   _Depends:_ 4.1
   _Requirements:_ 9.2, 9.6, 9.8, 9.9, 9.10, 10.1, 10.13
   _Traces:_ REQ-009, REQ-010, DES-3.5, DES-3.6
+- [x] 4.3 端末で入力が終わったとき（Ctrl-D）の問いを拒否として扱う（タスク 5 の R-1 で見つけた 9.3 との不一致。ユーザーの判断で追加）
+  - 決定（R-1「見つけたこと」、ユーザーの判断 2026-12-03）: `readline/promises` の `question()` は、問いに Ctrl-D を打つと
+    `code: "ABORT_ERR"` で拒否し、閉じたあとの問いは `code: "ERR_USE_AFTER_CLOSE"` で拒否する。`runAgentSession` の `decide` で
+    `ask` がこの 2 つの `code` のどちらかで拒否したら、その呼び出しを `deny` にし、`err` に入力が終わったことを件数を含まない 1 行で
+    伝え（9.8）、往復を続ける。ほかの理由の拒否は握りつぶさず、そのまま `runAgentSession` の拒否にする。`task-agent.ts` は変えない
+    （`ask` は `terminal.question` のまま）。
+  - RED: `tests/unit/agent-session.test.ts` に、`ask` が `ABORT_ERR` で拒否すると `deny` で `resume` され、続く呼び出しも
+    `ERR_USE_AFTER_CLOSE` なら `deny` になり、`err` に 1 行出て終了コードが停止理由どおりになること、ほかの `code` の拒否は
+    `runAgentSession` の拒否になり `resume` されないこと、を書く。
+  - GREEN: `scripts/agent-session.ts` の `decide` を直す。完了条件: `agent-session.test.ts` と gate が緑。
+  - PROVE: 捕まえる `code` を 1 つ外すと対応するテストが落ちる。すべての拒否を捕まえるとほかの `code` のテストが落ちる。
+  _Boundary:_ `scripts/agent-session.ts`, `tests/unit/agent-session.test.ts`
+  _Depends:_ 4.1, 5
+  _Requirements:_ 9.3, 9.8
+  _Traces:_ REQ-009, DES-3.5, DES-3.6
 
 ### Implementation Notes
 
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
 
+- `readline/promises` の `question()` は、端末での Ctrl-D を `ABORT_ERR` で、閉じたあとの問いを `ERR_USE_AFTER_CLOSE` で拒否する。
+  偽の `ask` はモックのテストで答えを返すだけだったので、手動の確認（タスク 5）まで見えなかった。偽の依存には失敗の筋も書く。
+
 ---
 
 ## 5. Ollama での手動の確認
 
-- [ ] 5 `mise run agent` を手元の Ollama で動かし、承認の往復・停止・接続できないときの案内と時間を research.md の R-1 に記録する
+- [x] 5 `mise run agent` を手元の Ollama で動かし、承認の往復・停止・接続できないときの案内と時間を research.md の R-1 に記録する
   - 決定（plan C5「NFR の 15 秒」、ADR-8、research.md の Risks）: (a) Ollama を起動し allowlist の `ollama` のモデルを取得済みの
     状態で `mise run agent` を実行し、承認の問いに `y` と `n` を答え、停止理由・ステップ数・累積トークン・最後のタスクの一覧が出て
     終了コードが停止理由に合うこと（9.1、9.3、9.5）、(b) 標準入力を端末でなくした実行（`mise run agent < /dev/null`）で全件が
@@ -390,6 +408,13 @@ _Traces:_ REQ-009, REQ-010, DES-3.5, DES-3.6
 ### Implementation Notes
 
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+
+- 承認の問いは `isTTY` が真のときだけ出るので、手動の確認は Python の `pty` で `[y/N]` を待って答える駆動で行った。`script` に答えを
+  まとめて流すと、問いより先の行は readline に捨てられ、入力の終わりで閉じて落ちる（R-1）。
+- Ollama 停止時は 7 秒・終了コード 1・案内 4 行で NFR の 15 秒以内。既定値（8 ステップ / 20 000 トークン / 120 秒）には実測で
+  届かず（最大 2 ステップ / 616 トークン / 3.7 秒）、改めない。
+- 端末で Ctrl-D を打つと `AbortError` を捕まえずに落ちる（9.3 との不一致）。直すのは `scripts/task-agent.ts` で境界の外なので、
+  ユーザーの判断に上げ、タスク 4.3 で直した。
 
 ---
 
