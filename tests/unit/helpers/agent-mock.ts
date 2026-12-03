@@ -171,6 +171,62 @@ export function reactiveModel(
   });
 }
 
+/**
+ * A model that answers the first requests with `before` and then hangs: from request `before.length + 1` on,
+ * it does not return until the request's `abortSignal` fires, and then rejects with the signal's reason (what a
+ * provider does when its fetch is aborted). The test of a time limit or an abort then depends on the signal
+ * only, not on how much real time passes (plan ADR-11). `onHang` runs once the model starts to hang, with the
+ * request's signal, so a test can abort its own controller at that moment.
+ */
+export function hangingModel(
+  before: readonly MockReply[] = [],
+  onHang?: (signal: AbortSignal | undefined) => void,
+): MockLanguageModelV4 {
+  let requests = 0;
+  return new MockLanguageModelV4({
+    doGenerate: async ({ abortSignal }) => {
+      const reply = before[requests];
+      requests += 1;
+      if (reply !== undefined) {
+        return reply;
+      }
+      return new Promise<MockReply>((_resolve, reject) => {
+        if (abortSignal === undefined) {
+          reject(new Error("the hanging mock model got no abortSignal, so it would hang for ever"));
+          return;
+        }
+        const rejectWithReason = () => {
+          reject(abortSignal.reason);
+        };
+        if (abortSignal.aborted) {
+          rejectWithReason();
+          return;
+        }
+        abortSignal.addEventListener("abort", rejectWithReason, { once: true });
+        onHang?.(abortSignal);
+      });
+    },
+  });
+}
+
+/** A model that answers the first requests with `before` and then throws `error` on every later request. */
+export function failingModel(
+  error: unknown,
+  before: readonly MockReply[] = [],
+): MockLanguageModelV4 {
+  let requests = 0;
+  return new MockLanguageModelV4({
+    doGenerate: async () => {
+      const reply = before[requests];
+      requests += 1;
+      if (reply !== undefined) {
+        return reply;
+      }
+      throw error;
+    },
+  });
+}
+
 /** A task store that counts its calls. `contents()` reads the tasks without being counted. */
 export interface RecordingStore {
   readonly store: TaskStore;

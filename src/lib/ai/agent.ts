@@ -8,15 +8,22 @@
 // (spec 005, 1.1, 1.7).
 import "server-only";
 import {
+  APICallError,
   InvalidToolApprovalError,
   isStepCount,
   type ModelMessage,
+  type StopCondition,
   type ToolApprovalResponse,
   ToolLoopAgent,
   tool,
 } from "ai";
 import { z } from "zod";
-import type { CallFailureReason, ModelObject } from "./basics.ts";
+import {
+  type CallFailureReason,
+  DEFAULT_MAX_RETRIES,
+  type ModelObject,
+  toCallFailedError,
+} from "./basics.ts";
 import { TASK_SCHEMA, type Task } from "./extract-task.ts";
 import type { TaskStore } from "./task-store.ts";
 
@@ -254,8 +261,64 @@ function unansweredApprovalIds(history: readonly ModelMessage[]): string[] {
 }
 
 /** What a run counts as its steps end: how many ended, and the tokens they used (0 for what is not reported). */
-function newRunRecord() {
+interface RunRecord {
+  steps: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+function newRunRecord(): RunRecord {
   return { steps: 0, inputTokens: 0, outputTokens: 0 };
+}
+
+/** The tokens of one step as the run counts them: a count that the model did not report is 0. */
+function stepTokens(usage: {
+  readonly inputTokens: number | undefined;
+  readonly outputTokens: number | undefined;
+}) {
+  return { input: usage.inputTokens ?? 0, output: usage.outputTokens ?? 0 };
+}
+
+/** The part of a stopped result that every stop reason has. */
+function stoppedBase(record: RunRecord) {
+  return {
+    status: "stopped",
+    steps: record.steps,
+    usage: { inputTokens: record.inputTokens, outputTokens: record.outputTokens },
+  } as const;
+}
+
+/**
+ * Sorts what `generate()` threw into a stop reason (ADR-3, step 4). The caller's own signal is looked at first,
+ * because a run that the caller aborted is `aborted` even when the time ran out as well (5.8). The time limit is
+ * told by the Web-standard name of the `DOMException`, not by an SDK type. A failed model call is sorted by the
+ * rule of stage 2, and only its kind, its attempts and its HTTP status are kept: the SDK error holds the request
+ * body and the raw response, so it is not put in the result (5.10, 5.11, ADR-5). An approval answer that the SDK
+ * refuses is a setting error of `resume`, not a stopped run.
+ */
+function stoppedByThrow(
+  error: unknown,
+  record: RunRecord,
+  abortSignal: AbortSignal | undefined,
+): AgentStopped {
+  if (abortSignal?.aborted === true) {
+    return { ...stoppedBase(record), stopReason: "aborted" };
+  }
+  if (error instanceof DOMException && error.name === "TimeoutError") {
+    return { ...stoppedBase(record), stopReason: "timeout" };
+  }
+  if (InvalidToolApprovalError.isInstance(error)) {
+    throw new AgentConfigError("decisions", "decisions only for pending approvals", [
+      error.approvalId,
+    ]);
+  }
+  const failed = toCallFailedError(error, DEFAULT_MAX_RETRIES);
+  const statusCode = APICallError.isInstance(failed.cause) ? failed.cause.statusCode : undefined;
+  return {
+    ...stoppedBase(record),
+    stopReason: "error",
+    failure: { reason: failed.reason, attempts: failed.attempts, statusCode },
+  };
 }
 
 /**
@@ -268,15 +331,25 @@ export function createGuardedAgent<T extends GuardedAgentOptions>(
   // Only the three options are read, one by one: a key that the types did not stop cannot reach the SDK.
   const { model, store, limits } = options;
   const maxSteps = checkedLimit("maxSteps", limits?.maxSteps);
-  checkedLimit("maxTotalTokens", limits?.maxTotalTokens);
+  const maxTotalTokens = checkedLimit("maxTotalTokens", limits?.maxTotalTokens);
   const timeoutMs = checkedLimit("timeoutMs", limits?.timeoutMs);
+
+  const tools = createTools(store);
+  /** The run has used its token budget: the steps of this `generate()` call, at or above the limit (5.3). */
+  const tokenBudgetReached: StopCondition<typeof tools> = ({ steps }) =>
+    steps.reduce((total, step) => {
+      const tokens = stepTokens(step.usage);
+      return total + tokens.input + tokens.output;
+    }, 0) >= maxTotalTokens;
 
   const agent = new ToolLoopAgent({
     model,
     instructions: SYSTEM_TEXT,
-    tools: createTools(store),
+    tools,
     toolApproval: TOOL_APPROVAL,
-    stopWhen: isStepCount(maxSteps),
+    stopWhen: [isStepCount(maxSteps), tokenBudgetReached],
+    // The retries of stage 2, written out so that the failure rule below counts the same attempts.
+    maxRetries: DEFAULT_MAX_RETRIES,
   });
   type SdkResult = Awaited<ReturnType<typeof agent.generate>>;
 
@@ -320,48 +393,83 @@ export function createGuardedAgent<T extends GuardedAgentOptions>(
    */
   function convertResult(
     result: SdkResult,
-    record: ReturnType<typeof newRunRecord>,
+    record: RunRecord,
     history: readonly ModelMessage[],
   ): AgentResult {
-    if (result.stoppedBy === "approval") {
-      return {
-        status: "awaiting-approval",
-        pending: pendingApprovals(result.content),
-        history: [...history, ...result.responseMessages],
-      };
+    switch (result.stoppedBy) {
+      case "approval":
+        // A write that waits for a decision is never thrown away, even at a limit (spec, "approval and limits").
+        return {
+          status: "awaiting-approval",
+          pending: pendingApprovals(result.content),
+          history: [...history, ...result.responseMessages],
+        };
+      case "model":
+        // The work is done, so a limit reached at the same step does not change the reason (spec, "priority").
+        return { ...stoppedBase(record), stopReason: "completed", text: result.text };
+      case "stop-condition":
+        // Both limits can hold at the same step: the token budget comes first (5.8, I-6).
+        return {
+          ...stoppedBase(record),
+          stopReason:
+            record.inputTokens + record.outputTokens >= maxTotalTokens
+              ? "token-budget"
+              : "step-limit",
+        };
+      case "tool-without-execute":
+        // Every tool of the lab has `execute`, so this does not happen; it is kept to cover every ending.
+        return {
+          ...stoppedBase(record),
+          stopReason: "error",
+          failure: { reason: "not-retryable", attempts: 1, statusCode: undefined },
+        };
+      default: {
+        // The SDK types the field as optional but always sets it for ToolLoopAgent. Typing what is left as
+        // `undefined` keeps the switch exhaustive: a new ending in a later SDK fails `mise run typecheck` here.
+        const missing: undefined = result.stoppedBy;
+        throw new Error(`the SDK did not say why the run ended (${String(missing)})`);
+      }
     }
-    const stopped = {
-      status: "stopped",
-      steps: record.steps,
-      usage: { inputTokens: record.inputTokens, outputTokens: record.outputTokens },
-    } as const;
-    if (result.stoppedBy === "model") {
-      return { ...stopped, stopReason: "completed", text: result.text };
+  }
+
+  /**
+   * One run, for `start` and `resume` alike (ADR-3): a signal that has already fired ends it before the SDK is
+   * called (5.6); otherwise the SDK runs with the three limits and the signal, and its result or what it threw is
+   * sorted into a result. `input` is what the SDK is given, and `history` is the conversation the run starts from.
+   */
+  async function run(
+    input: { readonly prompt: string } | { readonly messages: ModelMessage[] },
+    history: readonly ModelMessage[],
+    abortSignal: AbortSignal | undefined,
+  ): Promise<AgentResult> {
+    const record = newRunRecord();
+    if (abortSignal?.aborted === true) {
+      return { ...stoppedBase(record), stopReason: "aborted" };
     }
-    if (result.stoppedBy === "stop-condition") {
-      return { ...stopped, stopReason: "step-limit" };
+    let result: SdkResult;
+    try {
+      result = await agent.generate({
+        ...input,
+        timeout: { totalMs: timeoutMs },
+        abortSignal,
+        onStepEnd: (step) => {
+          const tokens = stepTokens(step.usage);
+          record.steps += 1;
+          record.inputTokens += tokens.input;
+          record.outputTokens += tokens.output;
+        },
+      });
+    } catch (error) {
+      return stoppedByThrow(error, record, abortSignal);
     }
-    throw new Error("not implemented: the ending of a run that no tool approval or answer ended");
+    return convertResult(result, record, history);
   }
 
   return {
-    // The conversion of the SDK result into the result types covers the two endings of task 3.2 (waiting for
-    // approval, and the model's answer) and keeps the limit ending of task 3.1. The classification of the
-    // other endings, and of what the SDK throws, arrives with task 3.4.
-    async start(request) {
-      const record = newRunRecord();
-      const result = await agent.generate({
-        prompt: request,
-        timeout: { totalMs: timeoutMs },
-        onStepEnd: (step) => {
-          record.steps += 1;
-          record.inputTokens += step.usage.inputTokens ?? 0;
-          record.outputTokens += step.usage.outputTokens ?? 0;
-        },
-      });
-      return convertResult(result, record, [{ role: "user", content: request }]);
+    async start(request, options) {
+      return run({ prompt: request }, [{ role: "user", content: request }], options?.abortSignal);
     },
-    async resume(previous, decisions) {
+    async resume(previous, decisions, options) {
       // Checked before the SDK is called: a missing or unknown decision must reach neither a tool nor the model (4.4, 4.5).
       const asked = unansweredApprovalIds(previous.history);
       const given = Object.keys(decisions);
@@ -384,28 +492,9 @@ export function createGuardedAgent<T extends GuardedAgentOptions>(
               reason: DENIAL_REASON,
             },
       );
-      const record = newRunRecord();
       // ADR-6: the history of a resumed run is what was handed back, then the approval answers, then what the run adds.
       const messages: ModelMessage[] = [...previous.history, { role: "tool", content: responses }];
-      try {
-        const result = await agent.generate({
-          messages,
-          timeout: { totalMs: timeoutMs },
-          onStepEnd: (step) => {
-            record.steps += 1;
-            record.inputTokens += step.usage.inputTokens ?? 0;
-            record.outputTokens += step.usage.outputTokens ?? 0;
-          },
-        });
-        return convertResult(result, record, messages);
-      } catch (error) {
-        if (InvalidToolApprovalError.isInstance(error)) {
-          throw new AgentConfigError("decisions", "decisions only for pending approvals", [
-            error.approvalId,
-          ]);
-        }
-        throw error;
-      }
+      return run({ messages }, messages, options?.abortSignal);
     },
   };
 }

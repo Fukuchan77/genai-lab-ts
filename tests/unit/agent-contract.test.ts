@@ -152,8 +152,7 @@ function importedSpecifiers(source: string): string[] {
 }
 
 describe("imports of agent.ts (1.1)", { timeout: 1000 }, () => {
-  // The six modules that plan C3 allows. Task 3.1 checks "a subset of these", because the placeholder tools do
-  // not use every one and Biome rejects an unused import. Task 3.4 tightens it to "all six".
+  // The six modules that plan C3 allows, and that the finished module uses: the import set must be exactly these.
   const ALLOWED = [
     "./basics.ts",
     "./extract-task.ts",
@@ -163,14 +162,19 @@ describe("imports of agent.ts (1.1)", { timeout: 1000 }, () => {
     "zod",
   ] as const;
 
-  it("imports only server-only, ai, zod, ./basics.ts, ./extract-task.ts and ./task-store.ts", () => {
+  it("imports exactly server-only, ai, zod, ./basics.ts, ./extract-task.ts and ./task-store.ts", () => {
     const specifiers = [...new Set(importedSpecifiers(readSource(AGENT_PATH)))].sort();
 
-    expect(specifiers.length, "agent.ts must import something").toBeGreaterThan(0);
-    const outside = specifiers.filter((specifier) => !ALLOWED.some((name) => name === specifier));
-    expect(outside, "imports outside the allowed six").toEqual([]);
-    expect(specifiers, "server-only and ai are always needed").toEqual(
-      expect.arrayContaining(["ai", "server-only"]),
+    expect(specifiers).toEqual([...ALLOWED].sort());
+  });
+
+  it("loads the code of ./basics.ts, not only its types: the failure rule of stage 2 is shared (5.7)", () => {
+    // `toCallFailedError` is the one rule that sorts a failed call into the two kinds. A type-only import of
+    // basics.ts would mean that the agent sorts failures by a rule of its own.
+    const source = readSource(AGENT_PATH);
+
+    expect(source).toMatch(
+      /^import\s+\{[^}]*\btoCallFailedError\b[^}]*\}\s+from\s+"\.\/basics\.ts";$/m,
     );
   });
 
