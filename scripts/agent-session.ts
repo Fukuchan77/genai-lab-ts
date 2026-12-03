@@ -52,6 +52,31 @@ export interface AgentSessionDeps {
   readonly pullCommand: string;
 }
 
+/**
+ * The `code`s with which `node:readline/promises` rejects a question when the input has ended: Ctrl-D at the
+ * question, and any question after the input was closed. Ending the input is not a `y`, so the call is denied
+ * (9.3, task 4.3).
+ */
+const INPUT_ENDED_CODES: ReadonlySet<unknown> = new Set(["ABORT_ERR", "ERR_USE_AFTER_CLOSE"]);
+
+function isInputEnded(error: unknown): boolean {
+  return error instanceof Error && "code" in error && INPUT_ENDED_CODES.has(error.code);
+}
+
+/** The typed line, or an empty line (a denial) when the input ended at the question. Other failures are rethrown. */
+async function askOrDeny(deps: AgentSessionDeps, question: string): Promise<string> {
+  try {
+    return await deps.ask(question);
+  } catch (error) {
+    if (!isInputEnded(error)) {
+      throw error;
+    }
+    // The call itself stays out of the error output (9.8).
+    deps.err("The input ended at the question: the call is denied.");
+    return "";
+  }
+}
+
 /** The decision for every pending call: asked one by one in a terminal, otherwise all denied (9.3, 9.4). */
 async function decide(
   deps: AgentSessionDeps,
@@ -70,7 +95,7 @@ async function decide(
   }
   for (const pending of previous.pending) {
     // One at a time: the person reads and answers each question before the next one is shown.
-    const answer = await deps.ask(`Approve ${describePending(pending)}? [y/N] `);
+    const answer = await askOrDeny(deps, `Approve ${describePending(pending)}? [y/N] `);
     decisions.set(pending.approvalId, isApproval(answer) ? "approve" : "deny");
   }
   return Object.fromEntries(decisions);

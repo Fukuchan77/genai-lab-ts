@@ -114,8 +114,8 @@ function fakeAgent(results: readonly AgentResult[]) {
 
 interface SessionOptions {
   readonly interactive?: boolean;
-  /** What the person types, in order. A question with no answer left fails the test. */
-  readonly answers?: readonly string[];
+  /** What the person types, in order; an error rejects that question. A question with no answer left fails the test. */
+  readonly answers?: readonly (string | Error)[];
   readonly tasks?: readonly StoredTask[];
   readonly request?: string;
 }
@@ -134,6 +134,9 @@ async function runSession(agent: GuardedAgent, options: SessionOptions = {}) {
       const answer = options.answers?.[questions.length - 1];
       if (answer === undefined) {
         throw new Error(`no answer is scripted for question ${questions.length}`);
+      }
+      if (answer instanceof Error) {
+        throw answer;
       }
       return answer;
     },
@@ -249,6 +252,50 @@ describe("the approval round trip (9.3)", { timeout: 1000 }, () => {
     expect(questions).toHaveLength(2);
     expect(resumes.map((call) => call.decisions)).toEqual([{ a1: "approve" }, { d1: "deny" }]);
     expect(exitCode).toBe(0);
+  });
+});
+
+/** A rejection of `question()` as `node:readline/promises` gives it: an error with a `code`. */
+function readlineError(code: string): Error {
+  return Object.assign(new Error(`readline rejected the question (${code})`), { code });
+}
+
+describe("input that ends at the question (9.3, task 4.3)", { timeout: 1000 }, () => {
+  it("denies the call when Ctrl-D ends the input, and denies the next one once the input is closed", async () => {
+    const first = awaiting([addPending("a1", MARKED_TASK), deletePending("d1", "task-1")]);
+    const { agent, resumes } = fakeAgent([first, completed()]);
+
+    const { exitCode, err } = await runSession(agent, {
+      answers: [readlineError("ABORT_ERR"), readlineError("ERR_USE_AFTER_CLOSE")],
+    });
+
+    expect(resumes).toHaveLength(1);
+    expect(resumes[0]?.decisions).toEqual({ a1: "deny", d1: "deny" });
+    expect(exitCode, "the exit code still follows the stop reason").toBe(0);
+    expect(err.length, "the error output says the input ended").toBeGreaterThan(0);
+    expect(err.join("\n")).toMatch(/input/i);
+    expect(err.join("\n"), "the tool input stays out of the error output (9.8)").not.toContain(
+      ARG_MARKER,
+    );
+  });
+
+  it("keeps asking the calls after an answered one: only the rejected question is denied", async () => {
+    const { agent, resumes } = fakeAgent([
+      awaiting([addPending("a1")]),
+      awaiting([addPending("a2")]),
+      completed(),
+    ]);
+
+    await runSession(agent, { answers: ["y", readlineError("ABORT_ERR")] });
+
+    expect(resumes.map((call) => call.decisions)).toEqual([{ a1: "approve" }, { a2: "deny" }]);
+  });
+
+  it("does not swallow any other failure of the question: the session rejects and nothing is resumed", async () => {
+    const { agent, resumes } = fakeAgent([awaiting([addPending("a1")]), completed()]);
+
+    await expect(runSession(agent, { answers: [readlineError("EIO")] })).rejects.toThrow(/EIO/);
+    expect(resumes).toHaveLength(0);
   });
 });
 
