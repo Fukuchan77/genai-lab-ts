@@ -7,7 +7,7 @@ skills one stage at a time, from LLM calls up to tool calling with approval. It 
 on-ramp to `from-genai-to-agentic-ai`. Every test must pass deterministically without API
 keys or network access.
 
-## Current state (2026-11-29)
+## Current state (2026-12-03)
 
 Stage 1 ([spec 001](specs/001-dev-environment-and-gates/spec.md), development environment
 and gates) is complete. Its PR (#2) was merged into `main` on 2026-11-25, and the required
@@ -50,8 +50,32 @@ as `ExtractConfigError` before the model is called, and a failed call as stage 2
 rule. `createOllamaModel` in `src/lib/ai/ollama.ts` sets `supportsStructuredOutputs`, so that the JSON
 schema reaches Ollama. Stage 4 also adds the manual `mise run extract` script (`scripts/extract-task.ts`,
 which needs a local Ollama) and the scan test `tests/unit/forbidden-apis.test.ts`, which fails when
-`generateObject` or `streamObject` appears in `src/`, `scripts/`, or `tests/`. Stages 5 and later add the
-rest of the AI code. The commands below are the tasks that `mise tasks ls` lists.
+`generateObject` or `streamObject` appears in `src/`, `scripts/`, or `tests/`.
+
+Stage 5 ([spec 005](specs/005-tools-and-approval/spec.md), tools and approval) is in progress on the branch
+`feat/005-tools-and-approval`. Its PR is not open yet, so the PR number and the merge record are added by the
+reflection after the merge. It adds `createGuardedAgent` (`src/lib/ai/agent.ts`), the one place that builds an
+AI SDK agent. The caller gives only a model, a task store, and optional limits; the module fixes the system
+text, the three tools (`listTasks`, `addTask`, `deleteTask`), and the approval rule: `addTask` and `deleteTask`
+wait for a decision, and `listTasks` runs at once. No option, request, or tool input changes which tools need
+approval. `start(request)` resolves to `AwaitingApproval` (the pending writes with their validated input, and
+the `history` to hand back) or to `AgentStopped` (a stop reason from the closed set, the steps, and the usage).
+`resume(previous, decisions)` needs exactly one `"approve"` or `"deny"` for each pending approval ID, and
+rejects with `AgentConfigError` before the SDK is called when a decision is missing or unknown. A denial reaches
+the model with the lab's own fixed reason, never the caller's words. The three limits (`maxSteps`,
+`maxTotalTokens`, `timeoutMs`) have defaults and ceilings in `DEFAULT_AGENT_LIMITS` and
+`AGENT_LIMIT_CEILINGS`; a limit that is not an integer from 1 to its ceiling is an `AgentConfigError` before the
+model is called, and no limit can be switched off. A failed model call is a stopped run with the reason `error`
+that keeps only the failure kind, the attempts, and the HTTP status, never the SDK error. `src/lib/ai/task-store.ts`
+(`createTaskStore`) is the in-memory task store with sequential IDs (`task-1`, `task-2`, ...); it touches no
+file, network, or clock. Stage 5 also adds the manual `mise run agent` script (`scripts/task-agent.ts`, which
+needs a local Ollama), whose approval loop is `runAgentSession` in `scripts/agent-session.ts`: it asks y/n
+before each write (only `y` or `yes` approves, and input that ends at the question denies), denies every pending
+call without asking when standard input is not a terminal, resumes at most `MAX_APPROVAL_ROUNDS` times, and
+exits 0 only when the run completed. The scan test `tests/unit/agent-scans.test.ts` fails when an agent
+constructor call appears outside `src/lib/ai/agent.ts`, or a string-evaluation call appears anywhere, in
+`src/`, `scripts/`, or `tests/`, comments included (the scan test itself and `tests/fixtures/` excepted).
+Stages 6 and later add the rest of the AI code. The commands below are the tasks that `mise tasks ls` lists.
 
 ## Sources of truth
 
@@ -86,6 +110,7 @@ mise-managed tools from `PATH`, so mise must be active in the shell.
 | Single unit test file / test name | `pnpm exec vitest run tests/unit/<subject>.test.ts` / `pnpm exec vitest run -t "<name>"` |
 | Call the local Ollama model once and print the reply and usage (needs Ollama; not part of `verify`) | `mise run hello` |
 | Ask the local Ollama model for one task in a fixed sentence and print the task and usage (needs Ollama; not part of `verify`) | `mise run extract` |
+| Let the local Ollama model work on an in-memory task list, asking y/n before each write (needs Ollama; not part of `verify`) | `mise run agent` |
 | Start the development server at http://localhost:3000 (the chat route needs a local Ollama; not part of `verify`) | `mise run dev` |
 | Node 27 alpha lane | `MISE_ENV=node27 mise install`, then `MISE_ENV=node27 mise run verify` |
 
@@ -132,7 +157,7 @@ and record the skip in the PR body.
 
 One Next.js App Router app. UI and route handlers live in `src/app/`. Server-side AI
 logic lives in `src/lib/ai/`, one concept per file. `app` may import `lib`; `lib` never
-imports `app`. Gate scripts live in `scripts/`. As of stage 4, `src/` holds:
+imports `app`. Gate scripts live in `scripts/`. As of stage 5, `src/` holds:
 
 - `src/app/layout.tsx`, `src/app/page.tsx` (Server Components; the page renders `<Chat />`), and
   `src/app/globals.css` (Tailwind CSS v4).
@@ -142,20 +167,22 @@ imports `app`. Gate scripts live in `scripts/`. As of stage 4, `src/` holds:
   `handleChatRequest` and does nothing else.
 - `src/lib/ai/model-allowlist.ts`, `basics.ts` (`callModel`, `toCallFailedError`), `chat.ts`
   (`streamChat`, `handleChatRequest`), `chat-request.ts` (`parseChatRequest`), `extract-task.ts`
-  (`extractTask`, `TASK_SCHEMA`), and `ollama.ts`.
+  (`extractTask`, `TASK_SCHEMA`), `agent.ts` (`createGuardedAgent`, `STOP_REASONS`, `AgentConfigError`),
+  `task-store.ts` (`createTaskStore`), and `ollama.ts`.
 
-`scripts/hello.ts`, `scripts/extract-task.ts`, and the chat route (under `mise run dev`) are the only code
-that calls a real model; they run by hand and never under `verify`, the hooks, or CI.
+`scripts/hello.ts`, `scripts/extract-task.ts`, `scripts/task-agent.ts`, and the chat route (under
+`mise run dev`) are the only code that calls a real model; they run by hand and never under `verify`, the
+hooks, or CI.
 
 Several concepts have exactly one place where they are defined, and a check enforces it.
-The first two rows exist today; the other rows are planned and arrive with their stage:
+The first three rows exist today; the other rows are planned and arrive with their stage:
 
 | Concept | Defined only in | Enforced by | Status |
 | --- | --- | --- | --- |
 | Model IDs | `src/lib/ai/model-allowlist.ts` | `check:model-ids` (test fixtures excepted) | in place (stage 1) |
 | Ollama address and model object (`OLLAMA_BASE_URL`, `OLLAMA_MODEL_ID`, `createOllamaModel`) | `src/lib/ai/ollama.ts` | `tests/unit/chat-contract.test.ts` scan: `createOpenAICompatible(` and `11434` appear in no other file under `src/`, `scripts/`, `tests/` (fixtures excepted) | in place (stage 3) |
+| Agent construction | `createGuardedAgent` in `src/lib/ai/agent.ts` | `tests/unit/agent-scans.test.ts` scan: an agent constructor call (the `ToolLoopAgent` class) appears in no other file under `src/`, `scripts/`, `tests/`, comments included (fixtures excepted); `tests/unit/agent-contract.test.ts` checks that `agent.ts` holds exactly one such call and that the options accept only `model`, `store`, and `limits` | in place (stage 5) |
 | Provider/model selection (`AI_PROVIDER`, `AI_MODEL`) | `src/lib/ai/model.ts` | Zod validation at startup | planned (stage 6) |
-| Agent construction | `createGuardedAgent` in `src/lib/ai/agent.ts` | repo scan rejecting other `new ToolLoopAgent` | planned (stage 5) |
 | Input limits and rate limiting | `src/lib/ai/limits.ts` | 400 / 413 / 429 tests | planned (stage 8) |
 
 Tests live in `tests/unit/` (Vitest) and `tests/e2e/` (Playwright). Never put tests next
