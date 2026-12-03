@@ -20,10 +20,10 @@ StageGuide、DES-3.8 = C8 GovernanceSync）。
 | REQ-006 | DES-3.3, DES-3.4, DES-3.6 | T-3.1, T-3.4 | T-3.1: tests/unit/agent-contract.test.ts, tests/unit/agent-stop.test.ts; T-3.4: tests/unit/agent-stop.test.ts | T-3.1: 97a7d15; T-3.4: 1bc7b5a |
 | REQ-007 | DES-3.2, DES-3.3, DES-3.4, DES-3.6 | T-1.2, T-3.2 | T-1.2: tests/unit/agent-scans.test.ts; T-3.2: tests/unit/agent-approval.test.ts | T-1.2: f57d460; T-3.2: 7af065d |
 | REQ-008 | DES-3.3, DES-3.4, DES-3.6 | T-1.1, T-1.2, T-3.1 | T-1.1: tests/unit/forbidden-apis.test.ts; T-1.2: tests/unit/agent-scans.test.ts; T-3.1: tests/unit/agent-contract.test.ts, tests/unit/agent-stop.test.ts | T-1.1: e3cc578; T-1.2: f57d460; T-3.1: 97a7d15 |
-| REQ-009 | DES-3.5, DES-3.6, DES-3.8 | T-4.1, T-4.2, T-4.3, T-5 | T-4.1: tests/unit/agent-session.test.ts; T-4.2: tests/unit/agent-script.test.ts; T-4.3: tests/unit/agent-session.test.ts; T-5: manual (research.md R-1) | T-4.1: cb9f814; T-4.2: 0dda1a4; T-4.3: 43f16c4; T-5: R-1 record commit |
+| REQ-009 | DES-3.5, DES-3.6, DES-3.8 | T-4.1, T-4.2, T-4.3, T-5 | T-4.1: tests/unit/agent-session.test.ts; T-4.2: tests/unit/agent-script.test.ts; T-4.3: tests/unit/agent-session.test.ts; T-5: manual (research.md R-1) | T-4.1: cb9f814; T-4.2: 0dda1a4; T-4.3: 43f16c4; T-5: 2b6bcf0 |
 | REQ-010 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8 | T-1.2, T-2, T-3.1, T-3.2, T-3.3, T-3.4, T-4.1, T-4.2, T-8.1, T-8.2 | T-1.2: tests/unit/agent-scans.test.ts; T-2: tests/unit/task-store.test.ts; T-3.1: tests/unit/agent-contract.test.ts, tests/unit/agent-stop.test.ts; T-3.2: tests/unit/agent-approval.test.ts; T-3.3: tests/unit/agent-approval.test.ts; T-3.4: tests/unit/agent-stop.test.ts; T-4.1: tests/unit/agent-session.test.ts; T-4.2: tests/unit/agent-script.test.ts | T-1.2: f57d460; T-2: d4b75f2; T-3.1: 97a7d15; T-3.2: 7af065d; T-3.3: 9ed79c8; T-3.4: 1bc7b5a; T-4.1: cb9f814; T-4.2: 0dda1a4 |
 | REQ-011 | DES-3.7 | T-6 |  |  |
-| REQ-012 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8 | T-3.1, T-5, T-7.1, T-7.2, T-8.2 | T-3.1: tests/unit/agent-contract.test.ts, tests/unit/agent-stop.test.ts; T-5: manual (research.md R-1) | T-3.1: 97a7d15; T-5: R-1 record commit |
+| REQ-012 | DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.8 | T-3.1, T-5, T-7.1, T-7.2, T-8.2 | T-3.1: tests/unit/agent-contract.test.ts, tests/unit/agent-stop.test.ts; T-5: manual (research.md R-1) | T-3.1: 97a7d15; T-5: 2b6bcf0 |
 
 ## Gaps
 
