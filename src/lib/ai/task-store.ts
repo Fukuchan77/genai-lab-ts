@@ -11,7 +11,7 @@ export interface StoredTask extends Task {
 export interface TaskStore {
   /** A copy of the stored tasks, in the order they were added. Changing the returned array or its tasks does not change the store. */
   list(): readonly StoredTask[];
-  /** Adds the task with the next ID (`task-1`, `task-2`, ...) and returns the stored task. */
+  /** Adds the task with the next ID (`task-1`, `task-2`, ...) and returns a copy of the stored task. Changing the copy does not change the store. */
   add(task: Task): StoredTask;
   /** Removes the task with this ID and returns it. An unknown ID returns `undefined` and changes nothing. */
   remove(id: string): StoredTask | undefined;
@@ -37,7 +37,7 @@ export function createTaskStore(initial: readonly Task[] = []): TaskStore {
         dueDate: task.dueDate,
       };
       tasks.push(stored);
-      return stored;
+      return { ...stored };
     },
     remove(id) {
       const index = tasks.findIndex((task) => task.id === id);

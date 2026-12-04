@@ -88,6 +88,16 @@ describe("createTaskStore: add", { timeout: 1000 }, () => {
     ]);
   });
 
+  it("returns a copy: changing the returned task does not change the store, as with list (2.1, 2.2)", () => {
+    const store = createTaskStore();
+
+    const added = store.add(WRITE_REPORT);
+    added.title = "Changed by the caller";
+    added.priority = "low";
+
+    expect(store.list()).toEqual([{ id: "task-1", ...WRITE_REPORT }]);
+  });
+
   it("keeps the title, the priority and the due date as given, including a null due date (2.2)", () => {
     const store = createTaskStore();
 
