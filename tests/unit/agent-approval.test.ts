@@ -91,6 +91,15 @@ function requestedApprovalIds(history: AwaitingApproval["history"]): string[] {
   );
 }
 
+/** The role of each message of a history and the type of each of its parts (a text message has one text part). */
+function shapeOf(history: AwaitingApproval["history"]): { role: string; parts: string[] }[] {
+  return history.map((message) => ({
+    role: message.role,
+    parts:
+      typeof message.content === "string" ? ["text"] : message.content.map((part) => part.type),
+  }));
+}
+
 describe("what the model is given (1.4, 1.5, 1.6)", PER_TEST, () => {
   async function firstRequest(): Promise<RecordedCall> {
     const model = scriptedModel([textReply("done")]);
@@ -411,6 +420,34 @@ describe("the approval rules are fixed by the module (3.7, 1.2)", PER_TEST, () =
     ).toEqual(["addTask", "deleteTask", "listTasks"]);
     expect(rolesContaining(call, ARG_MARKER), "no smuggled text reaches the model").toEqual([]);
   });
+
+  it.each([
+    { name: "a temperature", setting: { temperature: 0.9 }, sent: "temperature" },
+    {
+      name: "a limit on the output tokens",
+      setting: { maxOutputTokens: 77 },
+      sent: "maxOutputTokens",
+    },
+    { name: "a seed", setting: { seed: 1234 }, sent: "seed" },
+    { name: "a top-p value", setting: { topP: 0.5 }, sent: "topP" },
+  ] as const)(
+    "does not hand $name that is given anyway on to the SDK (run time side of 1.3)",
+    async ({ setting, sent }) => {
+      const model = scriptedModel([textReply("done")]);
+      const smuggled = { model, store: recordingStore().store, ...setting };
+      // The type refuses the key (1.3). The run time must not pass it on either: no fixed key overwrites it.
+      // @ts-expect-error a setting of the SDK is not an option
+      const agent = createGuardedAgent(smuggled);
+
+      await agent.start(REQUEST);
+
+      expect(model.doGenerateCalls).toHaveLength(1);
+      expect(
+        firstCall(model.doGenerateCalls)[sent],
+        `${sent} of the first request`,
+      ).toBeUndefined();
+    },
+  );
 
   it.each([
     {
@@ -860,6 +897,103 @@ describe("resume continues a paused run (4.1-4.7)", PER_TEST, () => {
       { id: "task-3", ...SECOND_TASK },
     ]);
     expect(model.doGenerateCalls, "three requests in all").toHaveLength(3);
+  });
+
+  it("hands back, after a second pause, the request, each message of the run in order, and the approval answer without a reason (3.6, ADR-6, 4.7)", async () => {
+    const { store } = recordingStore([TASK_A]);
+    const SECOND_TASK: Task = { title: "Pack the bags", priority: "high", dueDate: null };
+    const model = scriptedModel([
+      toolCallsReply([toolCall("c1", "addTask", NEW_TASK)]),
+      toolCallsReply([toolCall("c2", "addTask", SECOND_TASK)]),
+      textReply("Both added."),
+    ]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+    const firstApprovalId = approvalIdFor(first, "addTask");
+
+    const second = expectAwaiting(await agent.resume(first, decideAll(first, "approve")));
+
+    expect(shapeOf(second.history), "the order of the messages and of their parts").toEqual([
+      { role: "user", parts: ["text"] },
+      { role: "assistant", parts: ["tool-call", "tool-approval-request"] },
+      { role: "tool", parts: ["tool-approval-response"] },
+      { role: "tool", parts: ["tool-result"] },
+      { role: "assistant", parts: ["tool-call", "tool-approval-request"] },
+    ]);
+    expect(
+      second.history.slice(0, first.history.length),
+      "what was handed back comes first, unchanged",
+    ).toEqual(first.history);
+    const answer = second.history[first.history.length];
+    expect(answer, "the answer follows what was handed back").toEqual({
+      role: "tool",
+      content: [{ type: "tool-approval-response", approvalId: firstApprovalId, approved: true }],
+    });
+    const [answerPart] = Array.isArray(answer?.content) ? answer.content : [];
+    expect(Object.keys(answerPart ?? {}).sort(), "an approval carries no reason").toEqual([
+      "approvalId",
+      "approved",
+      "type",
+    ]);
+    expect(requestedApprovalIds(second.history)).toEqual(
+      second.pending.map((pending) => pending.approvalId),
+    );
+  });
+
+  it.each(["maybe", "yes", "APPROVE", "approved", ""])(
+    "treats the decision %j, which is neither approve nor deny, as a denial (3.7, 4.2, 4.7)",
+    async (spelled) => {
+      const { store, calls, contents } = recordingStore([TASK_A, TASK_B]);
+      const before = contents();
+      const model = scriptedModel([
+        toolCallsReply([toolCall("c1", "deleteTask", { id: "task-1" })]),
+        textReply("Understood."),
+      ]);
+      const agent = createGuardedAgent({ model, store });
+      const first = expectAwaiting(await agent.start(REQUEST));
+      const decisions: Record<string, string> = Object.fromEntries(
+        first.pending.map((pending) => [pending.approvalId, spelled]),
+      );
+
+      // @ts-expect-error the type allows only approve and deny; a caller without types can send any text
+      const done = expectStopped(await agent.resume(first, decisions));
+
+      expect(done).toMatchObject({ stopReason: "completed", text: "Understood." });
+      expect(calls.remove, "the call was not approved, so it did not run").toBe(0);
+      expect(contents()).toEqual(before);
+      expect(resultFor(requestAt(model.doGenerateCalls, 1), "c1")?.output).toEqual({
+        type: "execution-denied",
+        reason: DENIED_REASON,
+      });
+    },
+  );
+
+  it("runs only the call that is approved when the other decision is not one of the two (4.3, 4.2)", async () => {
+    const { store, calls, contents } = recordingStore([TASK_A, TASK_B]);
+    const model = scriptedModel([
+      toolCallsReply([
+        toolCall("c1", "deleteTask", { id: "task-1" }),
+        toolCall("c2", "addTask", NEW_TASK),
+      ]),
+      textReply("Done."),
+    ]);
+    const agent = createGuardedAgent({ model, store });
+    const first = expectAwaiting(await agent.start(REQUEST));
+    const decisions: Record<string, string> = {
+      [approvalIdFor(first, "deleteTask")]: "maybe",
+      [approvalIdFor(first, "addTask")]: "approve",
+    };
+
+    // @ts-expect-error the type allows only approve and deny; a caller without types can send any text
+    const done = expectStopped(await agent.resume(first, decisions));
+
+    expect(done.stopReason).toBe("completed");
+    expect([calls.add, calls.remove], "only the approved add ran").toEqual([1, 0]);
+    expect(contents().map((task) => task.id)).toEqual(["task-1", "task-2", "task-3"]);
+    expect(resultFor(requestAt(model.doGenerateCalls, 1), "c1")?.output).toEqual({
+      type: "execution-denied",
+      reason: DENIED_REASON,
+    });
   });
 
   it("writes the approved add to the store with a new ID, and returns the added task (2.2)", async () => {

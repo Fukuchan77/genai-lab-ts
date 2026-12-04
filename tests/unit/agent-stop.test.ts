@@ -1,7 +1,7 @@
 import { inspect } from "node:util";
 import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   AGENT_LIMIT_CEILINGS,
   AgentConfigError,
@@ -608,6 +608,48 @@ describe("timeout (5.4, ADR-4, ADR-11)", { timeout: 1000 }, () => {
   });
 });
 
+describe("the time limit is the one the caller gives (6.1, 6.2, ADR-11)", { timeout: 1000 }, () => {
+  /**
+   * The values that the SDK turns into a timer signal during one run. The timer itself is replaced by a signal
+   * that never fires, so no real time is waited for or compared: only the number that reaches the SDK is read.
+   */
+  async function timerValuesOf(limits: AgentLimits | undefined): Promise<number[]> {
+    const spy = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() => new AbortController().signal);
+    try {
+      const model = scriptedModel([textReply("done")]);
+      const agent = createGuardedAgent({ model, store: createTaskStore(), limits });
+      const result = stoppedOf(await agent.start(REQUEST));
+      expect(result.stopReason, "the run itself completes").toBe("completed");
+      return spy.mock.calls.map(([milliseconds]) => milliseconds);
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it.each([
+    { name: "a small value", timeoutMs: 1 },
+    { name: "an ordinary value", timeoutMs: 777 },
+    { name: "the ceiling", timeoutMs: AGENT_LIMIT_CEILINGS.timeoutMs },
+  ])(
+    "gives the SDK $name of timeoutMs as the time limit, unchanged (6.2)",
+    async ({ timeoutMs }) => {
+      const values = await timerValuesOf({ timeoutMs });
+
+      expect(values.length, "the SDK was given a time limit").toBeGreaterThan(0);
+      expect(new Set(values)).toEqual(new Set([timeoutMs]));
+    },
+  );
+
+  it("gives the SDK the default time limit, unchanged, when timeoutMs is left out (6.1)", async () => {
+    const values = await timerValuesOf(undefined);
+
+    expect(values.length, "the SDK was given a time limit").toBeGreaterThan(0);
+    expect(new Set(values)).toEqual(new Set([DEFAULT_AGENT_LIMITS.timeoutMs]));
+  });
+});
+
 describe("aborted (5.5, 5.6, 5.8)", { timeout: 1000 }, () => {
   it("stops a run whose signal fires during a request, and sends no more requests", async () => {
     const controller = new AbortController();
@@ -766,6 +808,34 @@ describe("error (5.7, ADR-5)", { timeout: 1000 }, () => {
       usage: { inputTokens: 6, outputTokens: 1 },
     });
   });
+
+  it.each([
+    {
+      name: "a DOMException named AbortError",
+      thrown: () => new DOMException("the request was cut", "AbortError"),
+    },
+    {
+      name: "a plain Error named TimeoutError",
+      thrown: () => Object.assign(new Error("the request took long"), { name: "TimeoutError" }),
+    },
+  ])(
+    "is not a timeout when the model throws $name and neither the time limit nor the caller's signal has fired (5.4)",
+    async ({ thrown }) => {
+      const controller = new AbortController();
+      const model = failingModel(thrown());
+      const agent = createGuardedAgent({ model, store: createTaskStore() });
+
+      const result = stoppedOf(await agent.start(REQUEST, { abortSignal: controller.signal }));
+
+      expect(controller.signal.aborted, "the caller did not abort").toBe(false);
+      expect(result.stopReason, "the stop reason").toBe("error");
+      expect(result).toMatchObject({
+        stopReason: "error",
+        steps: 0,
+        failure: { reason: "not-retryable", attempts: 1, statusCode: undefined },
+      });
+    },
+  );
 
   it("classifies a failure of a resumed run the same way", async () => {
     const model = failingModel(notRetryable({ statusCode: 404 }), [
