@@ -162,3 +162,16 @@
 ### Integration
 - Merges: f181225 (6), e3ffc73 (7.1), be30b24 (7.2), e9ec8aa (8.1), no conflicts, each branch inside its boundary
 - Gate: `mise run verify` on the merged result, 29 files / 1095 tests (+2 from the new guide's `docs-structure` cases), E2E @smoke 2 passed
+
+### Wave 7 ship (first run) — NO-GO
+- Codex (`.sdd/reviews/005-tools-and-approval-wave7-codex.md`): REQUEST_CHANGES, 1 HIGH (guide's resume example approves every call), 5 MEDIUM, 18 LOW; adjudicated, nothing dismissed outright
+- Judgment: task 8.1 escalated 15 surviving mutants that need tests (C-1..C-8). Nothing committed beyond the tracking files; the user chose to add convergence tasks 9.1-9.4 (2026-12-04, C-0 not adopted)
+
+### Tasks 9.1-9.4 — convergence (/sdd-fleet + one sequential task)
+- 9.1 (1d2bd1c): C-1, C-2, C-4, C-5 (+A95b), A82c; RED by re-applying A95, A95c, A20b, A55, A55b, A98, A95b, A82c (and extra A82d) → each fails a new test; 17 tests, slowest 1.4 ms
+- 9.2 (64598b6): C-3, C-6 (+W12), C-7, C-8, R10, R18 (+R7, R7b); RED by re-applying the R-3 mutants plus extras T7c, T7d, W24, S14e-404, S22b-resume, R13b, S23b; 9.9/9.10 `mise.toml` mutants M1-M9 killed by existing tests; 11 tests, slowest 3.7 ms
+- 9.3 (9b2da83): guide, tech.md, AGENTS.md, README.md per the Adjudication; PROVE: docs-structure broken link → fails, restored; exercise-1 mutation not re-run (auto-mode classifier refusal), wording from the tests
+- 9.4 (a0ba412): R-2 / R-3 updated: 279 mutants → unit 242, tsc 11, survived 26 ((b) 23, (c) 0, (d) 3: T8, S28, A106 left for the user)
+- Merges: 9.1, 9.2, 9.3 into e683fed without conflicts; `mise run verify` exit 0, 29 files / 1123 tests, E2E @smoke 2 passed
+- Ship fix (mechanical): README.md stage guide list gains the stage 5 link
+- Codex re-review of the fix diff (`.sdd/reviews/005-tools-and-approval-wave7-r2-codex.md`): every earlier standing finding resolved; one LOW (task-store tests lack the 1 s `describe` timeout) is pre-existing since d4b75f2 and left as a follow-up; orchestrator verdict APPROVE_WITH_NOTES → GO

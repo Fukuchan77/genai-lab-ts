@@ -543,7 +543,7 @@ _Depends:_ 8.1
 _Requirements:_ 1.2, 1.3, 2.2, 2.7, 3.6, 3.7, 4.2, 4.7, 5.4, 6.2, 8.1, 8.2, 9.7, 9.9, 9.10, 10.12, 11.2, 11.3, 11.4, 11.5, 12.5, 12.6
 _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, REQ-009, REQ-010, REQ-011, REQ-012, DES-3.4, DES-3.6, DES-3.7, DES-3.8
 
-- [ ] 9.1 (P) エージェントの生き残った変異をテストで閉じる（C-1、C-2、C-4、C-5、A82c）
+- [x] 9.1 (P) エージェントの生き残った変異をテストで閉じる（C-1、C-2、C-4、C-5、A82c）
   - 決定: C-1 `resume` に `"approve"` 以外の決定（型を外した `"maybe"`・`"yes"`・`"APPROVE"`）を渡すと、ツールは実行されず
     ストアが変わらず、モデルへの tool 結果は固定の拒否の文（A95・A95c）。C-2 固定のキーが上書きしない SDK のキー（`temperature`
     など）を型を外して 1 つ足しても、1 回目の生成要求に届かない（A20b）。C-4 呼び出し側の合図が発火していないとき、モデルが投げる
@@ -558,7 +558,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, REQ-009
   _Depends:_ 8.1
   _Requirements:_ 1.2, 1.3, 3.6, 3.7, 4.2, 4.7, 5.4, 6.2, 10.12
   _Traces:_ REQ-001, REQ-003, REQ-004, REQ-005, REQ-006, REQ-010, DES-3.6
-- [ ] 9.2 (P) ストア・スクリプト・走査の生き残った変異をテストで閉じ、9.9・9.10 の非空虚を確かめる（C-3、C-6、C-7、C-8、R10、R18）
+- [x] 9.2 (P) ストア・スクリプト・走査の生き残った変異をテストで閉じ、9.9・9.10 の非空虚を確かめる（C-3、C-6、C-7、C-8、R10、R18）
   - 決定: C-3 `add` に `id` と余分なキーを持つオブジェクト（変数に入れて渡す）を渡しても、ID は `task-<n>`、キーは 4 つだけ
     （T6・T7b）。C-6 `task-agent.ts` が `listTasks: () => store.list()` と依頼文の定数 `REQUEST` を `request` に渡すこと（W10・W12）、
     `scripts/agent-session.ts` が実行時の import を持たないこと（S23）。C-7 接続できない・404・その他の 3 つの案内が互いの行を
@@ -573,7 +573,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, REQ-009
   _Depends:_ 8.1
   _Requirements:_ 2.2, 2.7, 8.1, 8.2, 9.7, 9.9, 9.10, 10.12
   _Traces:_ REQ-002, REQ-008, REQ-009, REQ-010, DES-3.4, DES-3.6
-- [ ] 9.3 (P) 解説・steering・`AGENTS.md`・`README.md` を、Codex のウェーブ 7 のレビューで残った指摘どおりに直す
+- [x] 9.3 (P) 解説・steering・`AGENTS.md`・`README.md` を、Codex のウェーブ 7 のレビューで残った指摘どおりに直す
   - 決定: 解説の `resume` の例を、人が確かめた決定を受け取って 1 回 `resume` する形にし、繰り返すときは上限つきの
     `runAgentSession` を指す（HIGH）。課題 1 の失敗の文を 1 つの例として書き、混在の筋書きでは別の assertion で落ちると書く。
     `tech.md` の停止の分類に、`InvalidToolApprovalError` が `AgentConfigError` になる分岐と `tool-without-execute` の `error` を足す。
@@ -585,7 +585,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, REQ-009
   _Depends:_ 8.1
   _Requirements:_ 11.2, 11.3, 11.4, 11.5, 12.5, 12.6
   _Traces:_ REQ-011, REQ-012, DES-3.7, DES-3.8
-- [ ] 9.4 research.md の R-2・R-3 を Convergence の結果で直す
+- [x] 9.4 research.md の R-2・R-3 を Convergence の結果で直す
   - 決定: R-3 の C-1〜C-8 と A82c・R10・R18 を「9.1・9.2 のテストで閉じた」に移し、落ちたテストを記録する。Codex の LOW
     （A95b、S28、T8、A44・A42c、R7・R7b、W12、A106）の分類の根拠を直す。R-2 の C-0 を任意として分け、9.9・9.10 の非空虚の
     根拠を 9.2 の結果に直す。
@@ -598,3 +598,9 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, REQ-009
 ### Implementation Notes
 
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+
+- 9.1・9.2: いまの実装はすでに正しいので、RED は R-3 の変異を入れ直して作った（22 件すべてが新しいテストで落ちる）。A82c は実時間を
+  比べず、SDK が `timeout.totalMs` を渡す `AbortSignal.timeout` の引数を `vi.spyOn` で読んで固定した。9.9・9.10 は `mise.toml` の
+  変異 M1〜M9 が既存のテストで落ちたので、テストは足していない。
+- 9.3: 課題 1 の変異（`deleteTask` の承認を外す）は auto mode の分類器に拒否され、再実行していない（タスク 6 では実行済み）。
+- 9.4: R-3 は 279 件のうち単体 242・tsc 11・生き残り 26（(b) 23、(c) 0、(d) 3）。(d) の T8・S28・A106 はユーザーの判断に残した。
