@@ -13,7 +13,7 @@ const WRITE_REPORT: Task = { title: "Write the report", priority: "high", dueDat
 const BUY_MILK: Task = { title: "Buy milk", priority: "low", dueDate: null };
 const CALL_DENTIST: Task = { title: "Call the dentist", priority: "medium", dueDate: "2026-12-01" };
 
-describe("createTaskStore: listing", () => {
+describe("createTaskStore: listing", { timeout: 1000 }, () => {
   it("starts empty when no initial tasks are given", () => {
     expect(createTaskStore().list()).toEqual([]);
   });
@@ -67,7 +67,7 @@ describe("createTaskStore: listing", () => {
   });
 });
 
-describe("createTaskStore: add", () => {
+describe("createTaskStore: add", { timeout: 1000 }, () => {
   it("gives the first task of an empty store the ID task-1", () => {
     const store = createTaskStore();
 
@@ -151,7 +151,7 @@ describe("createTaskStore: add", () => {
   });
 });
 
-describe("createTaskStore: remove", () => {
+describe("createTaskStore: remove", { timeout: 1000 }, () => {
   it("removes exactly the task with the ID and returns it (2.3)", () => {
     const store = createTaskStore([WRITE_REPORT, BUY_MILK, CALL_DENTIST]);
 
@@ -191,7 +191,7 @@ describe("createTaskStore: remove", () => {
   });
 });
 
-describe("createTaskStore: sequential IDs", () => {
+describe("createTaskStore: sequential IDs", { timeout: 1000 }, () => {
   it("does not reuse the ID of the last task that was removed (2.7)", () => {
     const store = createTaskStore([WRITE_REPORT, BUY_MILK]);
 

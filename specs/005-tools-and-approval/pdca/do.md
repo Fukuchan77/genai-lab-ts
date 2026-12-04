@@ -176,3 +176,12 @@
 - Ship fix (mechanical): README.md stage guide list gains the stage 5 link
 - Codex re-review of the fix diff (`.sdd/reviews/005-tools-and-approval-wave7-r2-codex.md`): every earlier standing finding resolved; one LOW (task-store tests lack the 1 s `describe` timeout) is pre-existing since d4b75f2 and left as a follow-up; orchestrator verdict APPROVE_WITH_NOTES → GO
 - 8.2 (R-4): outbound network denied via `sandbox-exec` (probe: `EPERM` inside, TLS reached outside), API-key-like vars unset → `mise run verify` exit 0, 29 files / 1123 tests, @smoke 2 passed, same as online; slowest mock-only test 102.8 ms; deps unchanged vs main; `check:model-ids` 0 findings; `e2e:all` 22 passed. `mise run security` exit 1: cross-spawn@7.0.6 (GHSA-ghv9-86vm-4v8m critical, GHSA-m6qr-m48x-3xhh high) via @ai-sdk/react > @ai-sdk/mcp; lockfile identical to main, so not stage 5's change; bump is out of 8.2's boundary and left to the user
+
+## Reflection follow-up (2026-12-04)
+
+### `task-store.test.ts` timeout (wave 7 r2 LOW, user's decision to include in PR #17)
+- Change: the 4 `describe` blocks in `tests/unit/task-store.test.ts` gain `{ timeout: 1000 }` (ADR-10 of stage 4, spec NFR)
+- RED: on the base file, a temporary test that waits 1.1 s in `createTaskStore: listing` passed (`✓ PROVE slow 1105ms`, default timeout)
+- GREEN: 22 tests pass; Biome clean
+- PROVE (restored, `cmp`-identical): the same 1.1 s test in each of the 4 `describe`s → 4 fail with `Test timed out in 1000ms`
+

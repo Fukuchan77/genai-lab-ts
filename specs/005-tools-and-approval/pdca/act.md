@@ -17,7 +17,7 @@ Ollama 停止時の案内 7 秒で目標を下回った。PR #17 は必須の CI
 
 ## Outcome
 
-**Success**（進め方の課題 4 件つき。成果物の残りは、ユーザーの判断待ちの (d) 3 件と LOW 1 件）。
+**Success**（進め方の課題 4 件つき。成果物の残りは、ユーザーの判断待ちの (d) 3 件。LOW 1 件は振り返りで閉じた）。
 
 段 4 の Prevention の効き目:
 
@@ -104,8 +104,8 @@ plan の段階の Codex のレビュー（3 回）は、とくに効いた。HIG
    静的に強制するか、`AGENTS.md` の規則の対象外と書くか）、A106（`AgentConfigError` が配列を写すことを契約にするか）。
 4. **【ユーザー】`guard-git` の stash 3 件を確かめる**: `stash@{0}` は 3.3 のワーカーの PROVE の壊れた状態（捨ててよいはず）、
    `stash@{1}` は gate の自己検査の fixture の作業、`stash@{2}` は段 2 の作業。どれも落としていない。
-5. **【Claude、follow-up】`tests/unit/task-store.test.ts` の `describe` に `{ timeout: 1000 }` を足す**（wave 7 の再レビューの LOW。
-   d4b75f2 からある）。
+5. **【済み（ユーザーの判断、この PR）】`tests/unit/task-store.test.ts` の 4 つの `describe` に `{ timeout: 1000 }` を足した**
+   （wave 7 の再レビューの LOW。d4b75f2 からあった）。PROVE は do.md「Reflection follow-up」。
 6. **【ユーザー】Learnings → Rules の候補を判断する**: レビューのファイルの行数の検査、`/sdd-tasks` の「またぐ主張」、
    解説の例を憲章に照らす。段 2〜4 からの候補も未判断のまま残っている。
 7. **【段 6 の spec】段 5 の予防策を入力に入れる**: ウェーブごとの変異、依存の失敗の形、`offline-verify-with-sandbox-exec` の

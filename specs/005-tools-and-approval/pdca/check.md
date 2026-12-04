@@ -15,7 +15,7 @@ PDCA Check: 実装の結果（[do.md](do.md)）を、計画（[plan.md](../plan.
 | 失敗したモデル呼び出しは `error` で止まり、失敗の種類・試行回数・HTTP の状態だけを残す（漏えいの検査は段 4 のパターン） | wave 5 の Codex が `retries-exhausted` の結果を漏えいの検査が見ていない MEDIUM を指摘。結果全体の `toEqual` と目印に直し、`cause` を足す変異が 3 件を落とす | ⚠️ → ✅ |
 | 走査: `new ToolLoopAgent` は `agent.ts` だけ、`eval(`・`new Function` はどこにも無い（コメントも、単語の境界つき） | `agent-scans.test.ts` が緑。fixture の除外を外すと 6 件、各 `\b` を外すと対照の行で失敗。実ファイルのコメントに禁止の語を書く変異（W21〜W23）も失敗 | ✅ |
 | スクリプト: 端末で y/n を聞き、端末でなければ聞かずに拒否、再開は `MAX_APPROVAL_ROUNDS` まで、完了でだけ終了コード 0 | `agent-session.test.ts` が緑（plan の Codex レビューの MEDIUM を受けて、往復を依存注入の関数 `runAgentSession` に切り出した）。**ただし入力が質問の途中で終わる場合（Ctrl-D）は、タスク 5 の手動の確認で初めて見つかった**（スタックトレースと終了コード 1。spec 9.3 に反する）。タスク 4.3 を足して直した | ⚠️ → ✅ |
-| NFR: モックだけのテストは 1 件 1 秒以内（`{ timeout: 1000 }` で強制） | R-4 (b): 最遅 102.8 ms。子プロセスのテストも最大 311.0 ms。**`task-store.test.ts` の `describe` に `{ timeout: 1000 }` が無い**（wave 7 の再レビューの LOW。実測は 2.4 ms） | ⚠️ |
+| NFR: モックだけのテストは 1 件 1 秒以内（`{ timeout: 1000 }` で強制） | R-4 (b): 最遅 102.8 ms。子プロセスのテストも最大 311.0 ms。`task-store.test.ts` の `describe` に `{ timeout: 1000 }` が無かった（wave 7 の再レビューの LOW。実測は 2.4 ms）。振り返りで 4 つの `describe` に足して閉じた | ⚠️ → ✅ |
 | NFR: Ollama が止まっているとき、15 秒以内に案内を出す | R-1 (c): 7 秒、終了コード 1、接続できない旨と起動・pull の案内。前提（`pgrep -x ollama` が空、curl が終了コード 7）をあわせて記録 | ✅ |
 | ADR-8 の既定値と天井 | R-1 (d): 観測の最大は 2 ステップ・616 トークン・3.7 秒。既定値は変えない | ✅ |
 | 10.10: verify はオフラインで同じ合否 | R-4 (a): `sandbox-exec` で外向きの通信を拒否（中で `EPERM`、外で TLS まで届くことを確かめた）。どちらも終了コード 0、1123 件、`@smoke` 2 本 | ✅ |

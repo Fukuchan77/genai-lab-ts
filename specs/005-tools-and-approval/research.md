@@ -961,7 +961,8 @@ A82c の観測の方法。SDK は `timeout.totalMs` を `AbortSignal.timeout(ms)
     子プロセスのテストを含めても、1 秒を超えたものは 0 件。
   - 注: 実測はすべて 1 秒未満だが、plan の「すべての `describe` は 1 件 1 秒の `timeout`」は完全には満たしていない。
     `task-store.test.ts` の `describe` に `{ timeout: 1000 }` が無いのは、ウェーブ 7 のレビュー（`.sdd/reviews/005-tools-and-approval-wave7-r2-codex.md`）で
-    既存の LOW とされ、follow-up として残っている。
+    既存の LOW とされ、follow-up として残っていた。段 5 の振り返り（2026-12-04）で 4 つの `describe` に `{ timeout: 1000 }` を足して閉じた
+    （`pdca/do.md`「Reflection follow-up」）。
 - (c) 12.1: `git diff --quiet main -- package.json pnpm-lock.yaml` は終了コード 0（差分なし）。段 5 は依存を足していない。
   依存の検査を含む `repo-policy.test.ts`（52 件）は (a) の verify の中で緑。
 - (d) 12.2: I-1〜I-9（9 節）と R-1〜R-3 が揃っている。`pnpm ls --depth 0` の結果は `ai@7.0.183`、`zod@4.6.7`、
