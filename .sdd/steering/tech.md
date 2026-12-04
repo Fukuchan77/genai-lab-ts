@@ -4,15 +4,19 @@
 MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitution.md)。ここでは
 その原則を「どう書くか」の形で示す。
 
-> 状態（2026-11-29 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
+> 状態（2026-12-03 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
 > `package.json`、`lefthook.yml`、CI、`src/` / `tests/` の基盤）。段 2（spec 002）は PR #10 でマージ済みで、
 > AI SDK（`ai`）、Ollama 用の `@ai-sdk/openai-compatible`、`server-only`、`zod`（`ai` の peer）を導入した。
 > 段 3（spec 003）は PR #11 でマージ済み（2026-11-29）。`@ai-sdk/react`（`useChat`）と
 > Tailwind CSS v4（`tailwindcss`、`@tailwindcss/turbopack`）を導入し、`zod` を `/api/chat` の本文の検証に使い始めた。
 > 段 4（spec 004、構造化出力）は PR #13 でマージ済み（2026-11-29）。依存は足さず、
 > `ai` の `Output.object` と `zod` をモデルの出力の検証に使い始めた。`ollama.ts` に `supportsStructuredOutputs: true` を足した。
-> shadcn/ui は部品が増える段 5 以降で導入する。下表の版は確認日つきの参考値で、正本は `mise.toml`、`package.json`、`pnpm-lock.yaml`。
-> 版番号を合否に使わない。
+> 段 5（spec 005、ツールと承認）は実装を終えた（PR の番号とマージの記録はマージ後の振り返りで足す）。依存は足さず、
+> `ai` の `ToolLoopAgent`・`tool`・`isStepCount` と `zod` を、エージェントとツールの入力の検証に使い始めた。
+> `src/lib/ai/agent.ts`（`createGuardedAgent`）、`src/lib/ai/task-store.ts`、承認の往復を持つ手動のスクリプト
+> （`scripts/task-agent.ts`、`scripts/agent-session.ts`）と mise タスク `agent` を足した。
+> shadcn/ui は未導入のまま（段 5 はチャット画面を変えない）。UI の部品が増える段で導入する。
+> 下表の版は確認日つきの参考値で、正本は `mise.toml`、`package.json`、`pnpm-lock.yaml`。版番号を合否に使わない。
 
 ## Stack
 
@@ -22,9 +26,9 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 | Package manager | pnpm 12.22 以上 | `mise.toml` と `package.json#packageManager` を一致させる |
 | Language | TypeScript 7.1 beta（Go ネイティブ） | `strict`。stable / RC が出たら切り替える |
 | Framework | Next.js 16.5 canary（App Router / Turbopack）+ React 19.3 | RSC 既定 |
-| AI | Vercel AI SDK 7（`ai`、Ollama 用の `@ai-sdk/openai-compatible`、画面の `useChat` を持つ `@ai-sdk/react`。各社のプロバイダは後続の段） | テストは `ai/test` のモックモデル。`server-only` で AI 呼び出しのモジュールをサーバー専用にする。`@ai-sdk/react` は `ai` の版に exact に縛られるので、`ai` を上げるときは同じ更新で上げる（spec 003 ADR-1） |
-| Validation | Zod 4.6 | システム境界で一度だけ検証。段 3 の `src/lib/ai/chat-request.ts` が `/api/chat` の本文を strict に検証する。段 4 の `TASK_SCHEMA`（`src/lib/ai/extract-task.ts`）がモデルの構造化出力を strict に検証する（SDK が一度だけ検証し、内部で再検証しない）。`ai` と `@ai-sdk/openai-compatible` の peer でもある |
-| UI | Tailwind CSS v4（`tailwindcss`）を Turbopack のローダー `@tailwindcss/turbopack` で組み込む。shadcn/ui は未導入 | 段 3 で導入。`next.config.ts` の `turbopack.rules` に置き、`postcss` は使わない。`src/app/globals.css` は `@import "tailwindcss";` だけを持つ。shadcn/ui は部品が増える段 5 以降 |
+| AI | Vercel AI SDK 7（`ai`、Ollama 用の `@ai-sdk/openai-compatible`、画面の `useChat` を持つ `@ai-sdk/react`。各社のプロバイダは後続の段） | テストは `ai/test` のモックモデル。`server-only` で AI 呼び出しのモジュールをサーバー専用にする。`@ai-sdk/react` は `ai` の版に exact に縛られるので、`ai` を上げるときは同じ更新で上げる（spec 003 ADR-1）。エージェント（`ToolLoopAgent`）は `createGuardedAgent`（`src/lib/ai/agent.ts`）だけが作る |
+| Validation | Zod 4.6 | システム境界で一度だけ検証。段 3 の `src/lib/ai/chat-request.ts` が `/api/chat` の本文を strict に検証する。段 4 の `TASK_SCHEMA`（`src/lib/ai/extract-task.ts`）がモデルの構造化出力を strict に検証する（SDK が一度だけ検証し、内部で再検証しない）。段 5 の `agent.ts` では、ツールの入力（`addTask` は `TASK_SCHEMA`、`listTasks` と `deleteTask` は `z.strictObject`）を SDK が実行の前に検証し、合わない呼び出しは実行も承認もされない。`ai` と `@ai-sdk/openai-compatible` の peer でもある |
+| UI | Tailwind CSS v4（`tailwindcss`）を Turbopack のローダー `@tailwindcss/turbopack` で組み込む。shadcn/ui は未導入 | 段 3 で導入。`next.config.ts` の `turbopack.rules` に置き、`postcss` は使わない。`src/app/globals.css` は `@import "tailwindcss";` だけを持つ。shadcn/ui は UI の部品が増える段で導入する（段 5 は画面を変えず、導入しなかった） |
 | Lint / Format | Biome | 単一の規約 |
 | Testing | Vitest（unit）/ Playwright（E2E） | 未モック通信は失敗 |
 | Hooks / Security | lefthook / gitleaks / osv-scanner / `pnpm audit` | `mise.toml` で exact pin |
@@ -74,8 +78,9 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   `system` のままで、`callModel` が `instructions` に渡す（spec 002 ADR-2）。
 - **Scripts run by Node**: `scripts/*.ts` は Node の型の除去で直接実行する。消せる構文だけを使い、型だけの import は
   `import type`、相対 import は `.ts` 拡張子つき。`tsconfig.json` の `erasableSyntaxOnly`・`verbatimModuleSyntax`・
-  `allowImportingTsExtensions` が `mise run typecheck` で守らせる。`server-only` を import するモジュールは
-  `node --conditions=react-server` で読む（`mise run hello`、`mise run extract`）。Vitest は `server-only` だけを空のモジュールに
+  `allowImportingTsExtensions` が `mise run typecheck` で守らせる。ただし型だけの相対 import の拡張子は typecheck が見ないので、
+  `tests/unit/node-run-imports.test.ts` がスクリプトからたどれるすべてのファイルで確かめる（段 5 の振り返り、S28）。`server-only` を import するモジュールは
+  `node --conditions=react-server` で読む（`mise run hello`、`mise run extract`、`mise run agent`）。Vitest は `server-only` だけを空のモジュールに
   置き換える alias を持つ。
 - **Dependency agent skills**: 依存が同梱する agent skill は承認しない（`pnpm-workspace.yaml` の `permissions`、
   `ai` は `skills: false`）。AI SDK の API は `node_modules/ai/docs/` の同梱文書で確かめる。
@@ -96,9 +101,50 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   - 現在時刻を関数の中で読まず、基準日を引数（`referenceDate`）で受け取る。テストの結果が実行した日付に依存しない。
 - **Agents**: `createGuardedAgent`（`src/lib/ai/agent.ts`）経由でのみ作る。停止条件はステップ数・
   累積トークン・実行時間の 3 種。停止理由は閉じた語彙
-  `completed | step-limit | token-budget | timeout | aborted | error`。
-- **Tool approval**: 書き込み・破壊的なツールは `toolApproval` で承認待ち。要否はサーバー側で決める。
-- **Untrusted data**: ツール結果と外部入力はデータとして扱う。`eval` / `new Function` を使わない。
+  `completed | step-limit | token-budget | timeout | aborted | error`（`STOP_REASONS`。変えるには憲章の改正が要る）。
+  `ToolLoopAgent` の生成は `agent.ts` の 1 か所だけで、ほかのファイルは走査テストが拒否する（structure.md の
+  Single Points of Definition）。段 5 の実装（`agent.ts`）が守る形:
+  - 呼び出し側が決めるのは `model`・`store`・`limits` の 3 つだけ。ツール・承認の規則・system 文は `agent.ts` が固定し、余分なキーは
+    `Exact` 型が（変数に入れたオブジェクトでも）コンパイルエラーにする。`Exact` が見るのはトップレベルのキーだけで、`limits` の中の
+    未知のキーは型では拒まない（実行時には `limits` から既知の 3 項目だけを読む）。モデルは引数で受け取り、モデル ID も接続先も持たない。
+  - 上限は `maxSteps`・`maxTotalTokens`・`timeoutMs`。省略すると既定値（`DEFAULT_AGENT_LIMITS`）になり、1 以上の整数でない値や天井
+    （`AGENT_LIMIT_CEILINGS`）を超える値は `AgentConfigError`（メッセージに値を含めない）。「無制限」を表すキーも値も無い。検査は
+    `maxSteps` → `maxTotalTokens` → `timeoutMs` の順で、モデルを呼ぶ前に行う。数値の正本はこの 2 つの定数で、文書やテストに写さない。
+  - 停止条件の書き方: ステップ数は SDK の `isStepCount`、累積トークンは `agent.ts` の `StopCondition`（モデルが報告しないトークンは
+    0 と数えるので、報告しないモデルではほかの 2 つが止める）、実行時間は `generate()` の `timeout: { totalMs }`。
+  - 結果の形: 承認待ちは停止ではなく一時停止なので、`status: "awaiting-approval"` は停止理由を持たず、`pending` と、`resume` に
+    返す `history` を持つ（憲章 原則 6 の「停止理由を結果に含める」はこう読む）。`status: "stopped"` は `stopReason`・`steps`・`usage` を
+    持ち、`text` は `completed` のときだけ、`failure`（`reason`・`attempts`・`statusCode` だけ。SDK のエラーは入れない）は `error` の
+    ときだけ持つ。
+  - 停止の分類: 投げられたときは `stoppedByThrow` が、呼び出し側の合図が発火済みなら `aborted`（時間切れと同時でも）、`TimeoutError` の
+    `DOMException` なら `timeout`、SDK の `InvalidToolApprovalError`（`resume` が組んだ承認の応答を SDK が拒んだとき）なら停止の結果にせず
+    `AgentConfigError`（`field` は `decisions`）で reject し、それ以外は段 2 の `toCallFailedError` で分けた `error` にする。投げられ
+    なかったときは SDK の `stoppedBy` で見分ける: `model` は `completed`（同じステップで上限に達していても）、`stop-condition` は
+    累積トークンが上限以上なら `token-budget`、そうでなければ `step-limit`、`approval` は承認待ち、`tool-without-execute` は
+    `error`（`not-retryable`、試行 1。3 つのツールはどれも `execute` を持つので、現行のツールでは通常到達しない）。開始前に発火済みの
+    合図は、モデルを呼ばずに `aborted`。`stoppedBy` の網羅は `switch` の型が守る。
+  - 実行の記録: 終わったステップの数と usage は、`generate()` ごとの `onStepEnd` で数える（非推奨の別名 `onStepFinish` は使わない）。
+    例外で終わった実行も、終わったステップだけを数える。
+- **Tool approval**: 書き込み・破壊的なツールは `toolApproval` で承認待ち。要否はサーバー側で決める。段 5 の実装が守る形:
+  - `addTask` と `deleteTask` は `"user-approval"`、`listTasks` は承認なし。要否を決めるのは `agent.ts` の定数 `TOOL_APPROVAL` だけで、
+    オプション・リクエスト・履歴・ツールの入力では変えられない。
+  - 再開は `resume(previous, decisions)`。`decisions` は承認 ID から `approve` / `deny` への対応で、SDK を呼ぶ前に、
+    `previous.history` の最後の assistant メッセージにある応答待ちの承認の要求の ID と突き合わせる。決定の欠けも、要求していない ID の
+    決定も `AgentConfigError`（`field` は `decisions`）で、モデルにもツールにも届かない。SDK の `tool-approval-response` は `resume`
+    が組み、拒否に付く文は固定の英語（`DENIAL_REASON`）なので、呼び出し側が選べるのは決定だけ。
+  - 履歴の改ざん（偽の要求と承認を両方書いた履歴）は検出しない。ブラウザに履歴を預ける形（チャット画面での承認）では署名
+    （`experimental_toolApprovalSecret`）が要る。段 5 は採っていない（spec 005 ADR-7）。
+  - タスクのストアは `createTaskStore`（`src/lib/ai/task-store.ts`）。メモリだけで、ID は `task-1`、`task-2` … と連番にして使い直さず、
+    `list()` は写しを返す。import は `import type { Task }` だけで、時計・環境変数・ネットワークに触れない。
+  - 手動の入口は `mise run agent`（`scripts/task-agent.ts`）。承認の往復は `scripts/agent-session.ts` の `runAgentSession` が、
+    エージェント・問い・端末かどうか・出力を引数で受け取って動かす（偽の依存でテストする）。`y` / `yes` だけが承認で、空・ほかの答え・
+    端末でないとき・入力が終わったとき（Ctrl-D）は拒否する。往復は最大 `MAX_APPROVAL_ROUNDS` 回。ツール引数の値を見せるのは承認の問いと
+    最後のタスクの一覧だけで、停止とエラーの表示には出さない。モデルの答え（`completed` の `text`）は表示しない。
+- **Untrusted data**: ツール結果と外部入力はデータとして扱う（段 5 の system 文もそう伝える）。`eval(` と `new Function` を使わない。
+  走査テスト `tests/unit/agent-scans.test.ts` が `src/`・`scripts/`・`tests/` のコメントを含む全ファイルから、この 2 つの書き方と
+  `new ToolLoopAgent`（`agent.ts` 以外）を語として拒否する（`evaluate(` は拒否しない。例外は走査テスト自身と `tests/fixtures/`）。
+  ほかの文字列評価の書き方は見つけない。`docs/`、spec、steering はこの走査の対象外で、モデル ID の検査（`check:model-ids`）は
+  `docs/` を含む。
 - **Server / client**: RSC 既定。`"use client"` は対話が必要な末端だけ。API キー参照や AI 呼び出しの
   モジュールは `server-only`。
 - **Errors**: テストが予期せず落ちたら、スキップ・リトライ・期待値の緩和ではなく原因を直す。

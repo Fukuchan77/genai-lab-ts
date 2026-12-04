@@ -38,6 +38,7 @@ metadata:
   10 の変異がすべて失敗した。最初の版（自前のプロパティ名 + `JSON.stringify`）は `Map`・入れ子の `Error`・シンボルの
   3 つを見逃し、再レビュー（`.sdd/reviews/004-structured-output-2.2-fix-review.md`）で `inspect` に変えた。
   `tests/unit/extract-task.test.ts` の 4.4 と 3.6 のテストがこの形である。
+- **Evidence（005-tools-and-approval）**: 停止の結果（例外でなく値）にも使った（10.8）。wave 5 の Codex が、`retries-exhausted` の結果を漏えいの検査が見ていない MEDIUM を指摘し、結果全体の `toEqual` と目印に直した。`failure` に `cause` を足す変異で 3 件が失敗する（`specs/005-tools-and-approval/pdca/do.md` wave 5）。エラーでなく結果のオブジェクトを返す設計では、`inspect` より「許した項目だけを持つ」ことを `toEqual` で縛るほうが直接的。
 - **Caveats**:
   - 目印で探す形なので、目印を持てない値（空白だけの `text`）の漏れは原理的に見えない。この限界は (b) として記録する
     （段 4 の R-3 の V5f）。
