@@ -106,6 +106,49 @@ describe("createTaskStore: add", () => {
 
     expect(store.list()).toHaveLength(2);
   });
+
+  // A variable is not an object literal, so the compiler does not reject the extra keys: only the store's own
+  // copying keeps them out. The agent path is guarded by a strict schema; this is the store's own guard.
+  it("takes the ID from its own counter and keeps only the four fields, whatever else the given object holds (2.2, 2.7)", () => {
+    const smuggled = { ...BUY_MILK, id: "evil", extra: 1 };
+    // The ID that the store will give next: a store that trusts the given ID would hand out a duplicate.
+    const duplicating = { ...BUY_MILK, id: "task-1", extra: 2 };
+    const store = createTaskStore();
+
+    const added = store.add(smuggled);
+    const next = store.add(duplicating);
+
+    expect(added.id, "the caller cannot choose the ID").toBe("task-1");
+    expect(next.id, "the counter goes on, whatever ID the caller gave").toBe("task-2");
+    for (const task of [added, next, ...store.list()]) {
+      expect(Object.keys(task).sort(), JSON.stringify(task)).toEqual([
+        "dueDate",
+        "id",
+        "priority",
+        "title",
+      ]);
+    }
+    expect(store.list()).toEqual([
+      { id: "task-1", ...BUY_MILK },
+      { id: "task-2", ...BUY_MILK },
+    ]);
+  });
+
+  it("gives the initial tasks the same treatment: its own IDs and the four fields only (2.2, 2.7)", () => {
+    const smuggled = { ...WRITE_REPORT, id: "evil", extra: 1 };
+
+    const store = createTaskStore([smuggled]);
+
+    expect(store.list()).toEqual([{ id: "task-1", ...WRITE_REPORT }]);
+    for (const task of store.list()) {
+      expect(Object.keys(task).sort(), JSON.stringify(task)).toEqual([
+        "dueDate",
+        "id",
+        "priority",
+        "title",
+      ]);
+    }
+  });
 });
 
 describe("createTaskStore: remove", () => {
