@@ -511,7 +511,7 @@ _Traces:_ REQ-010, REQ-012, DES-3.6, DES-3.8
   _Depends:_ 1.2, 5
   _Requirements:_ 10.11, 10.12
   _Traces:_ REQ-010, DES-3.6
-- [ ] 8.2 `mise run verify` をオフラインで実行し、テストの件数・最も遅いモックのテストの時間・依存とモデル ID と唯一の定義の確認を research.md の R-4 に記録する
+- [x] 8.2 `mise run verify` をオフラインで実行し、テストの件数・最も遅いモックのテストの時間・依存とモデル ID と唯一の定義の確認を research.md の R-4 に記録する
   - 決定（plan「Constitution Compliance」、NFR）: API キーを表す環境変数を外した状態で `mise run verify` が緑であること（10.10）、
     `package.json` の依存が段 4 から増えていないこと（12.1、`repo-policy.test.ts`）、research.md I-1〜I-9 と R-1〜R-3 が揃っていること
     （12.2）、`check:model-ids` が緑（12.3）、`chat-contract.test.ts` の唯一の定義の走査が緑（12.4）、モックだけのテストの最も遅い 1 件の
@@ -528,6 +528,9 @@ _Traces:_ REQ-010, REQ-012, DES-3.6, DES-3.8
 
 - 8.1: 279 個の変異（と 5 個の対照）のうち、単体テストで 220、tsc で 11 が落ち、48 が生き残った。33 は等価・二重の防御・設計どおり、
   15 はテストで閉じる必要がある（research.md R-3 の C-1〜C-8。C-1 は `resume` の `"approve"` 以外の決定が拒否になることの固定）。
+- 8.2: 外向きの通信を `sandbox-exec` で拒否し、キーに見える変数を外した状態で、`mise run verify` が接続時と同じく緑（29 files、
+  1123 tests）。モックだけのテストで最も遅いのは 102.8 ms。`mise run security` は `cross-spawn@7.0.6` の advisory 2 件で赤になった。
+  `main` と同じ lockfile なので段 5 の差分とは関係なく、直すかどうかはユーザーが決める（research.md R-4 (g)）。
   テストは境界の外なので、Convergence のタスクを足すかどうかはユーザーの判断に上げた。
 
 ---

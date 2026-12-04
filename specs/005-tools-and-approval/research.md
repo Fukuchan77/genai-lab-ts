@@ -909,3 +909,75 @@ A82c の観測の方法。SDK は `timeout.totalMs` を `AbortSignal.timeout(ms)
 - 単体テストが緑の変異（生き残り）に対する ③ の biome は、書式・未使用・import の並びの指摘で変異そのものを落とすことがある。そのため
   表の「生き残り」の注に、biome を外した変異を明記した。
 - スクラッチ: `harness.py`・`mut_agent.py`・`mut_rest.py`・`mut_fix.py`・`evidence.mjs`（scratchpad、コミットしない）。
+
+## R-4 最終の確認（タスク 8.2、2026-12-04）
+
+- 環境: HEAD `144f6c4`。確認日 2026-12-04。スクリプト（`verify.sh`）とログはスクラッチに置いた（コミットしない）。
+- (a) 10.10 のオフライン: ネットワークを切る作業はしなかった。その代わりに、macOS の `sandbox-exec` で外向きの通信を拒否した
+  （プロファイルは `(allow default)`、`(deny network-outbound)`。`localhost:*` と Unix ソケットだけは許可。Playwright が起こす
+  ポート 3100 のサーバーに届くようにするため）。API キーに見える名前の環境変数（`_API_KEY`・`_TOKEN`・`_SECRET` で終わるもの。
+  このシェルでは 2 個）は、`env -u` で外して両方の実行に渡した（値は表示していない）。
+  - 遮断の確認: `fetch('https://1.1.1.1')` は、サンドボックスの外では TLS の段階まで進む（`UNABLE_TO_GET_ISSUER_CERT_LOCALLY`。
+    つまり接続はできている）。サンドボックスの中では `EPERM`（接続そのものを拒否された）。
+  - 外向きを拒否した状態: `mise run verify` が終了コード 0、23 秒。`check:model-ids` は `scanned 80 files, 0 findings`、
+    gitleaks は `168 commits scanned`・`no leaks found`、`Test Files 29 passed (29)`、`Tests 1123 passed (1123)`、`@smoke` 2 passed。
+  - 接続した状態（キーは同じように外した）の `mise run verify`: 終了コード 0、23 秒、件数も同じ。オフラインでも接続していても
+    合否は同じ。
+  - 限界: サンドボックスが止めるのは、プロセスが自分で開く外向きの接続。DNS の名前解決は Unix ソケット経由で
+    `mDNSResponder` が行うので、サンドボックスの中でも名前は引ける。ネットワークそのものを切ったわけではない。
+  - 再現の手順（`verify.sh` の中身。値は出さない）:
+
+    ```
+    # deny-net.sb
+    (version 1)
+    (allow default)
+    (deny network-outbound)
+    (allow network-outbound (remote ip "localhost:*"))
+    (allow network-outbound (remote unix-socket))
+    ```
+
+    ```bash
+    KEYS=(); while IFS= read -r k; do [ -n "$k" ] && KEYS+=("$k"); done \
+      < <(env | cut -d= -f1 | grep -E '(_API_KEY|API_KEY$|_TOKEN$|_SECRET$)' || true)
+    UNSET=(); for k in ${KEYS[@]+"${KEYS[@]}"}; do UNSET+=(-u "$k"); done
+    # probe (outside, then inside the sandbox)
+    node -e "fetch('https://1.1.1.1',{signal:AbortSignal.timeout(5000)}).then(r=>console.log('ONLINE',r.status),e=>console.log('BLOCKED',e.cause?.code??e.name))"
+    sandbox-exec -f deny-net.sb node -e "<same>"
+    env ${UNSET[@]+"${UNSET[@]}"} mise run verify                          # online
+    sandbox-exec -f deny-net.sb env ${UNSET[@]+"${UNSET[@]}"} mise run verify  # outbound denied
+    ```
+- (b) NFR の実行時間: `pnpm exec vitest run` で段 5 の 7 ファイル（`agent-approval`・`agent-contract`・`agent-scans`・
+  `agent-script`・`agent-session`・`agent-stop`・`task-store`）と `forbidden-apis.test.ts` を `--reporter=json` で走らせた。
+  終了コード 0、304 件合格。コマンドは `pnpm exec vitest run tests/unit/agent-approval.test.ts tests/unit/agent-contract.test.ts
+  tests/unit/agent-scans.test.ts tests/unit/agent-script.test.ts tests/unit/agent-session.test.ts tests/unit/agent-stop.test.ts
+  tests/unit/task-store.test.ts tests/unit/forbidden-apis.test.ts --reporter=json --outputFile=timing.json`。時間は
+  `timing.json` の `testResults[].assertionResults[].duration` を降順に並べて取った。
+  - モックだけのテストで最も遅いもの: 102.8 ms。`agent-stop.test.ts` の `uses a default time limit that is not cut short when
+    timeoutMs is left out (6.1)`。次は同じファイルの時間切れの検査で、52〜53 ms（ADR-11 の短い実時間の上限）。ファイルごとの
+    最大値は、`agent-approval` 24.1 ms、`agent-scans` 24.8 ms、`forbidden-apis` 15.0 ms、`agent-session` 4.3 ms、`task-store`
+    2.4 ms。どれも 1 秒より短い。
+  - 子プロセスを起こすテストは別に数える。`agent-contract.test.ts` の 1.7（`node` を起こす）は、既定の条件で 311.0 ms、
+    `react-server` の条件で 124.8 ms。`agent-script.test.ts` の 9.9・9.10（`mise tasks ls --json`）は 216.9 ms。
+    子プロセスのテストを含めても、1 秒を超えたものは 0 件。
+  - 注: 実測はすべて 1 秒未満だが、plan の「すべての `describe` は 1 件 1 秒の `timeout`」は完全には満たしていない。
+    `task-store.test.ts` の `describe` に `{ timeout: 1000 }` が無いのは、ウェーブ 7 のレビュー（`.sdd/reviews/005-tools-and-approval-wave7-r2-codex.md`）で
+    既存の LOW とされ、follow-up として残っている。
+- (c) 12.1: `git diff --quiet main -- package.json pnpm-lock.yaml` は終了コード 0（差分なし）。段 5 は依存を足していない。
+  依存の検査を含む `repo-policy.test.ts`（52 件）は (a) の verify の中で緑。
+- (d) 12.2: I-1〜I-9（9 節）と R-1〜R-3 が揃っている。`pnpm ls --depth 0` の結果は `ai@7.0.183`、`zod@4.6.7`、
+  `@ai-sdk/openai-compatible@3.0.96`、`@ai-sdk/react@4.0.188`。「External dependencies」に書いた版と同じなので、確かめ直しは要らない。
+- (e) 12.3・12.4: `mise run check:model-ids` は (a) のとおり 0 件。唯一の定義を走査する `chat-contract.test.ts`（132 件）は、
+  `repo-policy.test.ts`・`docs-structure.test.ts` と一緒に単独で走らせて（`pnpm exec vitest run tests/unit/chat-contract.test.ts
+  tests/unit/repo-policy.test.ts tests/unit/docs-structure.test.ts`）、3 ファイル・202 件（132 + 52 + 18）が合格。(a) の verify の中でも緑。
+- (f) R-2 の「6・7.1・7.2」の行: 散文のタスク。GREEN は `docs-structure.test.ts`（18 件）が (a) の verify の中で緑であること。
+  RED と非空虚は、9.3 の PROVE（壊したリンクで落ち、戻すと通る。`pdca/do.md`）を根拠にする。
+- (g) CI と同じ確認（接続した状態）: `mise run e2e:all` は終了コード 0、22 passed（13.0 秒）。
+  **`mise run security` は終了コード 1**。osv-scanner は 231 packages を調べ、`cross-spawn@7.0.6` に GHSA-ghv9-86vm-4v8m
+  （Critical、CVSS 9.2）と GHSA-m6qr-m48x-3xhh（High、CVSS 8.3）を報告した。どちらも 7.1.0 で直っている。
+  `mise run security:audit`（`pnpm audit --audit-level=high`）も同じ 2 件で終了コード 1。経路は
+  `@ai-sdk/react@4.0.188 > @ai-sdk/mcp@2.0.106 > cross-spawn@7.0.6`。
+  - 振り分け: **段 5 が入れたものではない**。(c) のとおり lockfile は `main` と同じなので、`main` でも同じ結果になる。
+    いまの advisory のデータベースでは報告されるが、段 5 の差分が原因ではない（advisory の公開日はここでは確かめていない）。
+  - 影響: pre-push フック（`security:osv`）と CI の必須ジョブ `verify`（`mise run security`）が、このままでは落ちる。直すには
+    依存の版を上げる必要があり、8.2 の境界（research.md）の外になる。`fix(security):` のコミットで別に直すかどうかはユーザーが決める
+    （`AGENTS.md` の「Version bumps」、24 時間ルール）。
