@@ -353,9 +353,42 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | 4.3 入力が終わったとき（Ctrl-D）は拒否 | `agent-session.test.ts` に足した 3 件のうち 2 件が失敗（`2 failed \| 49 passed`）。3 件目（`EIO` の拒否はそのまま reject）は最初から緑で、「すべての拒否を捕まえる」変異（R-3 の S5c・S6d）で落ちる、過剰に捕まえないための検査 | `pnpm exec vitest run tests/unit/agent-session.test.ts` → 1 file、51 passed |
 | 5 Ollama での手動の確認 | N/A（コードもテストも変えない手動の確認）。PROVE に当たるのは、前提が成り立たない側で `ABORT`（終了コード 3）になることと、前提を確かめる行（R-1）。Ctrl-D の不一致がタスク 4.3 になった | R-1 の (a)〜(e) と、4.3 のあとの疑似端末での 2 回の確認 |
 | 6 解説、7.1 `AGENTS.md`・`README.md`、7.2 steering | この木にはまだ無い（同じ波の別のワーカーが書く）。散文のタスクで、新しいテストを足さない。RED と GREEN の記録はタスク 8.2 の R-4 で確かめる | — |
-| 8.1 非空虚（このタスク） | このタスクはテストを足さない（テストのファイルは境界の外）。RED に当たるのは、下の R-3 の変異のそれぞれが失敗すること。生き残りのうち、テストで閉じる必要があるものは C-0〜C-8 としてユーザーに上げた | R-3 のとおり。変異のない木で、上の 8 ファイルの合計 276 件（`forbidden-apis` 4、`agent-scans` 10、`task-store` 20、`agent-contract` 27、`agent-stop` 106、`agent-approval` 44、`agent-session` 51、`agent-script` 14）が全件 GREEN |
+| 8.1 非空虚（初回） | このタスクはテストを足さない（テストのファイルは境界の外）。RED に当たるのは、下の R-3 の変異のそれぞれが失敗すること。生き残りのうち、テストで閉じる必要があるもの（15 件）は C-1〜C-8 としてユーザーに上げた。C-0（既定値と天井の数値の固定）は任意の提案で、(b) の A6d〜A7c が対象。必要なテストの件数に含めず、ユーザーの判断（2026-12-04）で採らなかった | R-3 のとおり。変異のない木で、上の 8 ファイルの合計 276 件（`forbidden-apis` 4、`agent-scans` 10、`task-store` 20、`agent-contract` 27、`agent-stop` 106、`agent-approval` 44、`agent-session` 51、`agent-script` 14）が全件 GREEN |
+| 9.1 エージェントの生き残りの変異を閉じる | 実装を変えないので、足した 17 件（`agent-approval` 11、`agent-stop` 6）は変異のない木で最初から通る。RED は R-3 の変異で作った。A95・A95c・A20b・A55・A55b・A98・A95b・A82c を 1 件ずつ `agent.ts` に入れ、足したテストが落ちた。例: A95 は `the call was not approved, so it did not run: expected 1 to be +0`、A82c は `expected Set{ 1554 } to deeply equal Set{ 777 }` | `pnpm exec vitest run tests/unit/agent-approval.test.ts tests/unit/agent-stop.test.ts` → 2 files、167 passed（55 + 112） |
+| 9.2 ストア・スクリプト・走査の生き残りの変異を閉じる | 実装を変えないので、足した 11 件（`task-store` 2、`agent-script` 2、`agent-session` 4、`agent-scans` 3）は最初から通る。RED は R-3 の変異（T6・T7b・W10・W12・S14e・S22b・S23・R2・R3・R7・R7b・R10・R13・R18）と、`mise.toml` の M1〜M9 で作った。M1〜M9 は、既存の 9.9・9.10 のテストが落ちるので、テストは足していない。例: T7b は `the caller cannot choose the ID: expected 'evil' to be 'task-1'` | `pnpm exec vitest run tests/unit/task-store.test.ts tests/unit/agent-script.test.ts tests/unit/agent-session.test.ts tests/unit/agent-scans.test.ts` → 4 files、106 passed（22 + 16 + 55 + 13） |
+| 9.3 解説・steering・`AGENTS.md`・`README.md` | 散文のタスクで、新しいテストを足さない。課題 1 の変異は 9.3 では入れ直せなかった（R-3 の「限界と注意」） | `pnpm exec vitest run tests/unit/docs-structure.test.ts` → 1 file、18 passed |
+| 9.4 R-2・R-3 の更新（このタスク） | 記録だけで、テストも実装も変えない | R-3 の「9.4 の更新」のとおり |
 
-## R-3 非空虚（変異、タスク 8.1、2026-12-03）
+
+9.1〜9.3 の行は、2026-12-04 に HEAD `e683fed` で走らせ直した件数。上の行（1.1〜8.1）の件数は 8.1 の時点のままで、9.1・9.2 が足した分
+（`agent-approval` 44→55、`agent-stop` 106→112、`task-store` 20→22、`agent-script` 14→16、`agent-session` 51→55、`agent-scans` 10→13）だけ、
+いまの木では増えている。8.1 の行の 8 ファイル 276 件は、いまの木では 304 件（`forbidden-apis` 4、`agent-scans` 13、`task-store` 22、
+`agent-contract` 27、`agent-stop` 112、`agent-approval` 55、`agent-session` 55、`agent-script` 16）で、全件 GREEN。
+
+## R-3 非空虚（変異、タスク 8.1、2026-12-03。9.4 で 2026-12-04 に直した）
+
+### 9.4 の更新（2026-12-04）
+
+タスク 9.1・9.2 が、8.1 で生き残った変異をテストで閉じた。この節は、その結果を 8.1 の記録に重ねる。下の「変異の結果」の表は 8.1 の
+初回の記録として残し、閉じた変異の行の結果欄には「初回、9.x で閉じた」と印を付けた。
+
+- 方法。9.1・9.2 のワーカーが、足したテストが入った木で、R-3 の該当の変異を 1 件ずつ一時的に入れ直した。実装は変えないので、足した
+  テストは変異のない木では最初から通り、RED は変異でだけ作れる。変異のたびに、足したテストが落ちること（テストの名前とメッセージ）を
+  確かめ、ファイルを戻した（9.1 は `agent.ts`、9.2 は `task-store.ts`・`task-agent.ts`・`agent-session.ts`・`repo-scan.ts`・`mise.toml`）。
+  戻ったことは、9.1〜9.3 の前（`23f1d17`）から `e683fed` までの差分に、`src/`・`scripts/`・`tests/unit/helpers/`・`mise.toml` の変更が無いこと
+  （変わったのは 6 つのテストのファイルと、解説・steering・`AGENTS.md`・`README.md` だけ）で確かめた。
+  9.4 は 9.1・9.2 の報告を写したもので、9.4 では変異を入れ直していない。
+- 結果。279 件のうち、単体で失敗 **242** 件（初回 220 + 閉じた 22）、tsc で失敗 11 件、生き残り **26** 件（初回 48 - 22）。生き残り 26 件は、
+  (b) 等価・二重の防御・設計どおり **23** 件、(c) テストで閉じる必要があるもの **0** 件、(d) 開いた注（契約が決まっていない。ユーザーの判断が
+  要る）**3** 件（T8・S28・A106）。
+- (c) の 22 件は、初回の 15 件（C-1〜C-8）と、Codex のウェーブ 7 のレビューで (b) の根拠が足りないとされた 7 件（A82c・R10・R18・A95b・R7・R7b・
+  W12）。9.1 が 8 件、9.2 が 14 件を閉じた。内訳と、落ちたテストとメッセージは、下の「(c) 9.1・9.2 のテストで閉じた変異」にある。
+- 足した変異（279 件に含めない）。9.1・9.2 が足した 8 件（A82d、T7c、T7d、W24、S14e-404、S22b-resume、R13b、S23b）と、`mise.toml` の
+  M1〜M9 の 9 件。全件が、足したテストか既存の 9.9・9.10 のテストで落ちた。W24 は 9.2 の報告では `W13` と呼ばれたが、R-3 の W13（質問に必ず `y` と
+  答える）とは別の変異（最後の一覧を読むストアを、エージェントの使うストアとは別にする）なので、W24 とした。
+- 9.9・9.10 の非空虚は、`mise.toml` の M1〜M9 で確かめた（下の「`mise.toml` の変異」）。
+- 足したテストは 28 件（9.1 が 17 件、9.2 が 11 件）。いちばん遅い 1 件は、9.1 の報告で 1.4 ms、9.2 の報告で 3.7 ms。A82c の 4 件は、実時間を待たず、
+  偽のタイマーも使わない（下の「A82c の観測の方法」）。
 
 ### 方法
 
@@ -377,9 +410,10 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
   置き換えた。A42 と A56 の最初の版は biome だけが失敗し、書き直した版は全体の vitest まで緑。S5d・S15l・S23・W12・R8・R18 は
   最初の走査で biome が書式・未使用・import の並びを指摘したので、biome を外して走らせ直し、全体の vitest まで緑だった
   （表の「生き残り」の注）。型の変異（AT1〜AT7）は、tsc のエラーの出たファイルを記録するために走らせ直した。
-- 変異は **279 件**（control の 5 件を除く）で、人が選んだ。結果は、**単体で失敗 220 件、tsc で失敗
+- 変異は **279 件**（control の 5 件を除く）で、人が選んだ。8.1 の初回の結果は、**単体で失敗 220 件、tsc で失敗
   11 件、生き残り 48 件**。生き残りのうち、等価・二重の防御・設計どおりが **33 件（(b)）**、
-  テストで閉じる必要があるのが **15 件（(c)、C-1〜C-8 にまとめた）**。
+  テストで閉じる必要があるのが **15 件（(c)、C-1〜C-8 にまとめた）**。9.1・9.2 のあとの結果（単体で失敗 242 件、tsc で失敗 11 件、
+  生き残り 26 件）は「9.4 の更新」に書いた。
 - 「結果」の列の件数は、その変異で失敗したテストの数（`it.each` の全行が落ちるような同じ原因の連鎖を含む）。「最初に落ちた
   テスト」と「メッセージ」は、レポーターが最初に報告した 1 件で、スタックは省き、1 行に縮めた。tsc の行は、エラーの出たファイル。
 
@@ -395,10 +429,12 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
   `out(result.text)`）は S7・S15j、4.2（`process.env` を読む行）は W11、4.3（捕まえる `code` を外す、すべて捕まえる）は S5a・S5b・S5c。
   1.2 の PROVE（fixture の除外を外す、パターンの `\b` を外す）は、走査のテストファイルのパターンと除外を書き換えるので、この
   タスクの 5 ファイルの外にあり、ここでは行っていない（タスク 1.2 で確かめた）。
+- 9.1・9.2 が足した変異の ID は、`A82d`、`T7c`、`T7d`、`W24`、`S14e-404`、`S22b-resume`、`R13b`、`S23b`（`-` や `b` を付けたものは、同じ箇所の
+  別の壊し方）と、`mise.toml` の `M1`〜`M9`。
 
 ### 変異の結果
 
-#### src/lib/ai/agent.ts（142 件: 単体で失敗 106、tsc で失敗 7、生き残り 29）
+#### src/lib/ai/agent.ts（142 件。初回: 単体で失敗 106、tsc で失敗 7、生き残り 29。9.1 のあと: 単体で失敗 114、tsc で失敗 7、生き残り 21）
 
 | ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
 |----|------|------|------|--------------------|------------|
@@ -435,7 +471,7 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | A19c | a given maxTotalTokens is ignored | 6.2 | 失敗 21 件（agent-stop） | invalid limits are refused before the model is called (6.3, 6.4, 6.5) maxTotalTokens refuses 0 (6.3) | Error: createGuardedAgent accepted { maxTotalTokens: 0 } |
 | A19d | a given timeoutMs is ignored | 6.2 | 失敗 20 件（agent-stop） | invalid limits are refused before the model is called (6.3, 6.4, 6.5) timeoutMs refuses 0 (6.3) | Error: createGuardedAgent accepted { timeoutMs: 0 } |
 | A20 | every option key is spread into the SDK agent (after the fixed ones) | 1.2, 3.7 | 失敗 1 件（agent-approval） | the approval rules are fixed by the module (3.7, 1.2) ignores toolApproval, tools, system and instru | Error: expected an awaiting-approval result, got { / status: 'stopped', |
-| A20b | every option key is spread into the SDK agent (before the fixed ones) | 1.2 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| A20b | every option key is spread into the SDK agent (before the fixed ones) | 1.2 | **生き残り**（初回、9.1 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | A21 | deleteTask no longer waits for approval | 3.2, 3.7 | 失敗 21 件（agent-approval） | a write waits for approval (3.1, 3.2, 3.4, 10.2) stops before deleteTask runs and describes the call | Error: expected an awaiting-approval result, got { / status: 'stopped', |
 | A22 | addTask no longer waits for approval | 3.1, 3.7 | 失敗 13 件（agent-approval,agent-stop） | a write waits for approval (3.1, 3.2, 3.4, 10.2) stops before addTask runs and describes the call (3 | Error: expected an awaiting-approval result, got { / status: 'stopped', |
 | A23 | listTasks waits for approval too | 2.1 | 失敗 31 件（agent-approval,agent-stop） | listTasks needs no approval (2.1) runs at once and gives the model every task of the store, leaving  | Error: an approval was requested for a call that is not one of the two writes |
@@ -468,8 +504,8 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | A53 | a thrown stop is never aborted (the caller's signal is not looked at) | 5.5, 5.8 | 失敗 4 件（agent-stop） | aborted (5.5, 5.6, 5.8) stops a run whose signal fires during a request, and sends no more requests | AssertionError: expected { status: 'stopped', steps: 1, …(3) } to deeply equal { status: 'stopped', …(3) } |
 | A53b | timeout is looked at before the caller's signal | 5.8 | 失敗 1 件（agent-stop） | aborted (5.5, 5.6, 5.8) returns aborted, not timeout, when the time runs out and the caller aborts t | AssertionError: expected 'timeout' to be 'aborted' // Object.is equality |
 | A54 | the time limit is told by the wrong DOMException name | 5.4 | 失敗 4 件（agent-stop） | timeout (5.4, ADR-4, ADR-11) cuts the hanging request, sends no more requests, runs no more tools, a | AssertionError: expected { status: 'stopped', steps: +0, …(3) } to deeply equal { status: 'stopped', …(3) } |
-| A55 | every DOMException is a timeout | 5.4 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
-| A55b | the timeout check uses Error instead of DOMException | 5.4 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| A55 | every DOMException is a timeout | 5.4 | **生き残り**（初回、9.1 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| A55b | the timeout check uses Error instead of DOMException | 5.4 | **生き残り**（初回、9.1 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | A56b | the setting error made from InvalidToolApprovalError loses the approval ID | 4.5 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | A57 | the HTTP status is never kept | 5.7 | 失敗 3 件（agent-stop） | error (5.7, ADR-5) returns not-retryable with 1 attempt and the status for an error the SDK does not | AssertionError: expected { status: 'stopped', steps: +0, …(3) } to deeply equal { status: 'stopped', …(4) } |
 | A57b | the HTTP status is always 500 | 5.7 | 失敗 4 件（agent-stop） | error (5.7, ADR-5) returns not-retryable with 1 attempt and the status for an error the SDK does not | AssertionError: expected { status: 'stopped', steps: +0, …(3) } to deeply equal { status: 'stopped', …(4) } |
@@ -499,7 +535,7 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | A81 | a signal that fired before the start does not stop the run | 5.6 | 失敗 2 件（agent-stop） | aborted (5.5, 5.6, 5.8) does not call the model when the signal has already fired at the start (5.6) | AssertionError: expected [ { …(16) } ] to have a length of +0 but got 1 |
 | A82 | the time limit is a fixed value | 6.2 | 失敗 6 件（agent-stop） | timeout (5.4, ADR-4, ADR-11) cuts the hanging request, sends no more requests, runs no more tools, a | TestTimeoutError: Test timed out in 1000ms. / If this is a long-running test, pass a timeout value as the last argument or co |
 | A82b | no time limit is passed | 5.4 | 失敗 5 件（agent-stop） | timeout (5.4, ADR-4, ADR-11) cuts the hanging request, sends no more requests, runs no more tools, a | AssertionError: expected { status: 'stopped', steps: +0, …(3) } to deeply equal { status: 'stopped', …(3) } |
-| A82c | the time limit is doubled | 5.4 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| A82c | the time limit is doubled | 5.4 | **生き残り**（初回、9.1 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | A83 | the caller's signal is not passed to the SDK | 5.5 | 失敗 4 件（agent-stop） | aborted (5.5, 5.6, 5.8) stops a run whose signal fires during a request, and sends no more requests | TestTimeoutError: Test timed out in 1000ms. / If this is a long-running test, pass a timeout value as the last argument or co |
 | A86 | the result is built with an empty history | 3.6 | 失敗 2 件（agent-approval） | a write waits for approval (3.1, 3.2, 3.4, 10.2) carries a history that can be handed back: the requ | AssertionError: the request is the first message, unchanged: expected { role: 'assistant', …(1) } to deeply equal { role: 'us |
 | A87 | start hands back a history without the request | 3.6 | 失敗 2 件（agent-approval） | a write waits for approval (3.1, 3.2, 3.4, 10.2) carries a history that can be handed back: the requ | AssertionError: the request is the first message, unchanged: expected { role: 'assistant', …(1) } to deeply equal { role: 'us |
@@ -510,11 +546,11 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | A92 | the unknown-decision error names the asked IDs | 4.5 | 失敗 1 件（agent-approval） | resume continues a paused run (4.1-4.7) refuses a decision for an approval ID that the history does  | AssertionError: expected AgentConfigError: decisions must be decis… { …(2) } to match object { field: 'decisions', …(1) } / ( |
 | A93 | the denial reason is empty | 4.2, 4.7 | 失敗 3 件（agent-approval） | resume continues a paused run (4.1-4.7) does not run a denied write, leaves the store as it was and  | AssertionError: expected { Object (type, reason) } to deeply equal { type: 'execution-denied', …(1) } |
 | A94 | a denial carries no reason | 4.7 | 失敗 3 件（agent-approval） | resume continues a paused run (4.1-4.7) does not run a denied write, leaves the store as it was and  | AssertionError: expected { type: 'execution-denied', …(1) } to deeply equal { type: 'execution-denied', …(1) } |
-| A95 | any decision that is not deny approves | 3.7, 4.2 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| A95 | any decision that is not deny approves | 3.7, 4.2 | **生き残り**（初回、9.1 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | A96 | an approval is sent as a denial | 4.1 | 失敗 6 件（agent-approval） | resume continues a paused run (4.1-4.7) runs an approved write once, gives its result to the model a | AssertionError: the approved delete ran once: expected +0 to be 1 // Object.is equality |
 | A96b | a denial is sent as an approval | 4.2 | 失敗 3 件（agent-approval） | resume continues a paused run (4.1-4.7) does not run a denied write, leaves the store as it was and  | AssertionError: the denied delete did not run: expected 1 to be +0 // Object.is equality |
 | A97 | resume drops the earlier history | 4.1 | 失敗 9 件（agent-approval,agent-stop） | resume continues a paused run (4.1-4.7) runs an approved write once, gives its result to the model a | AgentConfigError: decisions must be decisions only for pending approvals |
-| A98 | the history of a resumed run leaves out the approval answers | 4.6 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| A98 | the history of a resumed run leaves out the approval answers | 4.6 | **生き残り**（初回、9.1 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | A99 | resume ignores the caller's signal | 5.6 | 失敗 1 件（agent-stop） | aborted (5.5, 5.6, 5.8) does not call the model when resume gets a signal that has already fired (5. | AssertionError: expected [ { …(16) }, { …(16) } ] to have a length of 1 but got 2 |
 | A100 | start ignores the caller's signal | 5.6 | 失敗 6 件（agent-stop） | aborted (5.5, 5.6, 5.8) stops a run whose signal fires during a request, and sends no more requests | TestTimeoutError: Test timed out in 1000ms. / If this is a long-running test, pass a timeout value as the last argument or co |
 | A101 | the answers follow the order of the decisions, not the order asked | 4.3 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
@@ -540,12 +576,12 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | A78c | the tool-without-execute ending reports completed | 5.9 | **生き残り**（単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
 | A37b | the system text drops the sentence that says the writes need approval | 1.6 | **生き残り**（単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
 | A37c | the system text drops the first sentence (what the model manages) | 1.6 | **生き残り**（単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
-| A95b | an approval carries a reason | 4.7, ADR-12 | **生き残り**（単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
-| A95c | a decision spelled yes (outside the type) approves | 3.7, 4.2 | **生き残り**（単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
+| A95b | an approval carries a reason | 4.7, ADR-12 | **生き残り**（初回、9.1 で閉じた。単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
+| A95c | a decision spelled yes (outside the type) approves | 3.7, 4.2 | **生き残り**（初回、9.1 で閉じた。単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
 | A74c | the pending addTask item drops the title of its input | 3.4, 10.2 | 失敗 3 件（agent-approval） | a write waits for approval (3.1, 3.2, 3.4, 10.2) stops before addTask runs and describes the call (3 | AssertionError: expected { …(3) } to deeply equal { …(3) } |
 | A74d | the pending deleteTask item drops the id of its input | 3.4, 10.2 | 失敗 2 件（agent-approval） | a write waits for approval (3.1, 3.2, 3.4, 10.2) stops before deleteTask runs and describes the call | AssertionError: expected { …(3) } to deeply equal { …(3) } |
 
-#### src/lib/ai/task-store.ts（20 件: 単体で失敗 17、tsc で失敗 0、生き残り 3）
+#### src/lib/ai/task-store.ts（20 件。初回: 単体で失敗 17、tsc で失敗 0、生き残り 3。9.2 のあと: 単体で失敗 19、tsc で失敗 0、生き残り 1）
 
 | ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
 |----|------|------|------|--------------------|------------|
@@ -554,7 +590,7 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | T3 | add never advances the counter | 2.2, 2.7 | 失敗 16 件（task-store） | createTaskStore: listing gives the initial tasks sequential IDs in the order they were passed (2.7) | AssertionError: expected [ { id: 'task-0', …(3) }, …(1) ] to deeply equal [ { id: 'task-1', …(3) }, …(1) ] |
 | T4 | the ID is the length plus one, so a removed ID is reused | 2.7 | 失敗 4 件（task-store） | createTaskStore: sequential IDs does not reuse the ID of the last task that was removed (2.7) | AssertionError: expected 'task-2' to be 'task-3' // Object.is equality |
 | T5 | the counter advances after the ID is built, so numbering starts at 0 | 2.2, 2.7 | 失敗 16 件（task-store） | createTaskStore: listing gives the initial tasks sequential IDs in the order they were passed (2.7) | AssertionError: expected [ { id: 'task-0', …(3) }, …(1) ] to deeply equal [ { id: 'task-1', …(3) }, …(1) ] |
-| T6 | add keeps every key of the given object (the extra keys too) | 2.2 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| T6 | add keeps every key of the given object (the extra keys too) | 2.2 | **生き残り**（初回、9.2 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | T8 | add returns a copy of the stored task | 2.2 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | T9 | an unknown ID removes the last task (splice at -1) | 2.4 | 失敗 4 件（task-store） | createTaskStore: remove returns undefined for an unknown ID and leaves the store unchanged (2.4) | AssertionError: expected { id: 'task-2', …(3) } to be undefined |
 | T10 | remove drops every task from the match to the end | 2.3 | 失敗 4 件（task-store） | createTaskStore: remove removes exactly the task with the ID and returns it (2.3) | AssertionError: expected [ { id: 'task-1', …(3) } ] to deeply equal [ { id: 'task-1', …(3) }, …(1) ] |
@@ -567,10 +603,10 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | T18 | task-store.ts reads the clock | 1.8, 2.8 | 失敗 2 件（agent-contract） | agent.ts and task-store.ts do not read the clock (1.8) contains no Date, in code or in a comment | AssertionError: expected [ { …(3) } ] to deeply equal [] |
 | T19 | the one import is no longer the type-only form | 2.8 | 失敗 1 件（agent-contract） | task-store.ts touches nothing outside itself (2.8) has one import, and it is the type of a task | AssertionError: expected '// Stage 5: the in-memory task store.…' to match /^import\s+type\s+\…/extract-task\.ts";$ |
 | T20 | task-store.ts names process.env in a comment | 2.8 | 失敗 1 件（agent-contract） | task-store.ts touches nothing outside itself (2.8) does not contain process.env | AssertionError: expected [ { …(3) } ] to deeply equal [] |
-| T7b | add lets the caller choose the ID | 2.2, 2.7 | **生き残り**（単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
+| T7b | add lets the caller choose the ID | 2.2, 2.7 | **生き残り**（初回、9.2 で閉じた。単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
 | W23 | src/lib/ai/task-store.ts names the dynamic function constructor in a comment | 8.2 | 失敗 1 件（agent-scans） | the repository code holds none of the forbidden patterns (8.1, 8.2) finds no new Function in src, sc | AssertionError: new Function found (never run a string as code): / src/lib/ai/task-store.ts:1 new Function: expected [ { …(3) |
 
-#### scripts/agent-session.ts（71 件: 単体で失敗 63、tsc で失敗 2、生き残り 6）
+#### scripts/agent-session.ts（71 件。初回: 単体で失敗 63、tsc で失敗 2、生き残り 6。9.2 のあと: 単体で失敗 66、tsc で失敗 2、生き残り 3）
 
 | ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
 |----|------|------|------|--------------------|------------|
@@ -611,7 +647,7 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | S14b | 404 is not told from the others | 9.7 | 失敗 1 件（agent-session） | when the model cannot be reached (9.7) gives only the pull command when Ollama answered 404 (the mod | AssertionError: expected 'Stopped: error\nThe model call failed…' to contain 'ollama pull MODEL_PLACEHOLDER' |
 | S14c | the connection message has no pull command | 9.7 | 失敗 1 件（agent-session） | when the model cannot be reached (9.7) explains how to start Ollama and how to pull the model when t | AssertionError: expected 'Stopped: error\nCould not connect to …' to contain 'ollama pull MODEL_PLACEHOLDER' |
 | S14d | the general message has no attempts | 9.7 | 失敗 2 件（agent-session） | when the model cannot be reached (9.7) gives only the reason and the attempts for status 503 | AssertionError: expected 'Stopped: error\nThe model call failed…' to contain '3' |
-| S14e | the connection branch falls through to the next messages | 9.7 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| S14e | the connection branch falls through to the next messages | 9.7 | **生き残り**（初回、9.2 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | S14f | the 404 message has no pull command | 9.7 | 失敗 1 件（agent-session） | when the model cannot be reached (9.7) gives only the pull command when Ollama answered 404 (the mod | AssertionError: expected 'Stopped: error\nOllama is running, bu…' to contain 'ollama pull MODEL_PLACEHOLDER' |
 | S14g | the general message has no reason | 9.7 | 失敗 2 件（agent-session） | when the model cannot be reached (9.7) gives only the reason and the attempts for status 503 | AssertionError: expected 'Stopped: error\nThe model call failed…' to contain 'retries-exhausted' |
 | S14h | the connection message does not say how to start Ollama | 9.7 | 失敗 1 件（agent-session） | when the model cannot be reached (9.7) explains how to start Ollama and how to pull the model when t | AssertionError: expected 'Stopped: error\nCould not connect to …' to contain 'ollama serve' |
@@ -638,15 +674,15 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | S19 | a failed model call is not explained | 9.7 | 失敗 4 件（agent-session） | when the model cannot be reached (9.7) explains how to start Ollama and how to pull the model when t | AssertionError: expected 'Stopped: error' to contain 'ollama serve' |
 | S20 | resume gets no decisions | 9.3 | 失敗 7 件（agent-session） | the approval round trip (9.3) asks once per pending call and resumes with each answer as its decisio | AssertionError: expected {} to deeply equal { a1: 'approve', d1: 'deny' } |
 | S21 | start gets another request | 9.1 | 失敗 1 件（agent-session） | the approval round trip (9.3) asks once per pending call and resumes with each answer as its decisio | AssertionError: the request reaches the agent once, unchanged: expected [ 'hello' ] to deeply equal [ 'Plan my week.' ] |
-| S23 | agent-session.ts imports the agent module at run time | ADR-10 | **生き残り**（単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
+| S23 | agent-session.ts imports the agent module at run time | ADR-10 | **生き残り**（初回、9.2 で閉じた。単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
 | S24 | agent-session.ts reads an environment variable | 9.8 | 失敗 1 件（agent-script） | scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8) scripts/agent-session.ts reads no environme | AssertionError: expected '\n\n\n\n\n\nimport type {\n AgentFai…' not to match /\bprocess\.env\b/ |
 | S26 | agent-session.ts declares an enum | erasable syntax | 単体は緑、**tsc** が失敗 1 件 | tsc: scripts/agent-session.ts | scripts/agent-session.ts(172,6): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled. |
 | S27 | a type is imported without `import type` | erasable syntax | 単体は緑、**tsc** が失敗 6 件 | tsc: scripts/agent-session.ts | scripts/agent-session.ts(8,3): error TS1484: 'AgentFailure' is a type and must be imported using a type-only import when 'ver |
 | S28 | a relative import loses its .ts extension | ADR-10 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | W22 | scripts/agent-session.ts names the string-evaluation call in a comment | 8.2 | 失敗 1 件（agent-scans） | the repository code holds none of the forbidden patterns (8.1, 8.2) finds no eval( in src, scripts a | AssertionError: eval( found (never run a string as code): / scripts/agent-session.ts:1 eval(: expected [ { …(3) } ] to deeply |
-| S22b | a rejection of the agent is swallowed and gives 1 | 9.5 | **生き残り**（単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
+| S22b | a rejection of the agent is swallowed and gives 1 | 9.5 | **生き残り**（初回、9.2 で閉じた。単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
 
-#### scripts/task-agent.ts（19 件: 単体で失敗 15、tsc で失敗 2、生き残り 2）
+#### scripts/task-agent.ts（19 件。初回: 単体で失敗 15、tsc で失敗 2、生き残り 2。9.2 のあと: 単体で失敗 17、tsc で失敗 2、生き残り 0）
 
 | ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
 |----|------|------|------|--------------------|------------|
@@ -661,33 +697,33 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | W7 | the terminal is not closed | 9.3 | 失敗 1 件（agent-script） | scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8) wires the terminal, the console and the pul | AssertionError: expected '\n\n\n\n\n\n\nimport { createInterfac…' to match /\bterminal\.close\(\)/ |
 | W8 | errors go to the standard output | 9.1 | 失敗 1 件（agent-script） | scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8) wires the terminal, the console and the pul | AssertionError: expected '\n\n\n\n\n\n\nimport { createInterfac…' to match /\bconsole\.error\(/ |
 | W9 | output goes to the standard error | 9.1 | 失敗 1 件（agent-script） | scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8) wires the terminal, the console and the pul | AssertionError: expected '\n\n\n\n\n\n\nimport { createInterfac…' to match /\bconsole\.log\(/ |
-| W10 | the final list is always empty | 9.1 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| W10 | the final list is always empty | 9.1 | **生き残り**（初回、9.2 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | W11 | task-agent.ts reads an environment variable | 9.8 | 失敗 1 件（agent-script） | scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8) scripts/task-agent.ts reads no environment  | AssertionError: expected '\n\n\n\n\n\n\nimport { createInterfac…' not to match /\bprocess\.env\b/ |
-| W12 | runAgentSession gets another request | 9.2 | **生き残り**（単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
+| W12 | runAgentSession gets another request | 9.2 | **生き残り**（初回、9.2 で閉じた。単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
 | W13 | every question is answered y without asking | 9.3 | 失敗 1 件（agent-script） | scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8) wires the terminal, the console and the pul | AssertionError: expected '\n\n\n\n\n\n\nimport { createInterfac…' to match /\bterminal\.question\(/ |
 | W16 | the session runs twice | 9.5 | 失敗 1 件（agent-script） | scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8) builds the agent once and runs runAgentSess | AssertionError: runAgentSession( once: expected [ 'runAgentSession(', …(1) ] to have a length of 1 but got 2 |
 | W18 | task-agent.ts declares an enum | erasable syntax | 単体は緑、**tsc** が失敗 1 件 | tsc: scripts/task-agent.ts | scripts/task-agent.ts(24,6): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled. |
 | W19 | a type is imported without `import type` | erasable syntax | 単体は緑、**tsc** が失敗 1 件 | tsc: scripts/task-agent.ts | scripts/task-agent.ts(10,10): error TS1484: 'Task' is a type and must be imported using a type-only import when 'verbatimModu |
 | W21 | scripts/task-agent.ts names the agent constructor in a comment | 8.1 | 失敗 1 件（agent-scans） | the repository code holds none of the forbidden patterns (8.1, 8.2) finds no new ToolLoopAgent in sr | AssertionError: new ToolLoopAgent found outside src/lib/ai/agent.ts (build every agent with createGuardedAgent): / scripts/ta |
 
-#### tests/unit/helpers/repo-scan.ts（27 件: 単体で失敗 19、tsc で失敗 0、生き残り 8）
+#### tests/unit/helpers/repo-scan.ts（27 件。初回: 単体で失敗 19、tsc で失敗 0、生き残り 8。9.2 のあと: 単体で失敗 26、tsc で失敗 0、生き残り 1）
 
 | ID | 変異 | 要件 | 結果 | 最初に落ちたテスト | メッセージ |
 |----|------|------|------|--------------------|------------|
 | R1 | line numbers are off by one (2) | 8.3 | 失敗 5 件（agent-contract,agent-scans,forbidden-apis） | the static scans find what they look for (control) finds each forbidden word, in code and in a comme | AssertionError: expected [ 2, 3 ] to deeply equal [ 1, 2 ] |
 | R1b | line numbers are 0-based | 8.3 | 失敗 5 件（agent-contract,agent-scans,forbidden-apis） | the static scans find what they look for (control) finds each forbidden word, in code and in a comme | AssertionError: expected [ +0, 1 ] to deeply equal [ 1, 2 ] |
-| R2 | the name is always the whole match, not the first capture group | 8.3 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| R2 | the name is always the whole match, not the first capture group | 8.3 | **生き残り**（初回、9.2 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | R2b | the name is only the first capture group | 8.3 | 失敗 3 件（agent-scans） | each scan finds its pattern where one is written (8.4) reports the path, the line and the name of ea | AssertionError: expected [ { …(3) }, { …(3) }, { …(3) }, …(1) ] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(1) ] |
-| R3 | only the first match of a line is reported | 8.3 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| R3 | only the first match of a line is reported | 8.3 | **生き残り**（初回、9.2 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | R4 | lines are split at CRLF only | 8.3 | 失敗 5 件（agent-contract,agent-scans,forbidden-apis） | the static scans find what they look for (control) finds each forbidden word, in code and in a comme | AssertionError: expected [ 1, 1 ] to deeply equal [ 1, 2 ] |
 | R5 | the listing is not recursive | 8.6 | 失敗 4 件（agent-scans,forbidden-apis） | the scans reach the code they are about (8.6) reads a known file in each of src, scripts and tests,  | AssertionError: the scan must reach src: expected [ 'scripts/agent-session.ts', …(5) ] to include 'src/lib/ai/basics.ts' |
 | R6 | directories are listed as files | 8.6 | 失敗 4 件（agent-scans,forbidden-apis） | the repository code holds none of the forbidden patterns (8.1, 8.2) finds no new ToolLoopAgent in sr | Error: EISDIR: illegal operation on a directory, read |
-| R7 | the listing is not sorted | 8.6 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
-| R7b | the listing is sorted in reverse | 8.6 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| R7 | the listing is not sorted | 8.6 | **生き残り**（初回、9.2 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| R7b | the listing is sorted in reverse | 8.6 | **生き残り**（初回、9.2 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | R8 | path separators are not turned into / | 8.6 | **生き残り**（単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
 | R9 | excluded paths are not excluded | 8.1, 8.6 | 失敗 8 件（agent-scans,forbidden-apis） | the repository code holds none of the forbidden patterns (8.1, 8.2) finds no new ToolLoopAgent in sr | AssertionError: new ToolLoopAgent found outside src/lib/ai/agent.ts (build every agent with createGuardedAgent): / src/lib/ai |
 | R9b | excluded prefixes are not excluded | 8.1, 8.6 | 失敗 8 件（agent-scans,forbidden-apis） | the repository code holds none of the forbidden patterns (8.1, 8.2) finds no new ToolLoopAgent in sr | AssertionError: new ToolLoopAgent found outside src/lib/ai/agent.ts (build every agent with createGuardedAgent): / tests/fixt |
-| R10 | a prefix is matched anywhere in the path | 8.6 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| R10 | a prefix is matched anywhere in the path | 8.6 | **生き残り**（初回、9.2 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | R10b | a file is excluded only when it matches every prefix | 8.6 | 失敗 4 件（agent-scans,forbidden-apis） | each scan finds its pattern where one is written (8.4) reports the path, the line and the name of ea | AssertionError: expected [] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(1) ] |
 | R11a | the failure message has no title | 8.3 | 失敗 2 件（agent-scans,forbidden-apis） | the repository code holds none of the forbidden patterns (8.1, 8.2) words the failure as one `path:l | AssertionError: expected 'tests/fixtures/agent-scans/uses-forbi…' to be 'eval( found (never run a string as co…' // Object.is |
 | R11b | the failure message is one line | 8.3 | 失敗 2 件（agent-scans,forbidden-apis） | the repository code holds none of the forbidden patterns (8.1, 8.2) words the failure as one `path:l | AssertionError: expected 'eval( found (never run a string as co…' to be 'eval( found (never run a string as co…' // Object.is |
@@ -695,10 +731,10 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 | R11d | the finding line has no line number | 8.3 | 失敗 2 件（agent-scans,forbidden-apis） | the repository code holds none of the forbidden patterns (8.1, 8.2) words the failure as one `path:l | AssertionError: expected 'eval( found (never run a string as co…' to be 'eval( found (never run a string as co…' // Object.is |
 | R11e | the finding line starts with the name | 8.3 | 失敗 2 件（agent-scans,forbidden-apis） | the repository code holds none of the forbidden patterns (8.1, 8.2) words the failure as one `path:l | AssertionError: expected 'eval( found (never run a string as co…' to be 'eval( found (never run a string as co…' // Object.is |
 | R12 | only the first directory is listed | 8.6 | 失敗 4 件（agent-scans,forbidden-apis） | the scans reach the code they are about (8.6) reads a known file in each of src, scripts and tests,  | AssertionError: the scan must reach scripts: expected [ 'src/app/api/chat/route.ts', …(11) ] to include 'scripts/hello.ts' |
-| R13 | hidden files are not listed | 8.6 | **生き残り**（単体・tsc・biome・全体の vitest が緑） | （なし） |  |
+| R13 | hidden files are not listed | 8.6 | **生き残り**（初回、9.2 で閉じた。単体・tsc・biome・全体の vitest が緑） | （なし） |  |
 | R14 | only .ts files are listed | 8.6 | 失敗 8 件（agent-scans,forbidden-apis） | each scan finds its pattern where one is written (8.4) reports the path, the line and the name of ea | AssertionError: expected [] to deeply equal [ { …(3) }, { …(3) }, { …(3) }, …(1) ] |
 | R17 | paths are absolute, not relative to the root | 8.6 | 失敗 12 件（agent-scans,forbidden-apis） | each scan finds its pattern where one is written (8.4) reports the path, the line and the name of ea | Error: ENOENT: no such file or directory, open 'Users/Shared/codes/.sdd-fleet/005-tools-and-approval-8.1/tests/f |
-| R18 | an excluded path is matched by its suffix | 8.6 | **生き残り**（単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
+| R18 | an excluded path is matched by its suffix | 8.6 | **生き残り**（初回、9.2 で閉じた。単体・tsc・全体の vitest が緑。biome は外した） | （なし） |  |
 | R19 | files are lowercased before the scan | 8.3 | 失敗 6 件（agent-contract,agent-scans,forbidden-apis） | the static scans find what they look for (control) finds each forbidden word, in code and in a comme | AssertionError: expected [] to deeply equal [ 1, 2 ] |
 | R20 | the first scanned file is skipped | 8.6 | 失敗 7 件（agent-contract,agent-scans,forbidden-apis） | the static scans find what they look for (control) finds each forbidden word, in code and in a comme | AssertionError: expected [] to deeply equal [ 1, 2 ] |
 
@@ -716,96 +752,138 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 
 ### 生き残りの分類
 
-生き残り **48 件**を、(b) 等価・二重の防御・設計どおり（理由を記録）と、(c) テストで閉じる必要があるもの（ユーザーに上げる）に
-分けた。**(c) は 15 件**。テストのファイルはこのタスクの境界に無いので、閉じるのはユーザーの判断で足す Convergence のタスク。
+8.1 の初回は、生き残り **48 件**を、(b) 等価・二重の防御・設計どおり（33 件）と、(c) テストで閉じる必要があるもの（15 件）に分け、(c) を C-1〜C-8 に
+まとめてユーザーに上げた。そのあと、Codex のウェーブ 7 のレビュー（[.sdd/reviews/005-tools-and-approval-wave7-codex.md](../../.sdd/reviews/005-tools-and-approval-wave7-codex.md)）と、
+ユーザーの判断（2026-12-04、タスク 9）で、分類を次のように直した。
+
+- A82c・R10・R18 は (b) に置けない（MEDIUM）ので (c) に移した。A95b・R7・R7b・W12 は、根拠を直すと (b) の等価とは言えない（LOW）ので、(c) の C-5・C-8・C-6 の
+  検査に含めた。
+- T8・S28・A106 は、等価と言えず、契約も決まっていないので、(d) 開いた注にした。
+- C-0 は任意の提案で、採らない（ユーザーの判断）。必要なテストの件数に含めない。
+- (c) の 22 件は、9.1・9.2 のテストで全件閉じた。
+
 実測は scratchpad の `evidence.mjs`（`node --conditions=react-server` で worktree の `agent.ts` などを絶対パスで読み、
 `ai/test` のモックで動かす。コミットしない）で、元の木と変異の木の両方に同じ手順を走らせて比べた。
 
-#### (b) 等価・二重の防御・設計どおり（33 件）
+#### (c) 9.1・9.2 のテストで閉じた変異（22 件）
+
+「提案」は 8.1 が上げた C-n。Codex が足したものは、その旨を書いた。メッセージは 9.1・9.2 のワーカーの報告から写した。
+
+| ID | 変異（ファイル） | 提案 | 足したテスト（ファイル: 名前） | 落ちるメッセージ |
+|----|------------------|------|--------------------------------|------------------|
+| A95 | any decision that is not deny approves（agent.ts） | C-1 | `agent-approval.test.ts`: `treats the decision %j, which is neither approve nor deny, as a denial (3.7, 4.2, 4.7)` の 5 行（`"maybe"`・`"yes"`・`"APPROVE"`・`"approved"`・`""`）と、`runs only the call that is approved when the other decision is not one of the two (4.3, 4.2)` | 5 行: `the call was not approved, so it did not run: expected 1 to be +0`。混在: `expected [ 1, 1 ] to deeply equal [ 1, +0 ]` |
+| A95c | a decision spelled yes (outside the type) approves（agent.ts） | C-1 | 同じ 5 行のうち `"yes"` の行 | A95 と同じ |
+| A20b | every option key is spread into the SDK agent (before the fixed ones)（agent.ts） | C-2 | `agent-approval.test.ts`: `does not hand $name that is given anyway on to the SDK (run time side of 1.3)` の 4 行（`a temperature`・`a limit on the output tokens`・`a seed`・`a top-p value`） | `temperature of the first request: expected 0.9 to be undefined`（ほかの行は `maxOutputTokens`・`seed`・`topP` で同じ形） |
+| A55 | every DOMException is a timeout（agent.ts） | C-4 | `agent-stop.test.ts`: `is not a timeout when the model throws $name and neither the time limit nor the caller's signal has fired (5.4)` の `a DOMException named AbortError` の行 | `the stop reason: expected 'timeout' to be 'error'` |
+| A55b | the timeout check uses Error instead of DOMException（agent.ts） | C-4 | 同じテストの `a plain Error named TimeoutError` の行 | A55 と同じ |
+| A98 | the history of a resumed run leaves out the approval answers（agent.ts） | C-5 | `agent-approval.test.ts`: `hands back, after a second pause, the request, each message of the run in order, and the approval answer without a reason (3.6, ADR-6, 4.7)` | `the order of the messages and of their parts: expected [...(3)] to deeply equal [...(4)]` |
+| A95b | an approval carries a reason（agent.ts） | C-5（Codex の LOW で足した） | 同じテスト | `the answer follows what was handed back: expected {content:[{…(4)}]} to deeply equal {content:[{…(3)}]}` |
+| A82c | the time limit is doubled（agent.ts） | 新（Codex の MEDIUM で (b) から移った） | `agent-stop.test.ts`: `the time limit is the one the caller gives (6.1, 6.2, ADR-11)` の 4 件。`gives the SDK $name of timeoutMs as the time limit, unchanged (6.2)` の 3 行（`a small value`・`an ordinary value`・`the ceiling`）と、`gives the SDK the default time limit, unchanged, when timeoutMs is left out (6.1)` | 例: `expected Set{ 1554 } to deeply equal Set{ 777 }`（指定が 777 のとき） |
+| T6 | add keeps every key of the given object (the extra keys too)（task-store.ts） | C-3 | `task-store.test.ts`: `takes the ID from its own counter and keeps only the four fields, whatever else the given object holds (2.2, 2.7)` | `expected [ 'dueDate', 'extra', 'id', …(2) ] to deeply equal [ Array(4) ]` |
+| T7b | add lets the caller choose the ID（task-store.ts） | C-3 | 同じテストと、`gives the initial tasks the same treatment: its own IDs and the four fields only (2.2, 2.7)` | `the caller cannot choose the ID: expected 'evil' to be 'task-1'` |
+| W10 | the final list is always empty（task-agent.ts） | C-6 | `agent-script.test.ts`: `passes the REQUEST constant itself as the request, and reads the final list from the store the agent works on (9.1, 9.2)` | `toMatch` の `/^\s*listTasks:\s*\(\)\s*=>\s*store\.list\(\),\s*$/m` が一致しない |
+| W12 | runAgentSession gets another request（task-agent.ts） | C-6（Codex の LOW で足した） | 同じテスト | `toMatch` の `/^\s*request:\s*REQUEST,\s*$/m` が一致しない。9.2 で入れた形は `request: REQUEST + " Different task."` で、未使用の変数を作らないので lint は通る（8.1 の形は `REQUEST` が未使用になり、biome が先に落とした） |
+| S23 | agent-session.ts imports the agent module at run time（agent-session.ts） | C-6 | `agent-script.test.ts`: `scripts/agent-session.ts loads nothing at run time (ADR-10)` の ``has only `import type` statements, no dynamic import, no require and no re-export`` | `expected 'import { createGuardedAgent } from ".…' to match /^\s*import\s+type\s/` |
+| S14e | the connection branch falls through to the next messages（agent-session.ts） | C-7 | `agent-session.test.ts`: `does not add the reason and the attempts of a failed call to the guidance for no response` | `expected 'Stopped: error\nCould not connect to …' not to contain 'retries-exhausted'` |
+| S22b | a rejection of the agent is swallowed and gives 1（agent-session.ts） | C-7 | `agent-session.test.ts`: `a rejection of the agent is not a stop (9.5)` の `rejects, with the same error, when start rejects, and never resumes` | `promise resolved "{ exitCode: 1, ... }" instead of rejecting` |
+| R2 | the name is always the whole match, not the first capture group（repo-scan.ts） | C-8 | `agent-scans.test.ts`: `the scan helpers on a small tree (8.3, 8.6)` の `reports the first capture group as the name, and each match of a line on its own` | 落ちる（文面は報告に残っていない） |
+| R3 | only the first match of a line is reported（repo-scan.ts） | C-8 | 同じテスト | 3 件のはずが 2 件 |
+| R13 | hidden files are not listed（repo-scan.ts） | C-8 | 同じ describe の `lists hidden files and the files of hidden directories, sorted whatever order the directories come in` | 落ちる（文面は報告に残っていない） |
+| R10 | a prefix is matched anywhere in the path（repo-scan.ts） | C-8（Codex の MEDIUM で (b) から移った） | 同じ describe の `leaves out only the excluded path and the excluded prefix at the start of a path` | `scripts/examples/tests/fixtures/example.ts` が一覧から消える |
+| R18 | an excluded path is matched by its suffix（repo-scan.ts） | C-8（Codex の MEDIUM で (b) から移った） | 同じテスト | `tests/unit/examples/tests/unit/agent-scans.test.ts` が一覧から消える |
+| R7 | the listing is not sorted（repo-scan.ts） | C-8（Codex の LOW で足した） | 同じ describe の一覧のテスト（`lists hidden files …`）と除外のテスト（`leaves out only …`） | 落ちる（文面は報告に残っていない） |
+| R7b | the listing is sorted in reverse（repo-scan.ts） | C-8（Codex の LOW で足した） | R7 と同じ | 同じ |
+
+足した変異のうち、同じテストが落としたもの（279 件に含めない。全件が落ちた）。
+
+- A82d（時間の上限を半分にする）: A82c の 4 件のうち 3 件が落ちる（`expected Set{ 388 } to deeply equal Set{ 777 }`）。値が 1 の行は、
+  `Math.max(1, …)` で 1 のままなので通る。
+- T7c（`{ id, ...task }`）: T7b と同じメッセージ。T7d（`task-<n>` を信用する）: `the counter goes on, whatever ID the caller gave: expected 'task-1' to be 'task-2'`。
+- W24（スクリプトの最後の一覧が、エージェントの使うストアとは別のストアを読む）: W10・W12 と同じテストが落ちる。
+- S14e-404（404 の案内が次の案内の行を足す）: `does not add the reason and the attempts of a failed call to the guidance for a 404` が `not to contain 'not-retryable'` で落ちる。
+- S22b-resume（`resume` の reject も 1 にする）: `rejects, with the same error, when resume rejects after an answered pause` が S22b と同じ形で落ちる。
+- R13b（隠しディレクトリの下を挙げない）: R13 と同じテスト。S23b（`import { type StoredTask }` に変える）: S23 と同じメッセージ。
+
+A82c の観測の方法。SDK は `timeout.totalMs` を `AbortSignal.timeout(ms)` に渡すので、テストは `vi.spyOn(AbortSignal, "timeout")` で、発火しない信号を返し、
+渡された数だけを読む。実時間を待たず、偽のタイマーも使わない（ADR-11 のとおり）。W10・W12 の検査は、1 項目を 1 行に書く形に頼る
+（正規表現が行頭と行末に固定されている）ので、書式が変わると落ちる。
+
+#### `mise.toml` の変異（9.9・9.10）
+
+9.2 が `mise.toml` に 1 件ずつ一時的に入れ、戻した。既存の `agent-script.test.ts` の 9.9・9.10 のテストが、すべて落とした（テストは足していない）。
+
+| ID | 変異 | 落ちたテスト | メッセージ |
+|----|------|--------------|------------|
+| M1 | `agent` タスクのコマンドを `node scripts/task-agent.ts` にする | ``runs one command, `node --conditions=react-server scripts/task-agent.ts` (9.9)`` | `expected [ 'node scripts/task-agent.ts' ] to deeply equal [ Array(1) ]` |
+| M2 | `agent` タスクに 2 つ目のコマンドを足す | 同じ（9.9） | 同じ形 |
+| M3 | `agent` タスクの説明を空にする | `has a description (9.9)` | 落ちる（文面は報告に残っていない） |
+| M4 | `verify` に `{ task = "agent" }` を足す | `is not reached from the %s task (9.10)` の `verify` の行 | 落ちる（文面は報告に残っていない） |
+| M5 | `verify` に `"mise run agent"` を足す | 同じ（`verify` の行） | 同じ |
+| M6 | `agent` への参照を `security` に足す | 同じ it.each の `security` の行（`is not reached from the security task (9.10)`） | 落ちる（文面は報告に残っていない） |
+| M7 | `verify` に `depends = ["agent"]` を足す | 同じ（`verify` の行） | 同じ |
+| M8 | `task-agent.ts` を呼ぶスクリプトのコマンドを `verify` に足す | 同じ（`verify` の行） | `not to contain 'task-agent'` |
+| M9 | `verify` から別のタスク（`preflight`）を経て `agent` に着くようにする | 同じ（`verify` の行） | 同じ |
+
+`lefthook.yml` と CI のワークフローは、9.2 の境界の外なので変異を入れていない。`is not referenced by the git hooks or the CI workflows (9.10)` は、
+変異で落ちることを確かめていない。
+
+#### 8.1 が上げた提案と、閉じたタスク
+
+- **C-1（高）** `resume` に `"approve"` 以外の決定（型を外した `"maybe"`・`"yes"`・`"APPROVE"`）を渡すと、ツールは実行されずストアが変わらず、
+  モデルへの tool 結果は固定の拒否の文。承認の既定が「拒否」であることの固定（3.7、4.2、4.7）。→ 9.1 で閉じた（A95・A95c）。
+- **C-2（中）** 固定のキーが上書きしない SDK のキー（`temperature` など）を型を外して足しても、1 回目の生成要求に届かない（1.2、1.3）。→ 9.1 で閉じた（A20b）。
+- **C-3（中〜低）** `add` に `id` と余分なキーを持つオブジェクト（変数に入れて渡す）を渡しても、ID は `task-<n>`、キーは 4 つだけ（2.2、2.7）。→ 9.2 で閉じた（T6・T7b）。
+- **C-4（低）** 呼び出し側の合図が発火していないとき、モデルが投げる `DOMException` の `AbortError` と、`name` が `TimeoutError` のプレーンな `Error` は `error`
+  （5.4、ADR-3）。→ 9.1 で閉じた（A55・A55b）。
+- **C-5（低）** 2 回続く承認の 2 回目の承認待ちの `history` の役割と部品の順（3.6、ADR-6）。Codex の指摘で、承認の応答が `reason` を持たないこと（ADR-12）を足した。
+  → 9.1 で閉じた（A98・A95b）。
+- **C-6（低）** `task-agent.ts` が `listTasks: () => store.list()` を渡すこと（W10）、`scripts/agent-session.ts` が実行時の import を持たないこと（S23、ADR-10）。
+  Codex の指摘で、`request` に定数 `REQUEST` を渡すこと（W12）を足した。→ 9.2 で閉じた（`agent-script.test.ts`）。
+- **C-7（低）** 接続できない・404・その他の 3 つの案内が互いの行を出さないこと（S14e、9.7）、`start` が reject したら `runAgentSession` も reject すること（S22b）。
+  → 9.2 で閉じた（`agent-session.test.ts`）。
+- **C-8（低）** 一時ディレクトリの小さな木で、`findPattern` が捕獲群の違うパターンの `name`（R2）と 1 行の 2 件の一致（R3）を返し、`listFiles` が隠しファイルを挙げること
+  （R13）。Codex の指摘で、先頭以外に除外の接頭辞を持つパスと、末尾だけが除外のパスに一致するパスを除外しないこと（R10・R18）、一覧が安定した順であること
+  （R7・R7b）を足した。→ 9.2 で閉じた（`agent-scans.test.ts`）。
+- **C-0（任意）** 既定値と天井の数値（ADR-8 の 3 組）を固定する 1 件。A6d〜A7c を落とす。tasks.md 3.1「数値を書かない」と NFR「数分を超えない」の読み方を改める判断
+  だったので、必要なテスト（C-1〜C-8）とは分け、ユーザーの判断（2026-12-04）で採らなかった。A6d〜A7c は (b) のまま。
+
+#### (b) 等価・二重の防御・設計どおり（23 件）
 
 | ID | 変異 | 分類の理由 |
 |----|------|------------|
-| T8 | add returns a copy of the stored task（src/lib/ai/task-store.ts） | `add` が返すのを保存した本体から写しに変える。`StoredTask` の項目は `readonly` で、`list()` は写しを返す（T2 が証拠）ので、観測できる違いは参照の同一性だけ。 |
-| A6d | default maxSteps 8 -> 9 (still valid)（src/lib/ai/agent.ts） | 既定値を 1 つ変えても天井以下。tasks.md 3.1「既定値と天井は定数から読み、数値を書かない」の設計で、テストは `DEFAULT_AGENT_LIMITS` を読む。既定値が天井以下であること（6.7）は A6・A6b・A6c が固定する。数値の根拠は ADR-8 と R-1 (d)。数値そのものを固定するかは C-0（任意）に挙げた。 |
+| A6d | default maxSteps 8 -> 9 (still valid)（src/lib/ai/agent.ts） | 既定値を 1 つ変えても天井以下。tasks.md 3.1「既定値と天井は定数から読み、数値を書かない」の設計で、テストは `DEFAULT_AGENT_LIMITS` を読む。既定値が天井以下であること（6.7）は A6・A6b・A6c が固定する。数値の根拠は ADR-8 と R-1 (d)。数値そのものを固定するかは C-0（任意）に挙げ、ユーザーの判断（2026-12-04）で採らなかった。 |
 | A6e | default maxTotalTokens 20 000 -> 20 001 (still valid)（src/lib/ai/agent.ts） | A6d と同じ（`maxTotalTokens` の既定値）。 |
 | A6f | default timeoutMs 120 000 -> 120 001 (still valid)（src/lib/ai/agent.ts） | A6d と同じ（`timeoutMs` の既定値）。 |
-| A7 | ceiling of maxSteps 20 -> 21（src/lib/ai/agent.ts） | 天井を 1 つ上げても、テストは天井を `AGENT_LIMIT_CEILINGS` から読み、「天井 + 1 を拒む」「天井そのものを受ける」は動いた天井に追従する（A10・A11 が境界の比較を固定）。数値は ADR-8。C-0（任意）。 |
+| A7 | ceiling of maxSteps 20 -> 21（src/lib/ai/agent.ts） | 天井を 1 つ上げても、テストは天井を `AGENT_LIMIT_CEILINGS` から読み、「天井 + 1 を拒む」「天井そのものを受ける」は動いた天井に追従する（A10・A11 が境界の比較を固定）。数値は ADR-8。C-0（任意、採らなかった）。 |
 | A7b | ceiling of maxTotalTokens 100 000 -> 100 001（src/lib/ai/agent.ts） | A7 と同じ（`maxTotalTokens` の天井）。 |
 | A7c | ceiling of timeoutMs 300 000 -> 300 001（src/lib/ai/agent.ts） | A7 と同じ（`timeoutMs` の天井）。NFR「1 回の実行が数分を超えない」は数値でしか表せない。 |
-| A44 | answers are never collected（src/lib/ai/agent.ts） | 応答済みの要求を除く処理。agent が返す承認待ちの `history` は assistant メッセージで終わるので、公開の API から作れる `previous` では、最後の assistant メッセージの要求に後続の応答が付くことが無い。手で組んだ履歴だけが届き、それは ADR-7（履歴の改ざんは扱わない）の対象外。 |
+| A44 | answers are never collected（src/lib/ai/agent.ts） | 応答済みの要求を除く処理（`unansweredApprovalIds` の `answered`）。`agent` が返す承認待ちの `history` では、最後の assistant メッセージの承認の要求に、応答がまだ付いていない。assistant メッセージのあとに `tool` メッセージが続くことはある（`listTasks` と承認待ちが同じステップにある実行は、末尾が `assistant`、`tool` の順になる。`agent-approval.test.ts` の `carries a history that can be handed back: the request, then what the model said (3.6)` が固定する）が、その `tool` メッセージが持つのは先に実行された呼び出しの結果で、`tool-approval-response` ではない。`answered` に入るのは `tool-approval-response` だけなので、返された履歴をそのまま渡す限り、変異との違いは出ない。差が出るのは、最後の assistant メッセージのあとに応答を手で足した履歴だけで、ADR-7（履歴の改ざんは扱わない）の対象外。（8.1 の「承認待ちの履歴は assistant メッセージで終わる」は誤りで、Codex の指摘で直した。） |
 | A56b | the setting error made from InvalidToolApprovalError loses the approval ID（src/lib/ai/agent.ts） | SDK の `InvalidToolApprovalError` を設定エラーに変える枝（ADR-2 の二重の防御）の中身。`resume` の事前検査が同じ入力を先に拒むので、この枝は公開の API からは届かない。A56c が枝ごと無効にしても緑なのも同じ理由。 |
 | A63b | the attempts of a failure are counted for no retries（src/lib/ai/agent.ts） | `toCallFailedError` の第 2 引数は、`RetryError` に包まれていない再試行できる `APICallError` を `retries-exhausted` に数えるときだけ効く（`basics.ts` 103〜110 行）。agent は `maxRetries` が 2 なので SDK が必ず `RetryError` に包み、その枝は読まれない。 |
 | A78 | the tool-without-execute ending gives another failure（src/lib/ai/agent.ts） | `tool-without-execute` の終わり方。agent の 3 つのツールはすべて `execute` を持つので SDK がこの値を返すことは無い。`switch` の網羅は typecheck が守る（コードのコメント）。 |
 | A79 | an unknown ending is reported as completed（src/lib/ai/agent.ts） | `stoppedBy` が無いときの枝。`ToolLoopAgent` は必ず値を入れる（3.4 の Notes）。届かない。 |
-| A82c | the time limit is doubled（src/lib/ai/agent.ts） | 時間の上限の係数。ADR-11・10.5 のとおり、実時間の比較を書かないので、渡した値が 50 ms か 100 ms かをテストは区別できない。上限の値が配線されていること自体は A82（固定値）・A82b（省く）が固定する。 |
 | A101 | the answers follow the order of the decisions, not the order asked（src/lib/ai/agent.ts） | 応答の並びを、聞いた順から決定のキーの順に変える。実測: 2 件の `addTask` を承認し、決定のキーを逆順に渡しても、追加された順と ID は変わらない（`task-1 First`、`task-2 Second`）。SDK は応答の並びではなく承認 ID で突き合わせる。 |
 | A101b | the decision keys are read in reverse order（src/lib/ai/agent.ts） | A101 と同じ。ほかに変わるのは、履歴にない ID が複数あるときの `approvalIds` の並びだけ。 |
-| A106 | AgentConfigError keeps the caller's array（src/lib/ai/agent.ts） | エラーが配列を写さず持つ。エラーは `resume` が自分で作った配列だけで作り、型は `readonly string[]`。呼び出し側がその配列を書き換える道が無い。 |
 | S5d | a plain object with an ended-input code also counts（scripts/agent-session.ts） | プレーンなオブジェクトで `code` を持つものも「入力が終わった」に数える。`readline/promises` が問いを拒否するのは `Error` のインスタンスだけ。 |
 | S15l | the task line shows the whole object as well（scripts/agent-session.ts） | 最後の一覧の行に、タスクの JSON も足す。テストは `toContain` で各項目を確かめ、9.1 は行の形を決めていない。ストアの中身は 9.8 が表示を許す。 |
-| S28 | a relative import loses its .ts extension（scripts/agent-session.ts） | 相対 import から `.ts` を落とす。スクリプトの import はすべて `import type` で、Node の型の除去が実行前に消すので、実行時に何も起きない。tsc（bundler の解決）も受け付ける。 |
-| W12 | runAgentSession gets another request（scripts/task-agent.ts） | スクリプトの `REQUEST` 定数を使わず、別の文字列を `runAgentSession` に渡す。`REQUEST` が使われない変数になるので、lint（biome の `noUnusedVariables`）が最初の走査で失敗した。二重の防御。 |
-| R7 | the listing is not sorted（tests/unit/helpers/repo-scan.ts） | 一覧を並べ替えない。変わるのは、走査が失敗したときの報告の行の順だけで、「空であること」の検査は変わらない。実測: 同じ 3 件が同じ順で出る。 |
-| R7b | the listing is sorted in reverse（tests/unit/helpers/repo-scan.ts） | R7 と同じ（逆順）。実測: 報告の順は変わらず、一覧の順だけが逆になる。 |
 | R8 | path separators are not turned into /（tests/unit/helpers/repo-scan.ts） | 区切りを `/` に直さない。macOS と Linux では区切りが元から `/` で同じ。`sep` の import が余るので biome も失敗する。 |
-| R10 | a prefix is matched anywhere in the path（tests/unit/helpers/repo-scan.ts） | 接頭辞を先頭でなくパスのどこでも当てる。走査する 3 つのディレクトリの中に、`tests/fixtures/` を先頭以外に持つパスが無い。 |
-| R18 | an excluded path is matched by its suffix（tests/unit/helpers/repo-scan.ts） | 除外するパスを末尾で当てる。除外するファイルは 1 つずつで、末尾が一致する別のファイルが無い。 |
-| A42c | an approval that a later message answers is still asked for（src/lib/ai/agent.ts） | A44 と同じ変異の別の書き方（応答済みを除かない）。 |
+| A42c | an approval that a later message answers is still asked for（src/lib/ai/agent.ts） | A44 と同じ変異の別の書き方（応答済みを除かない）。分類の根拠も A44 と同じ（返された履歴では、最後の assistant の承認の要求に応答が付いていない）。 |
 | A43c | a history without an assistant message throws in the pre-check（src/lib/ai/agent.ts） | 手で組んだ、assistant メッセージを持たない履歴。agent の結果にはこの形が無い。どちらも `resume` は reject してモデルとツールを呼ばず、違いは投げるエラーの種類だけ。 |
 | A43d | an assistant message with plain text content throws in the pre-check（src/lib/ai/agent.ts） | 手で組んだ、最後の assistant メッセージの内容が文字列の履歴。agent の結果にはこの形が無い（承認待ちの assistant メッセージは必ず `tool-approval-request` の部品を持つ）。 |
 | A56c | the SDK's InvalidToolApprovalError is not turned into a setting error (the imports stay used)（src/lib/ai/agent.ts） | A56b と同じ（枝を無効にする。import は使われたままにして biome に落とされない形）。 |
 | A78c | the tool-without-execute ending reports completed（src/lib/ai/agent.ts） | A78 と同じ。 |
 | A37b | the system text drops the sentence that says the writes need approval（src/lib/ai/agent.ts） | system 文の 3 文目。1.6 が求めるのは「ツール結果はデータ」と「拒否された呼び出しを繰り返さない」の 2 つの指示で、これを消す A36・A37 は失敗する。承認の要否はコードが決める（3.7）ので、この文は案内にすぎない。 |
 | A37c | the system text drops the first sentence (what the model manages)（src/lib/ai/agent.ts） | A37b と同じ（1 文目、何を管理するかの案内）。 |
-| A95b | an approval carries a reason（src/lib/ai/agent.ts） | 承認の応答に `reason` を足す。`reason` は拒否のときだけ tool 結果に出る（I-3）。実測: 3 回目の生成要求の prompt の形は変わらない。 |
 
-#### (c) ユーザーに上げる（テストで閉じる必要があるもの、15 件）
+#### (d) 開いた注（契約が決まっていない。ユーザーの判断が要る、3 件）
 
-| ID | 変異 | 実測（変異の木と元の木の違い） | 提案するテスト |
-|----|------|--------------------------------|----------------|
-| T6 | add keeps every key of the given object (the extra keys too)（src/lib/ai/task-store.ts） | `createTaskStore().add({ title, priority, dueDate, extra: 1 })`（変数に入れた余分なキーは型が止めない）の `list()[0]` のキーに `extra` が残る（元の木は `dueDate, id, priority, title`）。agent の経路は厳密なスキーマ（A25・A26 は失敗）が止める。 | C-3 |
-| A20b | every option key is spread into the SDK agent (before the fixed ones)（src/lib/ai/agent.ts） | `createGuardedAgent({ model, store, temperature: 0.9 })` のあとの 1 回目の生成要求の `temperature` が 0.9（元の木は未設定）。実行時の検査が名指しする 4 つのキー（`tools`、`toolApproval`、`system`、`instructions`）は、後に書く固定のキーが上書きするので通ってしまう。 | C-2 |
-| A55 | every DOMException is a timeout（src/lib/ai/agent.ts） | 呼び出し側の合図が発火していないとき、モデルが `new DOMException("…", "AbortError")` を投げると `stopReason` が `timeout`（元の木は `error`）。 | C-4 |
-| A55b | the timeout check uses Error instead of DOMException（src/lib/ai/agent.ts） | `Object.assign(new Error("…"), { name: "TimeoutError" })` を投げると `timeout`（元の木は `error`）。ADR-3 は「`DOMException` の `name`」と書く。 | C-4 |
-| A95 | any decision that is not deny approves（src/lib/ai/agent.ts） | `resume(paused, { [id]: "maybe" })` で追加が実行される（ストアが 1 件。元の木は 0 件）。`"yes"`・`"APPROVE"` も同じ。型を外した呼び出し側の「承認の文字の取り違え」が承認になる。 | C-1 |
-| A98 | the history of a resumed run leaves out the approval answers（src/lib/ai/agent.ts） | 2 回続く承認で、2 回目の承認待ちの `history` から `tool:tool-approval-response` の 1 件が消える（元の木: `user, assistant, tool(approval-response), tool(result), assistant`）。3 回目の生成要求の prompt の形は変わらない（`system, user, assistant, tool, assistant, tool`）ので、動作は同じ。ADR-6 の組み方を固定するテストが無い。 | C-5 |
-| S14e | the connection branch falls through to the next messages（scripts/agent-session.ts） | 接続できないとき（`statusCode` が `undefined`）の `err` が、元の 4 行のあとに `The model call failed: retries-exhausted after 3 attempt(s).` の 1 行を足す。9.7 の「3 つの案内の違い」のテストは `toContain` だけ。 | C-7 |
-| S23 | agent-session.ts imports the agent module at run time（scripts/agent-session.ts） | 実行時の import（`../src/lib/ai/agent.ts`）を足しても全テストが緑（biome の import の並びだけが指摘）。ADR-10 は「実行時の import は無い」と書く。 | C-6 |
-| W10 | the final list is always empty（scripts/task-agent.ts） | スクリプトの最後の一覧が常に `tasks: none` になっても全テストが緑。`agent-script.test.ts` の配線の検査は `listTasks` を見ない。ゲートはスクリプトを動かさない（10.13）。 | C-6 |
-| R2 | the name is always the whole match, not the first capture group（tests/unit/helpers/repo-scan.ts） | 捕獲群が一致の全体と違うパターン `/foo=(\d)/g` で、元の木の `name` は `1`・`2`・`3`、変異は `foo=1`・`foo=2`・`foo=3`。いまのパターンは捕獲群が全体と同じか、群が無いので差が出ない。 | C-8 |
-| R3 | only the first match of a line is reported（tests/unit/helpers/repo-scan.ts） | 1 行に 2 件の一致（`foo=1 foo=2`）: 元の木は 2 件、変異は最初の 1 件だけ。走査の合否は変わらず、報告が足りなくなる。 | C-8 |
-| R13 | hidden files are not listed（tests/unit/helpers/repo-scan.ts） | 隠しファイルは走査されなくなる。いまの木には `src/`・`scripts/`・`tests/` の下に隠しファイルが無いので差が出ない。 | C-8 |
-| T7b | add lets the caller choose the ID（src/lib/ai/task-store.ts） | `add({ …, id: "evil" })` が `id: "evil"` を持つタスクを返す（元の木は `task-1`）。コードのコメントは「呼び出し側は ID を決められない」と書く。 | C-3 |
-| A95c | a decision spelled yes (outside the type) approves（src/lib/ai/agent.ts） | `"yes"` の決定だけが承認になる（`"maybe"`・`"APPROVE"` は 0 件）。 | C-1 |
-| S22b | a rejection of the agent is swallowed and gives 1（scripts/agent-session.ts） | `start` が reject する偽のエージェントでも `runAgentSession` が 1 を返す（変異がそのまま振る舞いの違い）。コードのコメントは「エージェントの reject は捕まえない」と書く。 | C-7 |
+8.1 は (b) に置いたが、Codex のウェーブ 7 のレビューで、(b) の理由が足りないとされたもの。テストは足していない。
 
-提案するテスト（`tasks.md` の境界の外のファイルなので、Convergence のタスクを足すかどうかはユーザーの判断。優先度は上から）:
-
-- **C-1（高）** `tests/unit/agent-approval.test.ts`: `resume` に `"approve"` 以外の決定（型を外した `"maybe"`・`"yes"`・
-  `"APPROVE"`）を渡すと、ツールは実行されずストアが変わらず、モデルへの tool 結果は固定の拒否の文。承認の既定が「拒否」である
-  ことの固定（3.7、4.2、4.7）。A95・A95c を落とす。
-- **C-2（中）** `tests/unit/agent-approval.test.ts`（「実行時の側」の検査）: 固定のキーが上書きしない SDK のキー
-  （`temperature` など）を 1 つ smuggled に足し、1 回目の生成要求に届かないこと。コードのコメント「型が止めなかったキーは
-  SDK に届かない」の固定（1.2、1.3）。A20b を落とす。
-- **C-3（中〜低）** `tests/unit/task-store.test.ts`: `add` に `id` と余分なキーを持つオブジェクト（変数に入れて渡す）を渡しても、
-  保存・返却されるタスクの ID は `task-<n>` で、キーは `id`・`title`・`priority`・`dueDate` だけ（2.2、2.7、コードのコメント）。
-  T6・T7b を落とす。
-- **C-4（低）** `tests/unit/agent-stop.test.ts`: 呼び出し側の合図が発火していないとき、モデルが投げる
-  `DOMException("…", "AbortError")` とプレーンな `Error`（`name` が `TimeoutError`）の `stopReason` は `error`（5.4、ADR-3）。
-  A55・A55b を落とす。
-- **C-5（低）** `tests/unit/agent-approval.test.ts`: 2 回続く承認の 2 回目の承認待ちの `history` の役割と部品が
-  `user`、`assistant(tool-call + tool-approval-request)`、`tool(tool-approval-response)`、`tool(tool-result)`、`assistant(…)` の
-  順であること（3.6、ADR-6、解説の「`resume` が組むメッセージ」）。A98 を落とす。
-- **C-6（低）** `tests/unit/agent-script.test.ts`: `task-agent.ts` が `listTasks: () => store.list()` を渡すこと（W10）、
-  `scripts/agent-session.ts` が実行時の import を持たないこと（S23。`agent-contract.test.ts` の `importedSpecifiers` の形の
-  静的な検査、ADR-10）。
-- **C-7（低）** `tests/unit/agent-session.test.ts`: 接続できない・404・その他の 3 つの案内が互いの行を出さないこと（S14e、9.7）、
-  `start` が reject したら `runAgentSession` も reject すること（S22b）。
-- **C-8（低）** `tests/unit/agent-scans.test.ts` または `forbidden-apis.test.ts`: 一時ディレクトリに小さなファイルを置き
-  （`agent-contract.test.ts` の「走査が拾うもの」の形）、`findPattern` が捕獲群の違うパターンの `name`（R2）と、1 行の 2 件の
-  一致（R3）を返し、`listFiles` が隠しファイルを挙げること（R13）。
-- **C-0（任意）** `tests/unit/agent-stop.test.ts`: 既定値と天井の数値（ADR-8 の 3 組）を固定する 1 件。A6d〜A7c を落とす。
-  tasks.md 3.1「数値を書かない」と NFR「数分を超えない」の読み方を改める判断なので、(b) のままにするか、ユーザーが決める。
+| ID | 変異 | 分類と根拠 | 決めること |
+|----|------|------------|------------|
+| T8 | add returns a copy of the stored task（src/lib/ai/task-store.ts） | **非等価**。`StoredTask` で `readonly` なのは `id` だけで、`title` などは書き換えられる。`add` の返り値の `title` を書き換えると、現行版ではストアの中身も変わり、T8 では変わらない。8.1 は「観測できる違いは参照の同一性だけ」と書いたが、返り値の編集がストアに伝わるかどうかも違いになる。`list()` は写しを返し、T2 がそれを固定する。`add` の返り値がストアの本体の参照か写しかを決める契約は、9.2 の確認では spec に無い（コードのコメントは `returns the stored task`） | 返り値をストアの本体の参照とする（現行）か、写しとするか。決まれば 1 件のテストで固定できる |
+| S28 | a relative import loses its .ts extension（scripts/agent-session.ts） | **実行時は等価、規則の検査が漏れる**。スクリプトの相対 import はすべて `import type` で、Node の型の除去が実行前に消す。tsc（bundler の解決）も拡張子の無い相対 import を受け付ける。一方、`AGENTS.md` は、Node が直接実行するコードの相対 import に `.ts` の拡張子を求め、`mise run typecheck` が強制すると書く。型だけの import では、ゲートが拡張子の有無を見ないので、S28 を捕まえない（実行時の import なら Node が読み込みで失敗する） | 型だけの相対 import の `.ts` を静的な検査で強制するか、型だけの import を `AGENTS.md` の規則の対象外と書くか |
+| A106 | AgentConfigError keeps the caller's array（src/lib/ai/agent.ts） | **`resume` 経由に限れば等価**。エラーは `resume` が自分で作った配列だけで作り、その配列を持ち続ける道が無い。ただし `AgentConfigError` は公開のクラスで、コンストラクターは渡された配列を写す（`[...approvalIds]`）。公開コンストラクターに可変配列を渡し、あとで書き換える呼び出し側には、違いが見える。spec・plan は `approvalIds` が `readonly string[]` だと書くだけで、写すことは契約にしていない | 写すことを契約にするなら、1 件のテスト（可変配列を渡し、あとで書き換えても `approvalIds` が変わらない）。しないなら (b) に戻す |
 
 ### 限界と注意
 
@@ -817,8 +895,15 @@ Extension（light）。段 2〜4 の上に新しいモジュールを足す。�
 - A68（`stopWhen` から `isStepCount` を外す）は、assertion では落ちず、`agent-stop.test.ts` のテストの worker が
   `SIGABRT` で異常終了した（歯止めの無いモックのループがメモリを使い切る）。kill に数えるが、弱い kill。同じ主張の A69（上限が 1 つ多い）は
   assertion で落ちる。
-- `mise.toml` の `agent` タスクの変異（9.9、9.10）は、このタスクの境界のファイルに無いので行っていない。9.9・9.10 の検査
-  （`agent-script.test.ts`）は、タスク 4.2 の PROVE（`process.env` の行を足す）が確かめた。
+- `mise.toml` の `agent` タスクの変異（9.9、9.10）は、8.1 の境界のファイルに無いので、8.1 では行わなかった。8.1 は 9.9・9.10 の検査
+  （`agent-script.test.ts`）をタスク 4.2 の PROVE（`process.env` の行を足す）が確かめたと書いたが、その変異が落としたのは
+  `reads no environment variable (9.8)` だけで（`pdca/do.md`）、9.9・9.10 の証拠にならなかった（Codex、ウェーブ 7）。9.9・9.10 の非空虚は、
+  9.2 が `mise.toml` に一時的に入れた M1〜M9 が、既存の 9.9・9.10 のテストを落としたことで確かめた（上の「`mise.toml` の変異」）。
+  `lefthook.yml` とワークフローの側の検査は、変異で確かめていない。
+- 解説の課題 1（`TOOL_APPROVAL` から `deleteTask` を外す）は、R-3 の A21（失敗 21 件）と同じ種類の変異。9.3 のワーカーは、解説の失敗の文を
+  確かめるためにこの変異を入れ直そうとしたが、auto モードの分類器に拒否されて、入れ直せなかった。解説の失敗の文（1 つの例と、混在の筋書きでは
+  別の assertion で落ちるという説明）は、テストを読んで書いた。この変異を走らせたのは、タスク 6 のワーカーが先に行った 1 回
+  （`agent-approval.test.ts` の 6 つの `describe` が落ち、`tsc` は緑）で、9.3 では再実行していない。
 - 走査（8.1、8.2）の実ファイルへの効きは、W21（`scripts/task-agent.ts`）・W22（`scripts/agent-session.ts`）・W23
   （`src/lib/ai/task-store.ts`）のコメントに禁止の語を書く変異で確かめた。いずれも `agent-scans.test.ts` が、path・行・名前を挙げて失敗する。
 - 単体テストが緑の変異（生き残り）に対する ③ の biome は、書式・未使用・import の並びの指摘で変異そのものを落とすことがある。そのため
