@@ -78,7 +78,8 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   `system` のままで、`callModel` が `instructions` に渡す（spec 002 ADR-2）。
 - **Scripts run by Node**: `scripts/*.ts` は Node の型の除去で直接実行する。消せる構文だけを使い、型だけの import は
   `import type`、相対 import は `.ts` 拡張子つき。`tsconfig.json` の `erasableSyntaxOnly`・`verbatimModuleSyntax`・
-  `allowImportingTsExtensions` が `mise run typecheck` で守らせる。`server-only` を import するモジュールは
+  `allowImportingTsExtensions` が `mise run typecheck` で守らせる。ただし型だけの相対 import の拡張子は typecheck が見ないので、
+  `tests/unit/node-run-imports.test.ts` がスクリプトからたどれるすべてのファイルで確かめる（段 5 の振り返り、S28）。`server-only` を import するモジュールは
   `node --conditions=react-server` で読む（`mise run hello`、`mise run extract`、`mise run agent`）。Vitest は `server-only` だけを空のモジュールに
   置き換える alias を持つ。
 - **Dependency agent skills**: 依存が同梱する agent skill は承認しない（`pnpm-workspace.yaml` の `permissions`、

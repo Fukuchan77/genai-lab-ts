@@ -5,7 +5,7 @@
 > 状態（2026-12-03 確認）: 段 1（spec 001）で足場を取り込み、段 2（spec 002、PR #10 でマージ済み）で
 > `src/lib/ai/basics.ts` と `scripts/hello.ts` を足し、段 3（spec 003、PR #11 でマージ済み）で
 > チャット画面とルートを足し、段 4（spec 004、PR #13 でマージ済み）で構造化出力の抽出関数とスクリプト、禁止 API の
-> 走査テストを足し、段 5（spec 005、ツールと承認。PR の番号とマージの記録はマージ後の振り返りで足す）でガード付きの
+> 走査テストを足し、段 5（spec 005、ツールと承認。PR #17。マージの記録はマージ後に足す）でガード付きの
 > エージェントとタスクのストア、承認の往復を持つ手動のスクリプト、エージェントの走査テストを足した。下表を実物と照合した。
 > `src/app/` は `layout.tsx`、`page.tsx`（Server Component）、
 > `chat.tsx`（`src/` で唯一の `"use client"`）、`globals.css`、`api/chat/route.ts`。`src/lib/ai/` は
@@ -33,7 +33,7 @@ tests/unit/agent-approval.test.ts      # 合格判定テスト（解説から参
 |------|-------|
 | `src/app/` | App Router のページとルートハンドラ（`layout.tsx`、`page.tsx`、チャット画面の `chat.tsx`、`globals.css`、`api/chat/route.ts`） |
 | `src/lib/ai/` | LLM 呼び出し・構造化出力・エージェント・プロバイダ・上限などのサーバー側ロジック（`basics.ts`、`chat.ts`、`chat-request.ts`、`ollama.ts`、`model-allowlist.ts`、段 4 の構造化出力 `extract-task.ts`、段 5 のガード付きエージェント `agent.ts` とメモリのタスクストア `task-store.ts`） |
-| `tests/unit/` | Vitest。モックモデルでロジックを検証。段 4 のテストは 4 ファイル: `extract-task.test.ts`（抽出関数の振る舞い）、`extract-task-contract.test.ts`（import・型・`server-only`・`Output.object`・Ollama の設定の契約）、`extract-task-script.test.ts`（抽出スクリプトと `extract` タスクの静的な検査）、`forbidden-apis.test.ts`（禁止 API の走査）。段 5 のテストは 7 ファイル: `task-store.test.ts`（ストア単体）、`agent-approval.test.ts`（承認と再開）、`agent-stop.test.ts`（停止と上限）、`agent-contract.test.ts`（オプションの型・import・`server-only`・時計を読まないこと・エージェントの生成が 1 件であることの契約）、`agent-scans.test.ts`（エージェントの生成と文字列のコード評価の走査）、`agent-session.test.ts`（承認の往復を偽の依存で確かめる）、`agent-script.test.ts`（エージェントスクリプトと `agent` タスクの静的な検査） |
+| `tests/unit/` | Vitest。モックモデルでロジックを検証。段 4 のテストは 4 ファイル: `extract-task.test.ts`（抽出関数の振る舞い）、`extract-task-contract.test.ts`（import・型・`server-only`・`Output.object`・Ollama の設定の契約）、`extract-task-script.test.ts`（抽出スクリプトと `extract` タスクの静的な検査）、`forbidden-apis.test.ts`（禁止 API の走査）。段 5 のテストは 7 ファイル: `task-store.test.ts`（ストア単体）、`agent-approval.test.ts`（承認と再開）、`agent-stop.test.ts`（停止と上限）、`agent-contract.test.ts`（オプションの型・import・`server-only`・時計を読まないこと・エージェントの生成が 1 件であることの契約）、`agent-scans.test.ts`（エージェントの生成と文字列のコード評価の走査）、`agent-session.test.ts`（承認の往復を偽の依存で確かめる）、`agent-script.test.ts`（エージェントスクリプトと `agent` タスクの静的な検査）。段 5 の振り返りで `node-run-imports.test.ts`（Node が直接実行するコードの相対 import の `.ts`）を足した |
 | `tests/unit/setup/` | Vitest の実行設定から読む部品: 未モック通信を失敗させるガード（`network-guard.ts`）、実行 0 件を失敗にするレポーター（`require-executed-tests.ts`）、`server-only` の代わりに読まれる空のモジュール（`server-only-stub.ts`） |
 | `tests/unit/helpers/` | テスト間で共有する補助（`sandbox.ts`: 一時 git リポジトリ、ツールの絶対パス解決、隔離した環境変数、子プロセスの実行。`repo-scan.ts`: 走査の補助で、ファイルの一覧・除外・行番号つきの検出・失敗の文を持ち、`forbidden-apis.test.ts`・`agent-scans.test.ts`・`agent-contract.test.ts` が使う。`agent-mock.ts`: エージェントのテスト用のモックモデルと、呼び出しを記録するストア） |
 | `tests/e2e/` | Playwright。`/api/chat` を SSE モックして UI フローを検証。`test` / `expect` は外部通信を遮断する `fixtures.ts` から import し、`helpers/` に `/api/chat` のモック（`chat-mock.ts`）、`reporters/` に実行 0 件を失敗にするレポーターを置く |

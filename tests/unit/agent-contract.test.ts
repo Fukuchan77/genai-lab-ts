@@ -331,6 +331,16 @@ describe("AgentConfigError is its own type (6.5)", { timeout: 1000 }, () => {
     expect(decisions.approvalIds).toEqual(["a-1", "a-2"]);
   });
 
+  it("keeps its own copy of the approval IDs: changing the caller's array later does not change the error", () => {
+    const ids = ["a-1", "a-2"];
+    const error = new AgentConfigError("decisions", "one decision per request", ids);
+
+    ids.push("a-3");
+    ids[0] = "changed";
+
+    expect(error.approvalIds).toEqual(["a-1", "a-2"]);
+  });
+
   it("names the four items by type", () => {
     expectTypeOf<AgentConfigField>().toEqualTypeOf<
       "maxSteps" | "maxTotalTokens" | "timeoutMs" | "decisions"
