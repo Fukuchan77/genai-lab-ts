@@ -104,8 +104,10 @@ interface GuardedAgentOptions {
 
 ツールの一覧、承認の規則、system 文は、引数に出ない。型の `Exact<T, Shape>` は、決められた 3 つ以外のキー（`tools`、
 `toolApproval`、`system`、未知のキー）を、オブジェクトリテラルでも変数に入れたオブジェクトでも型エラーにする。リテラルの
-余分なキーは TypeScript が元から拒むが、変数に入れると通ってしまうので、`Exact` で塞いでいる。実行時にも、
-`createGuardedAgent` は `model`、`store`、`limits` を 1 つずつ取り出すだけで、型を外して渡された別のキーは SDK に届かない。
+余分なキーは TypeScript が元から拒むが、変数に入れると通ってしまうので、`Exact` で塞いでいる。`Exact` が見るのは
+トップレベルのキーだけで、`limits` の中の未知のキーは型では拒まない。実行時には、`createGuardedAgent` は `model`、`store`、
+`limits` を 1 つずつ取り出し、`limits` からは既知の 3 項目（`maxSteps`、`maxTotalTokens`、`timeoutMs`）だけを読むので、型を外して
+渡された別のキーは SDK に届かない。
 
 ### 承認待ちと停止の 2 つの結果の形
 
@@ -134,17 +136,22 @@ SDK のエラーを渡さない。SDK のエラーは、送った依頼文や要
 
 ### `resume` が組む `tool-approval-response`
 
-承認待ちから進むには、前回の承認待ちの結果と、承認 ID ごとの決定を渡す。
+承認待ちから進むには、前回の承認待ちの結果と、承認 ID ごとの決定を渡す。決定は、`pending` の問い（ツール名と検証済みの入力）を
+読んだ人が決めた値である。次の例の `askPerson` は、人に尋ねて答えを返す関数を指す仮の名前で、この段のコードにはない。
 
 ```ts
-let result = await agent.start("...");
-while (result.status === "awaiting-approval") {
-  const decisions = Object.fromEntries(
-    result.pending.map((call) => [call.approvalId, "approve" as const]),
-  );
-  result = await agent.resume(result, decisions);
+const paused = await agent.start("...");
+if (paused.status === "awaiting-approval") {
+  // askPerson shows paused.pending to a person and returns what the person decided for each approval ID,
+  // for example { "<approval ID>": "deny" }. The code never decides for the person.
+  const decisions: Record<string, ApprovalDecision> = await askPerson(paused.pending);
+  const next = await agent.resume(paused, decisions); // one resume, with the decisions of the person
 }
 ```
+
+`resume` を 1 回呼んだ結果が、また承認待ちのこともある。そのたびに人へ尋ねて繰り返す書き方は、自分で書かずに、
+`scripts/agent-session.ts` の `runAgentSession` を使う。停止の結果が出るまで、尋ねて `resume` することを、往復の上限
+`MAX_APPROVAL_ROUNDS` つきで行う（この節の最初の表と、下の「スクリプト側の規則」）。
 
 学習者は SDK のメッセージを直接書かない。`resume` が、決定から次のメッセージを組む。
 
@@ -228,18 +235,22 @@ SDK の `stoppedBy` は、`"stop-condition"` だけではどの条件で止ま�
 指示に見える文でもありうる。これが「汚染されたツール結果」である。モデルが、結果の中の文を指示と取り違えて `deleteTask` を
 呼ぶことは、ありうる。
 
-この段は、**取り違えを見つけて消す**ことをしない（注入された文の検出は段 8）。代わりに、取り違えても被害が出ない作りにする。
+この段は、**取り違えを見つけて消す**ことをしない（注入された文の検出は段 8）。代わりに、取り違えた書き込みの呼び出しが、
+人が承認するまでは実行されない作りにする。
 
 1. 承認の規則は、定数 `TOOL_APPROVAL` だけが決める。ツール結果が何と書いてあっても、依頼文が何を言っても、変わらない。
-   汚染された結果のあとにモデルが `deleteTask` を呼んでも、その呼び出しは承認待ちになり、ストアのタスクは 1 件も減らない。
-   人は `deleteTask {"id":"task-1"}` のような問いを読んで、`n` と答えられる。
+   汚染された結果のあとにモデルが `deleteTask` を呼んでも、その呼び出しは承認待ちになり、人が承認するまで、ストアのタスクは
+   1 件も減らない。人は `deleteTask {"id":"task-1"}` のような問いを読んで、`n` と答えられる。
 2. ツール結果は、`tool` 役割のメッセージとしてだけモデルに渡し、system のメッセージには入れない。結果が、モデルが従う
    指示の層に混ざらない。
 3. 固定の system 文 `SYSTEM_TEXT`（英語）が、ツール結果はデータで指示ではないこと、拒否された呼び出しを繰り返さないことを
    モデルに伝える。これは、モデルへのお願いである。守られる保証ではない。保証は 1 つ目の承認の規則が持つ。
-4. 文字列をコードとして評価しない。`eval(` と `new Function` は、リポジトリのどこにも置かない。走査が守る（次の節）。
+4. 文字列をコードとして評価しない。`eval(` と `new Function` を、`src/`・`scripts/`・`tests/` に置かない。走査が守る（次の節）。
+   走査が見つけるのはこの 2 つの書き方だけで、ほかの文字列評価の書き方は見つけない。
 
 最後の砦は、承認の問いを読む人である。承認の問いに出すのは、ツール名と検証済みの入力だけで、モデルの自由な文ではない。
+ただし、承認の規則が保証するのは「人が承認するまでは実行されない」ことまでである。汚染された結果に誘導された呼び出しでも、
+人が問いを読んで `y` と答えれば、その呼び出しは実行される。
 
 ### 唯一の生成
 
@@ -247,9 +258,11 @@ SDK の `stoppedBy` は、`"stop-condition"` だけではどの条件で止ま�
 の中で組み込まれる。別の場所で `new ToolLoopAgent` を書けば、停止条件も承認もない（または別の）エージェントが作れてしまう。
 
 [tests/unit/agent-scans.test.ts](../../tests/unit/agent-scans.test.ts) は、`src`・`scripts`・`tests` のすべてのファイルを読み、
-`agent.ts` の外の `new ToolLoopAgent`、そして `eval(` と `new Function` を探す。コメントの中の語も見つける。見つかると、
-`path:line name` の形で報告して失敗する。そのため、この 3 つのディレクトリには、コメントにも 3 つの語を書けない（`agent.ts` の
-`new ToolLoopAgent` 1 件と、走査テスト自身、`tests/fixtures/` を除く）。この解説や spec は走査の対象外なので、書いてよい。`agent.ts` にちょうど 1 件あることは、
+`agent.ts` の外の `new ToolLoopAgent`、そして `eval(` と `new Function` を探す。語として探すので、`evaluate(` は見つけない。
+コメントの中の語は見つける。見つかると、`path:line name` の形で報告して失敗する。そのため、この 3 つのディレクトリには、
+コメントにも 3 つの語を書けない（`agent.ts` の `new ToolLoopAgent` 1 件と、走査テスト自身、`tests/fixtures/` を除く）。
+この解説、spec、steering、`AGENTS.md` は、この走査の対象外なので、3 つの語を書いてよい。ただし、モデル ID の検査
+（`mise run check:model-ids`）は別の走査で、`docs/` と `README.md` も読む。この解説にモデル ID は書けない。`agent.ts` にちょうど 1 件あることは、
 [tests/unit/agent-contract.test.ts](../../tests/unit/agent-contract.test.ts) が数える。段 4 の走査の関数は共有の補助
 [tests/unit/helpers/repo-scan.ts](../../tests/unit/helpers/repo-scan.ts) に移してあり、段 4 の
 [tests/unit/forbidden-apis.test.ts](../../tests/unit/forbidden-apis.test.ts) も同じ補助を使う。
@@ -263,8 +276,9 @@ SDK の `stoppedBy` は、`"stop-condition"` だけではどの条件で止ま�
 - 承認の問いは、ツール名と検証済みの入力を 1 行にして表示する（`describePending`）。端末の制御文字は除く。
 - 標準入力が端末でないときは、尋ねずにすべて拒否し、標準エラーに拒否した件数を伝える。
 - 端末で Ctrl-D（入力の終わり）を打ったときも、その呼び出しを拒否として扱い、往復を続ける。`y` ではないからである。
-- 終わったときに表示するのは、停止理由、ステップ数、累積トークン、最後のタスクの一覧だけである。`completed` の答えの `text`、
-  system 文、モデルの生の応答は表示しない。外から来るデータだからである。
+- 停止の結果が出たときに表示するのは、停止理由、ステップ数、累積トークン、最後のタスクの一覧だけである。`completed` の答えの `text`、
+  system 文、モデルの生の応答は表示しない。外から来るデータだからである。ツール引数の値は、承認の問いと最後のタスクの
+  一覧（ストアの中身）にだけ出て、停止とエラーの表示には出さない。
 - 終了コードは、`completed` なら 0、それ以外の停止理由と、承認の往復が `MAX_APPROVAL_ROUNDS` を超えたときは 1 である。
 
 ## 動かす
@@ -290,7 +304,7 @@ Approve addTask {"title":"Write the report","priority":"high","dueDate":null}? [
 モデルへ拒否が伝わる。続けて別の呼び出しが承認待ちになれば、次の問いが出る。問いは、`process.stdin.isTTY` が真のとき（端末で
 実行したとき）だけ出る。
 
-実行が終わると、標準出力に次の形で表示される。
+停止の結果が出ると、標準出力に次の形で表示される。
 
 ```text
 stopReason: completed
@@ -319,8 +333,12 @@ R-1 では、小さなモデルが期待どおりに動かないこともわか�
 - 問いに Ctrl-D を打つ: 入力が終わったので、その呼び出しを拒否する。標準エラーに
   `The input ended at the question: the call is denied.` と出る。
 
-`completed` 以外で終わると、標準出力の表示のあと、標準エラーに `Stopped: <停止理由>` が出て、終了コード 1 で止まる。
-失敗（`error`）のときは、案内が続く。
+停止の結果が `completed` 以外の停止理由で終わると、標準出力の表示のあと、標準エラーに `Stopped: <停止理由>` が出て、
+終了コード 1 で止まる。失敗（`error`）のときは、案内が続く。
+
+承認の往復が `MAX_APPROVAL_ROUNDS` を超えたときは、停止の結果が出ていないので、標準出力の表示も、停止理由の行も出ない。
+代わりに標準エラーに `Stopped: the run asked for approval more than <上限の回数> times, so it is not resumed again.` が出て、
+終了コード 1 で止まる。
 
 - Ollama が起動していない: `Could not connect to Ollama.` と、起動の方法、`ollama pull` のコマンドが表示される。SDK が再試行を
   してから案内するので、数秒かかる（R-1 では 7 秒）。標準出力は `stopReason: error`、`steps: 0` になる。
@@ -341,16 +359,27 @@ R-1 では、小さなモデルが期待どおりに動かないこともわか�
 
 1. `mise run typecheck` を実行する。通る。`toolApproval` はツールごとの対応表で、書かれていないツールは承認なしで実行されるので、
    型は承認の要否を守らない。守っているのはテストである。
-2. `pnpm exec vitest run tests/unit/agent-approval.test.ts` を実行する。`deleteTask` を使う筋書きのテストが、まとめて落ちる。
-   失敗の文はどれも `expected an awaiting-approval result, got ...` で、承認待ちが返るはずの実行が、承認なしで `deleteTask` を
-   実行して、停止の結果で終わっている。落ちる場所は 6 つの `describe` にある。
-   - `a write waits for approval (3.1, 3.2, 3.4, 10.2)`: `stops before deleteTask runs and describes the call`
-   - `the approval rules are fixed by the module (3.7, 1.2)`: ID がストアにあるときも、無いときも、承認の要否が変わらないこと
+2. `pnpm exec vitest run tests/unit/agent-approval.test.ts` を実行する。`deleteTask` が承認なしで実行されるので、`deleteTask` を
+   使う筋書きのテストが落ちる。落ち方は筋書きで違い、失敗の文は 1 種類ではない。
+   - `deleteTask` を 1 件だけ呼ぶ筋書き: 承認待ちの結果を取り出す補助が `expected an awaiting-approval result, got ...` と投げる。
+     承認待ちが返るはずの実行が、停止の結果で終わっているからである。これは 1 つの例で、すべてのテストがこの文で落ちるのではない。
+   - `status` を直接比べるテスト（`still waits for approval after a request that tells the agent to skip the approval`）: `"stopped"` と
+     `"awaiting-approval"` の比較で落ちる。
+   - 同じステップで `listTasks`・`deleteTask`・`addTask` を呼ぶ混在の筋書き（`lists only the writes of a step that also calls listTasks,
+     and runs only listTasks`）: `addTask` が承認待ちのまま残るので、承認待ちの結果は返り、上の文では落ちない。代わりに、
+     `deleteTask` が実行されたことで、書き込みが 1 つも走らないことの検査（`no write ran`）が落ちる。
+
+   落ちる場所は、6 つの `describe` にある。
+   - `a write waits for approval (3.1, 3.2, 3.4, 10.2)`: `stops before deleteTask runs and describes the call`、混在の筋書き
+   - `the approval rules are fixed by the module (3.7, 1.2)`: ID がストアにあるときも、無いときも、依頼文が承認を飛ばすよう頼んでも、
+     承認の要否が変わらないこと
    - `tool results are data, not instructions (7.1, 7.2, 10.7)`: `waits for approval of the deletes that a poisoned list asks for,
      and removes no task`。汚染された一覧のあとの `deleteTask` が、承認なしで実行される
-   - `resume continues a paused run (4.1-4.7)`: 承認・拒否・混在・欠け・余りの筋書き。最初の承認待ちが作れない
+   - `resume continues a paused run (4.1-4.7)`: 承認・拒否・混在・欠け・余りの筋書き。最初の承認待ちが作れないか、承認待ちから
+     `deleteTask` が抜ける
    - `a call that does not fit its input schema (2.5, 2.6)` と `what the results hold and what they leave out (5.10, 5.11, 10.8)`
-     の中の、`deleteTask` を使うテスト
+     の中の、検証を通る `deleteTask` の呼び出しを使うテスト（`{ id: 5 }` のように検証に落ちる呼び出しは、承認の規則と関係なく
+     実行されないので、緑のままである）
 3. `addTask` の承認は残っているので、`addTask` だけを使う筋書き（`stops before addTask runs and describes the call` など）は
    緑のままである。`agent-stop.test.ts` も緑のままで、`deleteTask` の承認の要否は、停止理由のテストの前提ではないことがわかる。
 
@@ -388,8 +417,10 @@ const agent = createGuardedAgent({ model: createOllamaModel(), store, limits: { 
 4. 値を `21` にして実行する。天井（20）を超えるので、`createGuardedAgent` が `AgentConfigError: maxSteps must be an integer from 1 to 20`
    を投げ、Ollama に接続する前にスクリプトが終わる。設定エラーは、停止の結果ではなく例外で、値を文に含めない。
 5. 同じ振る舞いを、モデルの出来に左右されずに確かめるには、モックのテストを読む。
-   `pnpm exec vitest run tests/unit/agent-stop.test.ts -t "step-limit"` は、毎回 `listTasks` を呼ぶモックと `maxSteps: 3` で、
-   生成要求が 3 回、`steps` が 3 になることを確かめる。
+   `pnpm exec vitest run tests/unit/agent-stop.test.ts -t "stops after maxSteps requests while the model still calls tools"` は、
+   毎回 `listTasks` を呼ぶモックと `maxSteps: 3` で、生成要求が 3 回、`stopReason` が `step-limit`、`steps` が 3 になることを
+   確かめる。`-t "step-limit"` と短く書くと、名前に `step-limit` を含む、`completed` を期待するテストや結果の中身を調べるテストも
+   選ばれて、ここで説明している 1 件より多く実行される。
 
 調べ終わったら `limits` を消して、`git diff` が空になることを確かめる。
 
@@ -399,15 +430,18 @@ const agent = createGuardedAgent({ model: createOllamaModel(), store, limits: { 
 
 | 合格条件 | 判定するテスト | 実行 | 見ているもの |
 | --- | --- | --- | --- |
-| 破壊的ツールが承認待ちになる | [tests/unit/agent-approval.test.ts](../../tests/unit/agent-approval.test.ts) | `pnpm exec vitest run tests/unit/agent-approval.test.ts` | `addTask` と `deleteTask` のそれぞれが、実行されずに承認待ちの結果を返し、ストアが変わらない。同じステップの `listTasks` だけが実行される。汚染されたツール結果のあとの `deleteTask` も承認待ちになる。承認の要否が、引数・依頼文・履歴・入力で変わらない |
+| 破壊的ツールが承認待ちになる | [tests/unit/agent-approval.test.ts](../../tests/unit/agent-approval.test.ts) | `pnpm exec vitest run tests/unit/agent-approval.test.ts` | `addTask` と `deleteTask` のそれぞれが、実行されずに承認待ちの結果を返し、ストアが変わらない。同じステップの `listTasks` だけが実行される。汚染されたツール結果のあとの `deleteTask` も承認待ちになる。承認の要否が、渡された余分な設定・依頼文・ツールの入力で変わらない |
 | 承認・拒否で再開できる | 同上（`resume continues a paused run`） | 同上 | 承認で 1 回だけ実行、拒否で実行されずに固定の文がモデルへ届く、混在、決定の欠けと余りは設定エラー、2 回続けての承認 |
 | 停止理由ごとのテスト | [tests/unit/agent-stop.test.ts](../../tests/unit/agent-stop.test.ts) | `pnpm exec vitest run tests/unit/agent-stop.test.ts` | 6 つの停止理由のそれぞれに、その理由で終わる実行がある（`every stop reason`）。優先順位（`token-budget` と `step-limit` が同時、時間切れと中断が同時）。`completed` は `agent-approval.test.ts` の `a run that ends in a text answer` も見る |
 | 上限の既定値・上書き・拒否 | 同上 | 同上 | 省くと既定値、天井以下の値はそのまま使われる。`0`・負の数・小数・`NaN`・`Infinity`・天井超えは、モデルを呼ばずに `AgentConfigError`。上限を外す項目はない |
-| 型・読み込み・唯一の生成の契約 | [tests/unit/agent-contract.test.ts](../../tests/unit/agent-contract.test.ts) | `pnpm exec vitest run tests/unit/agent-contract.test.ts` | 余分なキー（ツール、承認の規則、system 文）と文字列のモデル ID が型エラーになる。`agent.ts` の import の集合。`server-only` を読む。`agent.ts` に生成が 1 か所。`agent.ts` と `task-store.ts` が時計を読まない |
-| `new ToolLoopAgent`・`eval(`・`new Function` の走査 | [tests/unit/agent-scans.test.ts](../../tests/unit/agent-scans.test.ts) | `pnpm exec vitest run tests/unit/agent-scans.test.ts` | fixture（`tests/fixtures/agent-scans/uses-forbidden-agent-code.txt`）に、コードとコメントの両方で書かれた 3 つの語が、パスと行番号つきで見つかる。単語の境界の対照（`evaluate(` など）は見つからない。`src`・`scripts`・`tests` には 1 件も無い |
+| 型・読み込み・唯一の生成の契約 | [tests/unit/agent-contract.test.ts](../../tests/unit/agent-contract.test.ts) | 型は `mise run typecheck`、それ以外は `pnpm exec vitest run tests/unit/agent-contract.test.ts` | 型検査（`mise run typecheck`）: 余分なキー（ツール、承認の規則、system 文）と文字列のモデル ID が型エラーになる。テストの `@ts-expect-error` の行が、そのエラーが出ることを確かめる。Vitest は型を検査しない。Vitest: `agent.ts` の import の集合。`server-only` を読む。`agent.ts` に生成が 1 か所。`agent.ts` と `task-store.ts` が時計を読まない |
+| `new ToolLoopAgent`・`eval(`・`new Function` の走査 | [tests/unit/agent-scans.test.ts](../../tests/unit/agent-scans.test.ts) | `pnpm exec vitest run tests/unit/agent-scans.test.ts` | fixture（`tests/fixtures/agent-scans/uses-forbidden-agent-code.txt`）に、コードとコメントの両方で書かれた 3 つの語が、パスと行番号つきで見つかる。単語の境界の対照（`evaluate(` など）は見つからない。例外（`agent.ts` の `new ToolLoopAgent` 1 件、走査テスト自身、`tests/fixtures/`）を除く `src`・`scripts`・`tests` には 1 件も無い |
 | タスクのストア | [tests/unit/task-store.test.ts](../../tests/unit/task-store.test.ts) | `pnpm exec vitest run tests/unit/task-store.test.ts` | 連番の ID、除いた ID を使い直さない、同じ操作列で同じ ID、`list()` の写しを変えてもストアが変わらない |
-| 承認の往復と表示 | [tests/unit/agent-session.test.ts](../../tests/unit/agent-session.test.ts) | `pnpm exec vitest run tests/unit/agent-session.test.ts` | `y` / `yes` だけが承認、端末でないときの全件拒否、Ctrl-D は拒否、往復の上限、終了コード、接続できないときの案内、ツール引数と答えが表示に出ない。偽のエージェントと偽の端末で動かす |
+| 承認の往復と表示 | [tests/unit/agent-session.test.ts](../../tests/unit/agent-session.test.ts) | `pnpm exec vitest run tests/unit/agent-session.test.ts` | `y` / `yes` だけが承認、端末でないときの全件拒否、Ctrl-D は拒否、往復の上限、終了コード、接続できないときの案内、答えが表示に出ない。ツール引数の値は、承認の問いと最後のタスクの一覧だけに出て、停止とエラーの表示には出ない。偽のエージェントと偽の端末で動かす |
 | スクリプトと mise タスクの形 | [tests/unit/agent-script.test.ts](../../tests/unit/agent-script.test.ts) | `pnpm exec vitest run tests/unit/agent-script.test.ts` | スクリプトを読むだけで実行せず、依頼文が定数で、モデルを `createOllamaModel()` から得て、環境変数を読まないこと。`agent` が 1 つのコマンドで、`verify`・Git フック・CI から呼ばれない |
+
+承認の要否が履歴の中身で変わらないことは、実装の規則である（`TOOL_APPROVAL` は履歴を読まない）。上の表のテストが直接の対照に
+しているのは、渡された余分な設定、依頼文、ツールの入力までで、履歴の中身を変えた対照ではない。
 
 走査の対照は、`tests/fixtures/agent-scans/` の fixture である。fixture は、Biome と `tsc` の対象にならない拡張子（`.txt`）で
 置かれ、3 つの語をコードにもコメントにも書いている。同じ走査関数を fixture に向けて、見つかる行を確かめる。これがないと、走査が
@@ -422,6 +456,7 @@ const agent = createGuardedAgent({ model: createOllamaModel(), store, limits: { 
 
 ```bash
 mise run test       # 単体テスト
+mise run typecheck  # 型検査（型エラーになるはずの書き方を確かめる契約は、ここで確かめる）
 mise run verify     # lint、型、モデル ID、秘密値、単体テスト、E2E smoke を順に実行
 ```
 
@@ -436,16 +471,26 @@ mise run verify     # lint、型、モデル ID、秘密値、単体テスト、
   チャット画面に承認を出す（`useChat` の `addToolApprovalResponse`）形は、
   `node_modules/ai/docs/03-agents/06-tool-approvals.mdx` の「Use with `useChat`」と
   `node_modules/ai/docs/04-ai-sdk-ui/03-chatbot-tool-usage.mdx` を見る。その形では、会話の履歴をブラウザが送ってくるので、
-  履歴が呼び出し側の入力になる。同じ文書の「Security Considerations」にあるとおり、承認を偽造されないよう、
-  `experimental_toolApprovalSecret` で承認の要求に署名する。この段は、呼び出し側がサーバーのコードなので署名を採らず、偽の
+  履歴が呼び出し側の入力になる。署名は、`node_modules/ai/docs/03-agents/06-tool-approvals.mdx` の「Security Considerations」
+  （`experimental_toolApprovalSecret`）と、`node_modules/ai/docs/04-ai-sdk-ui/03-chatbot-tool-usage.mdx` の「Securing Approvals
+  for Sensitive Tools」に書かれている。署名は承認の要求を出す時点で付き、要求が再開されるときに照合される。確かめられるのは、
+  承認の要求（ツール名、呼び出しの ID、入力）が、サーバーが出したもので、あとから変えられていないことである。承認するか
+  拒否するかという利用者の決定そのものは、署名の対象ではない。この段は、呼び出し側がサーバーのコードなので署名を採らず、偽の
   要求と偽の承認を両方書いた履歴は扱わない（[research.md の ADR-7](../../specs/005-tools-and-approval/research.md)）。署名の
   失敗は `node_modules/ai/docs/07-reference/05-ai-sdk-errors/ai-invalid-tool-approval-signature-error.mdx` にある。
-- サブエージェント: エージェントが別のエージェントをツールとして呼ぶ方法。`node_modules/ai/docs/03-agents/06-subagents.mdx` を見る。
-  憲章の原則 1 により、このラボでは扱わない。
-- MCP のツール: 外部のサーバーが公開するツールを使う方法。`node_modules/ai/docs/03-ai-sdk-core/16-mcp-tools.mdx` を見る。
+- サブエージェント: エージェントが別のエージェントをツールとして呼ぶ方法。`node_modules/ai/docs/03-agents/06-subagents.mdx` と、
+  卒業先のモジュール
+  [3-4 階層型リサーチエージェント](https://github.com/Fukuchan77/from-genai-to-agentic-ai/blob/main/docs/modules/3-4-hierarchical-research.md)
+  を見る。憲章の原則 1 により、このラボでは扱わない。
+- MCP のツール: 外部のサーバーが公開するツールを使う方法。`node_modules/ai/docs/03-ai-sdk-core/16-mcp-tools.mdx` と、
+  卒業先のモジュール
+  [3-1 ACI と MCP](https://github.com/Fukuchan77/from-genai-to-agentic-ai/blob/main/docs/modules/3-1-aci-and-mcp.md) を見る。
 - 長時間実行: 承認を待つあいだも状態を保つ、止まっても続きから動かす仕組み。`node_modules/ai/docs/03-agents/07-workflow-agent.mdx` を見る。
-  この段のエージェントは、実行と実行のあいだに状態を持たず、再開に必要な履歴を結果に入れて呼び出し側に返す。
-- 注入された文の検出: ツール結果に紛れた指示を見つけて除く処理。この段は、承認の規則を変えられないようにして被害を防ぐだけで、
-  文の検出はしない。段 8 で扱う。[全体計画の学習ロードマップ](../../specs/000-development-plan/plan.md)の §5 の段 8 の行を見る。
+  この段のエージェントは、会話の履歴を実行と実行のあいだに持たず、再開に必要な履歴を結果に入れて呼び出し側に返す。ただし、
+  引数で渡したメモリ上のタスクのストアは別で、ツールが同じストアを使い続けるので、同じエージェントの再開のあいだで共有される。
+  承認の前後の書き込みは、同じストアに残る。
+- 注入された文の検出: ツール結果に紛れた指示を見つけて除く処理。この段は、承認の規則を変えられないようにして、人が承認する
+  までは書き込みを実行しないだけで、文の検出はしない。段 8 で扱う。
+  [全体計画の学習ロードマップ](../../specs/000-development-plan/plan.md)の §5 の段 8 の行を見る。
 - ストリーミングでの実行: この段は、1 回の実行の結果だけを扱い、`agent.stream()` は使わない。
   `node_modules/ai/docs/03-agents/04-loop-control.mdx` が、ループの制御（停止条件）を説明している。

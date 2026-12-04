@@ -67,7 +67,7 @@ mise を読み込まない GUI の Git クライアントから commit・push �
 | 使っている版の表示（記録用。合否はない） | `mise run runtime` |
 | 手元の Ollama のモデルを 1 回呼び、応答と usage を表示する（Ollama が要る。`verify` には含まれない） | `mise run hello` |
 | 手元の Ollama のモデルに、1 つの文から 1 件のタスクを取り出させ、タスクと usage を表示する（Ollama が要る。`verify` には含まれない） | `mise run extract` |
-| 手元の Ollama のモデルに、メモリ上のタスク一覧を操作させ、書き込み（追加・削除）の前に y/n で承認を尋ねる（Ollama が要る。`verify` には含まれない） | `mise run agent` |
+| 手元の Ollama のモデルに、メモリ上のタスク一覧を操作させ、書き込み（追加・削除）の前に、端末では y/n で承認を尋ね、標準入力が端末でなければ尋ねずにすべて拒否する（Ollama が要る。`verify` には含まれない） | `mise run agent` |
 | 開発サーバーを起動する（http://localhost:3000）。チャットのルートは手元の Ollama を呼ぶので Ollama が要る。`verify` には含まれない | `mise run dev` |
 | 単体テストを 1 ファイルだけ | `pnpm exec vitest run tests/unit/<subject>.test.ts` |
 

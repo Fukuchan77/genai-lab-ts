@@ -72,10 +72,11 @@ file, network, or clock. Stage 5 also adds the manual `mise run agent` script (`
 needs a local Ollama), whose approval loop is `runAgentSession` in `scripts/agent-session.ts`: it asks y/n
 before each write (only `y` or `yes` approves, and input that ends at the question denies), denies every pending
 call without asking when standard input is not a terminal, resumes at most `MAX_APPROVAL_ROUNDS` times, and
-exits 0 only when the run completed. The scan test `tests/unit/agent-scans.test.ts` fails when an agent
-constructor call appears outside `src/lib/ai/agent.ts`, or a string-evaluation call appears anywhere, in
-`src/`, `scripts/`, or `tests/`, comments included (the scan test itself and `tests/fixtures/` excepted).
-Stages 6 and later add the rest of the AI code. The commands below are the tasks that `mise tasks ls` lists.
+exits 0 only when the run completed. The scan test `tests/unit/agent-scans.test.ts` fails when `new ToolLoopAgent`
+appears outside `src/lib/ai/agent.ts`, or `eval(` or `new Function` appears anywhere, in the files under `src/`,
+`scripts/`, or `tests/`, as whole words and comments included (the scan test itself and `tests/fixtures/`
+excepted). It does not read `docs/`, the specs, or the steering files; `check:model-ids` is a different scan, and
+it does read `docs/`. Stages 6 and later add the rest of the AI code. The commands below are the tasks that `mise tasks ls` lists.
 
 ## Sources of truth
 
@@ -110,7 +111,7 @@ mise-managed tools from `PATH`, so mise must be active in the shell.
 | Single unit test file / test name | `pnpm exec vitest run tests/unit/<subject>.test.ts` / `pnpm exec vitest run -t "<name>"` |
 | Call the local Ollama model once and print the reply and usage (needs Ollama; not part of `verify`) | `mise run hello` |
 | Ask the local Ollama model for one task in a fixed sentence and print the task and usage (needs Ollama; not part of `verify`) | `mise run extract` |
-| Let the local Ollama model work on an in-memory task list, asking y/n before each write (needs Ollama; not part of `verify`) | `mise run agent` |
+| Let the local Ollama model work on an in-memory task list, asking y/n before each write in a terminal, and denying every write without asking when standard input is not a terminal (needs Ollama; not part of `verify`) | `mise run agent` |
 | Start the development server at http://localhost:3000 (the chat route needs a local Ollama; not part of `verify`) | `mise run dev` |
 | Node 27 alpha lane | `MISE_ENV=node27 mise install`, then `MISE_ENV=node27 mise run verify` |
 
@@ -181,7 +182,7 @@ The first three rows exist today; the other rows are planned and arrive with the
 | --- | --- | --- | --- |
 | Model IDs | `src/lib/ai/model-allowlist.ts` | `check:model-ids` (test fixtures excepted) | in place (stage 1) |
 | Ollama address and model object (`OLLAMA_BASE_URL`, `OLLAMA_MODEL_ID`, `createOllamaModel`) | `src/lib/ai/ollama.ts` | `tests/unit/chat-contract.test.ts` scan: `createOpenAICompatible(` and `11434` appear in no other file under `src/`, `scripts/`, `tests/` (fixtures excepted) | in place (stage 3) |
-| Agent construction | `createGuardedAgent` in `src/lib/ai/agent.ts` | `tests/unit/agent-scans.test.ts` scan: an agent constructor call (the `ToolLoopAgent` class) appears in no other file under `src/`, `scripts/`, `tests/`, comments included (fixtures excepted); `tests/unit/agent-contract.test.ts` checks that `agent.ts` holds exactly one such call and that the options accept only `model`, `store`, and `limits` | in place (stage 5) |
+| Agent construction | `createGuardedAgent` in `src/lib/ai/agent.ts` | `tests/unit/agent-scans.test.ts` scan: `new ToolLoopAgent` appears in no other file under `src/`, `scripts/`, `tests/`, as a whole word and comments included (the scan test itself and fixtures excepted); `tests/unit/agent-contract.test.ts` checks that `agent.ts` holds exactly one such call, and its `@ts-expect-error` lines, which `mise run typecheck` checks, pin that the options accept only `model`, `store`, and `limits` | in place (stage 5) |
 | Provider/model selection (`AI_PROVIDER`, `AI_MODEL`) | `src/lib/ai/model.ts` | Zod validation at startup | planned (stage 6) |
 | Input limits and rate limiting | `src/lib/ai/limits.ts` | 400 / 413 / 429 tests | planned (stage 8) |
 
