@@ -7,7 +7,7 @@ skills one stage at a time, from LLM calls up to tool calling with approval. It 
 on-ramp to `from-genai-to-agentic-ai`. Every test must pass deterministically without API
 keys or network access.
 
-## Current state (2026-12-03)
+## Current state (2026-12-04)
 
 Stage 1 ([spec 001](specs/001-dev-environment-and-gates/spec.md), development environment
 and gates) is complete. Its PR (#2) was merged into `main` on 2026-11-25, and the required
@@ -52,8 +52,8 @@ schema reaches Ollama. Stage 4 also adds the manual `mise run extract` script (`
 which needs a local Ollama) and the scan test `tests/unit/forbidden-apis.test.ts`, which fails when
 `generateObject` or `streamObject` appears in `src/`, `scripts/`, or `tests/`.
 
-Stage 5 ([spec 005](specs/005-tools-and-approval/spec.md), tools and approval) is in progress on the branch
-`feat/005-tools-and-approval`. Its PR (#17) is open; the merge record is added after the merge, and its reflection is in
+Stage 5 ([spec 005](specs/005-tools-and-approval/spec.md), tools and approval) is complete. Its PR (#17) was
+merged into `main` on 2026-12-04 (merge commit `70be09c`), and its reflection is in
 [specs/005-tools-and-approval/pdca/act.md](specs/005-tools-and-approval/pdca/act.md). It adds `createGuardedAgent` (`src/lib/ai/agent.ts`), the one place that builds an
 AI SDK agent. The caller gives only a model, a task store, and optional limits; the module fixes the system
 text, the three tools (`listTasks`, `addTask`, `deleteTask`), and the approval rule: `addTask` and `deleteTask`
