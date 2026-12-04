@@ -17,7 +17,7 @@ Ollama 停止時の案内 7 秒で目標を下回った。PR #17 は必須の CI
 
 ## Outcome
 
-**Success**（進め方の課題 4 件つき。成果物の残りは、ユーザーの判断待ちの (d) 3 件。LOW 1 件は振り返りで閉じた）。
+**Success**（進め方の課題 4 件つき。成果物の残りは無い。(d) 3 件と LOW 1 件は振り返りで閉じた）。
 
 段 4 の Prevention の効き目:
 
@@ -98,10 +98,11 @@ plan の段階の Codex のレビュー（3 回）は、とくに効いた。HIG
 1. **【済み（ユーザーの判断、この振り返りのコミット）】`.sdd/reviews/005-tools-and-approval-wave2-codex.md` と `wave3-codex.md` を、
    Codex の最後のメッセージ（Critique と Verdict。どちらも「指摘なし」・APPROVE）だけ（各 13 行）に置き換えた**。段 4 の wave 6 と
    同じ扱い。全記録は `39333ad`・`c85b4d0` の履歴に残る。
-2. **【Claude、PR #17 のマージ後】`AGENTS.md` の Current state と steering（`tech.md`・`structure.md`）を、段 5 をマージ済み
-   （PR 番号とマージコミット）の状態に直す**。段 3・4 と同じ形。
-3. **【ユーザー】R-3 の (d) 3 件を決める**: T8（`add` の返り値はストアの本体か写しか）、S28（型だけの相対 import の `.ts` を
-   静的に強制するか、`AGENTS.md` の規則の対象外と書くか）、A106（`AgentConfigError` が配列を写すことを契約にするか）。
+2. **【Claude、PR #17 のマージ後】`AGENTS.md` の Current state と steering（`structure.md`）を、段 5 をマージ済み
+   （マージコミット）の状態に直す**。段 3・4 と同じ形。PR の番号（#17）はこの PR で先に書いた。
+3. **【済み（ユーザーの指示で推奨案、この PR）】R-3 の (d) 3 件の契約を決めてテストで閉じた**: T8 は `add` が写しを返す（実装を変更）、
+   S28 は `tests/unit/node-run-imports.test.ts` で型だけの相対 import の `.ts` も確かめる、A106 は `AgentConfigError` が配列を写す。
+   spec.md Clarifications「Session 2026-12-04（振り返り）」と research.md R-3 に記録。
 4. **【ユーザー】`guard-git` の stash 3 件を確かめる**: `stash@{0}` は 3.3 のワーカーの PROVE の壊れた状態（捨ててよいはず）、
    `stash@{1}` は gate の自己検査の fixture の作業、`stash@{2}` は段 2 の作業。どれも落としていない。
 5. **【済み（ユーザーの判断、この PR）】`tests/unit/task-store.test.ts` の 4 つの `describe` に `{ timeout: 1000 }` を足した**

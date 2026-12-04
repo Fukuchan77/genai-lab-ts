@@ -98,6 +98,20 @@ plan の解釈（design の承認で確定する。[plan.md](plan.md)「spec へ
   → A: **plan の解釈**。数えない。停止の結果のステップ数と累積トークンは、その実行で**終わった**ステップの分だけとする
   （[plan.md](plan.md)「Data Model」、[research.md](research.md) ADR-3）。途中で打ち切られた生成要求のトークンは SDK も報告しない。
 
+### Session 2026-12-04（振り返り）
+
+[research.md](research.md) R-3 の (d) 開いた注 3 件の契約（ユーザーの指示で推奨案を採った。[pdca/act.md](pdca/act.md) Next Actions 3）。
+
+- Q: ストアの `add` の返り値は、ストアの本体の参照か、写しか？（T8）
+  → A: **写し**。`list()` と同じく、返り値を書き換えてもストアは変わらない（2.1・2.2）。ツール結果として SDK と履歴に渡る値が、
+  ストアの中身を指さないようにする。`tests/unit/task-store.test.ts` が固定する。
+- Q: Node が直接実行するコードの、型だけの相対 import にも `.ts` の拡張子を求めるか？（S28）
+  → A: **求める**。`mise run typecheck` は型だけの import の拡張子を見ないので、`tests/unit/node-run-imports.test.ts` が
+  `scripts/*.ts` からたどれるすべての相対 import を静的に確かめる。
+- Q: `AgentConfigError` は渡された承認 ID の配列を写すか？（A106）
+  → A: **写す**。公開のコンストラクターに渡した配列をあとで書き換えても、`approvalIds` は変わらない（6.5）。
+  `tests/unit/agent-contract.test.ts` が固定する。
+
 ## Scope
 
 - In scope:

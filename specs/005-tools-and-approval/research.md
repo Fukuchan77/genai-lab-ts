@@ -877,6 +877,12 @@ A82c の観測の方法。SDK は `timeout.totalMs` を `AbortSignal.timeout(ms)
 
 #### (d) 開いた注（契約が決まっていない。ユーザーの判断が要る、3 件）
 
+**振り返りでの解消（2026-12-04）**: ユーザーの指示で推奨案を採り、3 件とも契約を決めてテストで閉じた（[spec.md](spec.md)
+Clarifications「Session 2026-12-04（振り返り）」、[pdca/do.md](pdca/do.md)「Reflection follow-up」）。T8 は実装を写しに変え、
+変異前の実装（参照を返す）で新しいテストが落ちる（RED）。S28 は `tests/unit/node-run-imports.test.ts` を足し、`agent-session.ts` と
+`task-store.ts` の型だけの import から `.ts` を外す変異で、どちらもそのテストだけが落ち、`tsc` は緑のまま。A106 は写しを外す変異
+（`this.approvalIds = approvalIds`）で新しいテストだけが落ちる。生き残りは 23 件（すべて (b)）、(c) 0 件、(d) 0 件。
+
 8.1 は (b) に置いたが、Codex のウェーブ 7 のレビューで、(b) の理由が足りないとされたもの。テストは足していない。
 
 | ID | 変異 | 分類と根拠 | 決めること |

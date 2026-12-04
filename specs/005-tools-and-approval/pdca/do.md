@@ -185,3 +185,10 @@
 - GREEN: 22 tests pass; Biome clean
 - PROVE (restored, `cmp`-identical): the same 1.1 s test in each of the 4 `describe`s → 4 fail with `Test timed out in 1000ms`
 
+### R-3 (d) notes T8, S28, A106 (user's instruction: take the recommended contracts, in PR #17)
+- T8 — `add` returns a copy: RED `returns a copy: changing the returned task does not change the store` failed against `return stored` ("1 failed | 50 passed"); GREEN `return { ...stored }` and the `TaskStore.add` doc comment; `task-store`, `agent-contract`, `agent-approval` 106 passed
+- A106 — `AgentConfigError` copies `approvalIds`: new test in `agent-contract.test.ts` passed at once (the code already copied); PROVE `this.approvalIds = approvalIds` → only the new test fails ("1 failed | 194 passed"), restored `cmp`-identical
+- S28 — new `tests/unit/node-run-imports.test.ts` (4 tests: the check, a non-empty reach list, two controls for the specifier finder); PROVE: dropping `.ts` from the type-only import in `scripts/agent-session.ts`, then in `src/lib/ai/task-store.ts` → only the check fails, naming the specifier, while `tsc --noEmit` exits 0 (the gap the test closes); both restored `cmp`-identical
+- Deviation: the first gate failed `agent-script.test.ts` (10.13, "no other unit test starts the script"): the reach list named the agent script's path. The path was dropped; `src/lib/ai/agent.ts` is reachable only through that script, so the list still shows it was walked. Gate after the fix: 30 files / 1129 tests, `@smoke` 2 passed, `check:model-ids` 81 files 0 findings
+- Docs: spec.md Clarifications "Session 2026-12-04（振り返り）", research.md R-3 (d), AGENTS.md (Current state names PR #17; the code rule names the new test), steering `tech.md` and `structure.md`
+
