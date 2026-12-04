@@ -3,7 +3,7 @@
   "language": "ja",
   "phase": "tasks-generated",
   "created_at": "2026-11-29T12:18:56Z",
-  "updated_at": "2026-12-04T10:26:54Z",
+  "updated_at": "2026-12-04T10:39:20Z",
   "approvals": {
     "requirements": {
       "generated": true,
@@ -19,6 +19,6 @@
     }
   },
   "autopilot": {
-    "pending": "wave:7"
+    "pending": "wave:8"
   }
 }
