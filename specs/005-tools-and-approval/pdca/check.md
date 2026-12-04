@@ -25,7 +25,8 @@ PDCA Check: 実装の結果（[do.md](do.md)）を、計画（[plan.md](../plan.
 
 ## Test & Quality Outcomes
 
-- Tests: ユニット 1123/1123（29 ファイル。段 4 の終わりは 821 件・22 ファイル、+302）。段 5 の 7 ファイルと
+- Tests: ユニット 1123/1123（29 ファイル。タスク 8.2 の時点。段 4 の終わりは 821 件・22 ファイル、+302）。振り返りの follow-up
+  （T8・A106・S28 のテストと `node-run-imports.test.ts`）のあとは 30 ファイル・1130/1130（Codex のレビューの対照を含む）。段 5 の 7 ファイルと
   `forbidden-apis.test.ts` で 304 件。E2E `@smoke` 2/2、`e2e:all` 22/22。分岐カバレッジは測っていない。代わりに変異 279 件
   （R-3）。
 - Lint/type checks: `mise run gate` 終了コード 0（Biome、`next typegen` + `tsc --noEmit`、`check:model-ids` 0 件、gitleaks
@@ -56,7 +57,7 @@ PDCA Check: 実装の結果（[do.md](do.md)）を、計画（[plan.md](../plan.
 
 | Issue | Root cause | Resolution |
 |-------|-----------|------------|
-| wave 2・3 の Codex のレビューのファイルが、`codex exec` の全記録のまま（16,172 行・22,771 行）コミットされた。セッション ID・プロバイダ名が入り、wave 3 は wave 2 のファイルを読んだ記録まで含む | 段 4 の事故 3 の予防策（最後のメッセージだけを保存する）は「`codex-review` skill に入れる候補（ユーザーの承認が要る）」に留まり、手順に入らなかった。wave 1 の終わりから wave 3 までは、前の段の act.md を読まずに ship を回した | wave 4 から最後のメッセージだけ（8〜235 行）に戻った。wave 2・3 のファイルは、振り返りで最後のメッセージだけに置き換えた（act.md Next Actions 1） |
+| wave 2・3 の Codex のレビューのファイルが、`codex exec` の全記録のまま（16,172 行・22,771 行）コミットされた。セッション ID・プロバイダ名が入り、wave 3 は wave 2 のファイルを読んだ記録まで含む | 段 4 の事故 3 の予防策（最後のメッセージだけを保存する）は「`codex-review` skill に入れる候補（ユーザーの承認が要る）」に留まり、手順に入らなかった。wave 1 の終わりから wave 3 までは、前の段の act.md を読まずに ship を回した | wave 4 から最後のメッセージだけ（8〜235 行）に戻った。wave 2・3 のファイルは、憲章 原則 11 に従い全記録のまま残す（いったん置き換えたが、振り返りのレビューの指摘で戻した。act.md Next Actions 1） |
 | Ctrl-D で `question()` が `AbortError` で reject し、スクリプトがスタックトレースで落ちた（spec 9.3 に反する） | `runAgentSession` のテストの偽の `ask` は文字列を返すだけで、本物の `readline/promises` の reject（`ABORT_ERR`・`ERR_USE_AFTER_CLOSE`）を真似ていなかった | タスク 4.3 で `askOrDeny` を足した。過剰に捕まえない対照（`EIO` は reject のまま）も PROVE した |
 | wave 7 の ship が NO-GO。8.1 の変異で、テストで閉じる必要がある生き残りが 15 件（C-1 は「`"approve"` 以外の決定は拒否」という安全の主張） | 各タスクの PROVE は手順 9（主張から選ぶ）に沿ったが、**タスクをまたぐ主張**（`resume` の決定の扱い、走査の除外の境界、スクリプトの配線）はどのタスクの PROVE にも入らなかった。全体の変異は最後の 8.1 だけだった | 9.1・9.2 で 22 件を閉じた。最終の (c) は 0 件 |
 | 8.1 が (b) 等価とした 7 件を、Codex が根拠不足とした（A82c・R10・R18・A95b など） | 等価の判断を「今の木に衝突するパスが無い」「モデルへの入力は同じ」と**現状の呼び出し**から行い、spec・ADR の**契約**と照らさなかった | (c) に移して閉じた。契約が決まっていない 3 件（T8・S28・A106）は (d) としてユーザーに上げた |
