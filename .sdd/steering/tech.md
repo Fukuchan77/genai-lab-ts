@@ -4,14 +4,14 @@
 MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitution.md)。ここでは
 その原則を「どう書くか」の形で示す。
 
-> 状態（2026-12-03 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
+> 状態（2026-12-04 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
 > `package.json`、`lefthook.yml`、CI、`src/` / `tests/` の基盤）。段 2（spec 002）は PR #10 でマージ済みで、
 > AI SDK（`ai`）、Ollama 用の `@ai-sdk/openai-compatible`、`server-only`、`zod`（`ai` の peer）を導入した。
 > 段 3（spec 003）は PR #11 でマージ済み（2026-11-29）。`@ai-sdk/react`（`useChat`）と
 > Tailwind CSS v4（`tailwindcss`、`@tailwindcss/turbopack`）を導入し、`zod` を `/api/chat` の本文の検証に使い始めた。
 > 段 4（spec 004、構造化出力）は PR #13 でマージ済み（2026-11-29）。依存は足さず、
 > `ai` の `Output.object` と `zod` をモデルの出力の検証に使い始めた。`ollama.ts` に `supportsStructuredOutputs: true` を足した。
-> 段 5（spec 005、ツールと承認）は実装を終えた（PR の番号とマージの記録はマージ後の振り返りで足す）。依存は足さず、
+> 段 5（spec 005、ツールと承認）は PR #17 でマージ済み（2026-12-04、マージコミット `70be09c`）。依存は足さず、
 > `ai` の `ToolLoopAgent`・`tool`・`isStepCount` と `zod` を、エージェントとツールの入力の検証に使い始めた。
 > `src/lib/ai/agent.ts`（`createGuardedAgent`）、`src/lib/ai/task-store.ts`、承認の往復を持つ手動のスクリプト
 > （`scripts/task-agent.ts`、`scripts/agent-session.ts`）と mise タスク `agent` を足した。
@@ -84,6 +84,10 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   置き換える alias を持つ。
 - **Dependency agent skills**: 依存が同梱する agent skill は承認しない（`pnpm-workspace.yaml` の `permissions`、
   `ai` は `skills: false`）。AI SDK の API は `node_modules/ai/docs/` の同梱文書で確かめる。
+- **Next.js canary**: Next.js のコードを書く前に、導入版の同梱文書 `node_modules/next/dist/docs/` の該当ガイドを読み、
+  非推奨の告知に従う（canary は API・規約・ファイル構成が記憶と違うことがある）。版は `next upgrade` ではなく週次の
+  `mise run outdated` と `build(deps):` コミットで上げる。`next.config.ts` の `agentRules: false` と
+  `experimental.agentUpgrade: false` は、`next dev` がリポジトリのファイルを書き換えないための設定。
 - **Structured output**: `generateText` に `output: Output.object({ schema })` を渡す。`generateObject` /
   `streamObject` は使わない（憲章 原則 5）。`ai` 7 はこの 2 つをまだ公開していて型検査では防げないので、走査テスト
   `tests/unit/forbidden-apis.test.ts` が `src/`・`scripts/`・`tests/` のコメントを含む全ファイルから名前を拒否する。
