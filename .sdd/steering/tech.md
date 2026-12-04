@@ -156,6 +156,9 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   モックする。一度に返してよい応答は Playwright `page.route`、完了前の表示や Stop のように断片を少しずつ流す
   応答はページの `fetch` を包む仕組み（`/api/chat` だけ。憲章 1.1.1）。`passWithNoTests` を有効にしない。
   テストは対象ロジックを壊すと落ちること（非空虚）を確認する。版番号をテストで検査しない。
+  - モックだけのテストは `{ timeout: 1000 }` で 1 秒以内を強制する。
+  - エラーの漏えいは、エラー全体を `toEqual` で検査する。
+  - 注入する偽物は、本物の失敗の形（reject など）を再現する。
 - **Logging**: 生のプロンプト、ツール引数の値、秘密情報をログに出さない。
 - **Commits**: Conventional Commits（英語）。版上げは `build(deps):` / `fix(security):` で、
   advisory ID や release note を本文に書く。
