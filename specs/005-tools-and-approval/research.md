@@ -981,3 +981,8 @@ A82c の観測の方法。SDK は `timeout.totalMs` を `AbortSignal.timeout(ms)
   - 影響: pre-push フック（`security:osv`）と CI の必須ジョブ `verify`（`mise run security`）が、このままでは落ちる。直すには
     依存の版を上げる必要があり、8.2 の境界（research.md）の外になる。`fix(security):` のコミットで別に直すかどうかはユーザーが決める
     （`AGENTS.md` の「Version bumps」、24 時間ルール）。
+  - 解消（2026-12-04、`0070588`）: ユーザーの判断で、lockfile の `cross-spawn` だけを 7.1.2 に上げた
+    （`pnpm update cross-spawn --depth Infinity`）。7.1.2 は `@ai-sdk/mcp` が要求する範囲 `^7.0.6` に入り、2026-11-29 公開なので
+    24 時間の待ち期間を満たす。`package.json` は変えていない。上げたあとの `mise run security` は終了コード 0
+    （osv-scanner `No issues found`、231 packages。`pnpm audit` `No known vulnerabilities found`）。`mise run gate` は 29 files、
+    1123 tests、`@smoke` 2 passed で緑。
