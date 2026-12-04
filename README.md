@@ -9,6 +9,7 @@ Experimental Generative AI app lab built with Next.js, React, TypeScript, Vercel
 [段 2: LLM 呼び出しの基礎](docs/stages/2-llm-call-basics.md)。
 続いて [段 3: ストリーミング UI](docs/stages/3-streaming-ui.md)。
 続いて [段 4: 構造化出力](docs/stages/4-structured-output.md)。
+続いて [段 5: ツールと承認](docs/stages/5-tools-and-approval.md)。
 
 ## セットアップ
 
