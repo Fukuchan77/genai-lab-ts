@@ -13,7 +13,12 @@ import { describe, expect, it } from "vitest";
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 const SCRIPTS_DIR = join(REPO_ROOT, "scripts");
 
-const RELATIVE_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])(\.{1,2}\/[^"']*)\1/g;
+// Whitespace, block comments and line comments may stand between the keyword and the specifier.
+const GAP = String.raw`(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*\n)*`;
+const RELATIVE_SPECIFIER = new RegExp(
+  String.raw`(?:\bfrom|\bimport${GAP}\(|\bimport(?=[\s/]))${GAP}(["'])(\.{1,2}\/[^"']*)\1`,
+  "g",
+);
 
 /** The relative specifiers of a source text: `import`, `import type`, `export ... from`, side-effect and dynamic imports. */
 function relativeSpecifiers(source: string): string[] {
@@ -88,6 +93,20 @@ describe("relativeSpecifiers finds what it looks for (control)", { timeout: 1000
     ].join("\n");
 
     expect(relativeSpecifiers(source)).toEqual(["./a.ts", "../b", "./c", "./d.ts", "./e"]);
+  });
+
+  it("finds a specifier that a comment or a line break separates from the keyword", () => {
+    const source = [
+      'import type { A } from /* why */ "./a";',
+      "import {",
+      "  b,",
+      "} from // the next line",
+      '  "./b";',
+      'const c = await import(/* lazy */ "./c");',
+      'export * from\n  "./d";',
+    ].join("\n");
+
+    expect(relativeSpecifiers(source)).toEqual(["./a", "./b", "./c", "./d"]);
   });
 
   it("ignores package, node: and alias imports", () => {
