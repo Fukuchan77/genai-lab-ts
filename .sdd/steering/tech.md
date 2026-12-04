@@ -104,7 +104,8 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   `ToolLoopAgent` の生成は `agent.ts` の 1 か所だけで、ほかのファイルは走査テストが拒否する（structure.md の
   Single Points of Definition）。段 5 の実装（`agent.ts`）が守る形:
   - 呼び出し側が決めるのは `model`・`store`・`limits` の 3 つだけ。ツール・承認の規則・system 文は `agent.ts` が固定し、余分なキーは
-    `Exact` 型が（変数に入れたオブジェクトでも）コンパイルエラーにする。モデルは引数で受け取り、モデル ID も接続先も持たない。
+    `Exact` 型が（変数に入れたオブジェクトでも）コンパイルエラーにする。`Exact` が見るのはトップレベルのキーだけで、`limits` の中の
+    未知のキーは型では拒まない（実行時には `limits` から既知の 3 項目だけを読む）。モデルは引数で受け取り、モデル ID も接続先も持たない。
   - 上限は `maxSteps`・`maxTotalTokens`・`timeoutMs`。省略すると既定値（`DEFAULT_AGENT_LIMITS`）になり、1 以上の整数でない値や天井
     （`AGENT_LIMIT_CEILINGS`）を超える値は `AgentConfigError`（メッセージに値を含めない）。「無制限」を表すキーも値も無い。検査は
     `maxSteps` → `maxTotalTokens` → `timeoutMs` の順で、モデルを呼ぶ前に行う。数値の正本はこの 2 つの定数で、文書やテストに写さない。
@@ -115,10 +116,12 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
     持ち、`text` は `completed` のときだけ、`failure`（`reason`・`attempts`・`statusCode` だけ。SDK のエラーは入れない）は `error` の
     ときだけ持つ。
   - 停止の分類: 投げられたときは `stoppedByThrow` が、呼び出し側の合図が発火済みなら `aborted`（時間切れと同時でも）、`TimeoutError` の
-    `DOMException` なら `timeout`、それ以外は段 2 の `toCallFailedError` で分けた `error` にする。投げられなかったときは SDK の
-    `stoppedBy` で見分ける: `model` は `completed`（同じステップで上限に達していても）、`stop-condition` は累積トークンが上限以上なら
-    `token-budget`、そうでなければ `step-limit`、`approval` は承認待ち。開始前に発火済みの合図は、モデルを呼ばずに `aborted`。
-    `stoppedBy` の網羅は `switch` の型が守る。
+    `DOMException` なら `timeout`、SDK の `InvalidToolApprovalError`（`resume` が組んだ承認の応答を SDK が拒んだとき）なら停止の結果にせず
+    `AgentConfigError`（`field` は `decisions`）で reject し、それ以外は段 2 の `toCallFailedError` で分けた `error` にする。投げられ
+    なかったときは SDK の `stoppedBy` で見分ける: `model` は `completed`（同じステップで上限に達していても）、`stop-condition` は
+    累積トークンが上限以上なら `token-budget`、そうでなければ `step-limit`、`approval` は承認待ち、`tool-without-execute` は
+    `error`（`not-retryable`、試行 1。3 つのツールはどれも `execute` を持つので、現行のツールでは通常到達しない）。開始前に発火済みの
+    合図は、モデルを呼ばずに `aborted`。`stoppedBy` の網羅は `switch` の型が守る。
   - 実行の記録: 終わったステップの数と usage は、`generate()` ごとの `onStepEnd` で数える（非推奨の別名 `onStepFinish` は使わない）。
     例外で終わった実行も、終わったステップだけを数える。
 - **Tool approval**: 書き込み・破壊的なツールは `toolApproval` で承認待ち。要否はサーバー側で決める。段 5 の実装が守る形:
@@ -137,7 +140,10 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
     端末でないとき・入力が終わったとき（Ctrl-D）は拒否する。往復は最大 `MAX_APPROVAL_ROUNDS` 回。ツール引数の値を見せるのは承認の問いと
     最後のタスクの一覧だけで、停止とエラーの表示には出さない。モデルの答え（`completed` の `text`）は表示しない。
 - **Untrusted data**: ツール結果と外部入力はデータとして扱う（段 5 の system 文もそう伝える）。`eval(` と `new Function` を使わない。
-  走査テスト `tests/unit/agent-scans.test.ts` が `src/`・`scripts/`・`tests/` のコメントを含む全ファイルから拒否する。
+  走査テスト `tests/unit/agent-scans.test.ts` が `src/`・`scripts/`・`tests/` のコメントを含む全ファイルから、この 2 つの書き方と
+  `new ToolLoopAgent`（`agent.ts` 以外）を語として拒否する（`evaluate(` は拒否しない。例外は走査テスト自身と `tests/fixtures/`）。
+  ほかの文字列評価の書き方は見つけない。`docs/`、spec、steering はこの走査の対象外で、モデル ID の検査（`check:model-ids`）は
+  `docs/` を含む。
 - **Server / client**: RSC 既定。`"use client"` は対話が必要な末端だけ。API キー参照や AI 呼び出しの
   モジュールは `server-only`。
 - **Errors**: テストが予期せず落ちたら、スキップ・リトライ・期待値の緩和ではなく原因を直す。
