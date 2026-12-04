@@ -284,7 +284,13 @@ verification notes go to `docs/node27/YYYY-MM-DD-<topic>.md`.
   of skipping, retrying, or loosening the assertion.
 - After each implementation phase, a reviewer from a different model family does one
   adversarial review. Store one file per round in `.sdd/reviews/` and never overwrite past
-  rounds.
+  rounds. A review file holds the reviewer's final message and the adjudication, not the
+  whole transcript (save Codex output with `codex exec -o`);
+  `tests/unit/review-size.test.ts` fails a review file over 400 lines, except the full
+  transcripts saved before the limit, which it lists by name.
+- After a stage PR is merged, the `/sdd-reflect` PR also updates "Current state" in this
+  file and the steering (`.sdd/steering/structure.md`) to the merged state, with the PR
+  number and merge commit. No separate docs PR follows the merge.
 - Version bumps use `build(deps):` or `fix(security):` and cite the advisory ID or release
   note in the body.
 

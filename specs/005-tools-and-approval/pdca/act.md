@@ -111,6 +111,11 @@ plan の段階の Codex のレビュー（3 回）は、とくに効いた。HIG
    （wave 7 の再レビューの LOW。d4b75f2 からあった）。PROVE は do.md「Reflection follow-up」。
 6. **【ユーザー】Learnings → Rules の候補を判断する**: レビューのファイルの行数の検査、`/sdd-tasks` の「またぐ主張」、
    解説の例を憲章に照らす。段 2〜4 からの候補も未判断のまま残っている。
+   2026-12-04（段 6 の前）にユーザーが次を決めた: レビューのファイルの行数の上限を `tests/unit/review-size.test.ts` で
+   検査する（400 行。上限の導入前の全記録 8 件は憲章 原則 11 により名指しで除く）。`.sdd/steering/tech.md` の Testing に、
+   モックだけのテストの `{ timeout: 1000 }`、エラー全体の `toEqual` による漏えいの検査、偽物が本物の失敗の形を再現すること、
+   の 3 行を足した。マージ後の Current state の更新は `/sdd-reflect` の PR に含める（`AGENTS.md` の Process）。
+   `/sdd-tasks` の「またぐ主張」と解説の例を憲章に照らす件は未判断のまま。
 7. **【段 6 の spec】段 5 の予防策を入力に入れる**: ウェーブごとの変異、依存の失敗の形、`offline-verify-with-sandbox-exec` の
    最終の確認、Codex の保存の形。
 8. **【週次】`ai` と `@ai-sdk/react` は同じ更新で上げる**（段 3 の ADR-1）。
