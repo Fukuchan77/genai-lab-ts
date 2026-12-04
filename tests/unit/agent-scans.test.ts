@@ -1,4 +1,6 @@
-import { resolve } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   describeFindings,
@@ -176,4 +178,86 @@ describe("the scans reach the code they are about (8.6)", { timeout: 2000 }, () 
       expect(skipped, "this file and the fixture must be the skipped ones").toContain(FIXTURE_PATH);
     },
   );
+});
+
+/** A temporary root that holds these files (path -> text); it is removed when `use` returns. */
+function withTree<T>(files: Readonly<Record<string, string>>, use: (root: string) => T): T {
+  const root = mkdtempSync(join(tmpdir(), "agent-scans-"));
+  try {
+    for (const [path, text] of Object.entries(files)) {
+      const target = join(root, path);
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, text);
+    }
+    return use(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+// The checks above run the helpers on the real repository, where the patterns have no capture group, no line
+// holds two matches, no hidden file exists and no path repeats an excluded prefix. A small tree built here has
+// them all, so a helper that drops one of these cases cannot pass unseen (spec 005, 8.3, 8.6).
+describe("the scan helpers on a small tree (8.3, 8.6)", { timeout: 1000 }, () => {
+  it("reports the first capture group as the name, and each match of a line on its own", () => {
+    withTree({ "src/a.ts": ["foo=1", "none", "foo=2 foo=3", "bar bar"].join("\n") }, (root) => {
+      expect(findPattern(root, ["src/a.ts"], /foo=(\d)/g)).toEqual([
+        { path: "src/a.ts", line: 1, name: "1" },
+        { path: "src/a.ts", line: 3, name: "2" },
+        { path: "src/a.ts", line: 3, name: "3" },
+      ]);
+      // With no capture group the whole match is the name.
+      expect(findPattern(root, ["src/a.ts"], /bar/g)).toEqual([
+        { path: "src/a.ts", line: 4, name: "bar" },
+        { path: "src/a.ts", line: 4, name: "bar" },
+      ]);
+    });
+  });
+
+  it("lists hidden files and the files of hidden directories, sorted whatever order the directories come in", () => {
+    withTree(
+      {
+        "tests/visible.ts": "",
+        "src/.hidden.ts": "",
+        "scripts/.config/inner.ts": "",
+        "scripts/plain.ts": "",
+      },
+      (root) => {
+        expect(listFiles(root, ["tests", "src", "scripts"])).toEqual([
+          "scripts/.config/inner.ts",
+          "scripts/plain.ts",
+          "src/.hidden.ts",
+          "tests/visible.ts",
+        ]);
+      },
+    );
+  });
+
+  it("leaves out only the excluded path and the excluded prefix at the start of a path", () => {
+    withTree(
+      {
+        "src/kept.ts": "",
+        // Excluded: the prefix at the start, and the path itself.
+        "tests/fixtures/skipped.txt": "",
+        "tests/unit/agent-scans.test.ts": "",
+        // Kept: the prefix in the middle of a path, and a path that only ends with the excluded path.
+        "scripts/examples/tests/fixtures/example.ts": "",
+        "tests/unit/examples/tests/unit/agent-scans.test.ts": "",
+      },
+      (root) => {
+        expect(
+          scannedFiles(
+            root,
+            ["src", "scripts", "tests"],
+            ["tests/unit/agent-scans.test.ts"],
+            ["tests/fixtures/"],
+          ),
+        ).toEqual([
+          "scripts/examples/tests/fixtures/example.ts",
+          "src/kept.ts",
+          "tests/unit/examples/tests/unit/agent-scans.test.ts",
+        ]);
+      },
+    );
+  });
 });

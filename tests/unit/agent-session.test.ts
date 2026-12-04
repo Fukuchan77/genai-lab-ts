@@ -459,6 +459,56 @@ describe("when the model cannot be reached (9.7)", { timeout: 1000 }, () => {
       expect(text).not.toContain(PULL_COMMAND);
     },
   );
+
+  // The three guidances are separate: the first two give the commands to run, the third gives the reason and
+  // the attempts. A branch that falls through to the next one prints the lines of both.
+  it.each([
+    ["no response", undefined, 2, "retries-exhausted"],
+    ["a 404", 404, 1, "not-retryable"],
+  ] as const)(
+    "does not add the reason and the attempts of a failed call to the guidance for %s",
+    async (_name, status, attempts, reason) => {
+      const { agent } = fakeAgent([failed(status, attempts, reason)]);
+
+      const { exitCode, err } = await runSession(agent);
+      const text = err.join("\n");
+
+      expect(exitCode).toBe(1);
+      expect(text, "the guidance has the pull command").toContain(PULL_COMMAND);
+      expect(text, "the reason is for the third guidance").not.toContain(reason);
+      expect(text, "the attempts are for the third guidance").not.toMatch(/attempt/i);
+    },
+  );
+});
+
+describe("a rejection of the agent is not a stop (9.5)", { timeout: 1000 }, () => {
+  const REJECTION = "REJECTION_MARKER_2b6e";
+  const rejecting = async (): Promise<never> => {
+    throw new Error(REJECTION);
+  };
+
+  it("rejects, with the same error, when start rejects, and never resumes", async () => {
+    const resumed: string[] = [];
+    const agent: GuardedAgent = {
+      start: rejecting,
+      async resume(previous) {
+        resumed.push(previous.status);
+        return completed();
+      },
+    };
+
+    await expect(runSession(agent)).rejects.toThrow(REJECTION);
+    expect(resumed).toEqual([]);
+  });
+
+  it("rejects, with the same error, when resume rejects after an answered pause", async () => {
+    const agent: GuardedAgent = {
+      start: async () => awaiting([addPending("a1")]),
+      resume: rejecting,
+    };
+
+    await expect(runSession(agent, { answers: ["y"] })).rejects.toThrow(REJECTION);
+  });
 });
 
 describe("what is shown at the end (9.1)", { timeout: 1000 }, () => {

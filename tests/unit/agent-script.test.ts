@@ -197,6 +197,18 @@ describe("scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8)", { timeout: 
     expect(text).not.toMatch(/\bprocess\.exit\(/);
   });
 
+  it("passes the REQUEST constant itself as the request, and reads the final list from the store the agent works on (9.1, 9.2)", () => {
+    const text = code();
+    const call = /\brunAgentSession\(\{([\s\S]*?)\n\s*\}\)/.exec(text)?.[1];
+    expect(call, "the runAgentSession({ ... }) call").toBeDefined();
+    // One property per line: a value that only starts with REQUEST (a changed request) does not match.
+    expect(call).toMatch(/^\s*request:\s*REQUEST,\s*$/m);
+    expect(call).toMatch(/^\s*listTasks:\s*\(\)\s*=>\s*store\.list\(\),\s*$/m);
+    // The one store of the script is the one that the agent is given, so the final list shows its writes.
+    expect(text.match(/^const store = createTaskStore\(/gm), "one store").toHaveLength(1);
+    expect(text).toMatch(/\bcreateGuardedAgent\(\{[^}]*,\s*store\s*\}\)/);
+  });
+
   it("wires the terminal, the console and the pull command as the plan says (9.3, 9.4, 9.7)", () => {
     const text = code();
     expect(text).toMatch(/\binteractive:\s*process\.stdin\.isTTY === true\b/);
@@ -213,6 +225,25 @@ describe("scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8)", { timeout: 
     expect(text).not.toContain("import.meta.env");
     expect(text).not.toContain("node:process");
     expect(text).not.toMatch(/\benv\b/);
+  });
+});
+
+// Reads only the text of the session module: it must load no code, so the unit tests need no model and no SDK.
+describe("scripts/agent-session.ts loads nothing at run time (ADR-10)", { timeout: 1000 }, () => {
+  it("has only `import type` statements, no dynamic import, no require and no re-export", () => {
+    const text = stripComments(readText(SESSION_PATH));
+    const statements = text.match(/^\s*import\b[^;]*;/gm) ?? [];
+
+    expect(
+      statements.length,
+      "the module imports the types of the agent and the store",
+    ).toBeGreaterThan(0);
+    for (const statement of statements) {
+      expect(statement, "a runtime import").toMatch(/^\s*import\s+type\s/);
+    }
+    expect(text, "a dynamic import").not.toMatch(/\bimport\s*\(/);
+    expect(text, "a require call").not.toMatch(/\brequire\s*\(/);
+    expect(text, "a re-export").not.toMatch(/^\s*export\b[^;]*\bfrom\b/m);
   });
 });
 
