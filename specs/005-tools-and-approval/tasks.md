@@ -80,11 +80,13 @@
 | 5 | 3.4 | 3.3 | 1 つだけ（`agent.ts`・`agent-stop.test.ts`・`agent-contract.test.ts`・`agent-mock.ts`） |
 | 6 | 5 | 3.4、4.2 | 1 つだけ。ユーザーの環境（Ollama）と操作が要るので `/sdd-impl` で対話しながら行う |
 | 7 | 6、7.1、7.2、8.1 | 5、1.2 | 6 は解説、7.1 は `AGENTS.md`・`README.md`、7.2 は steering、8.1 は research.md と一時的に壊して戻す実装・テストのファイル |
-| 8 | 8.2 | 6、7.1、7.2、8.1 | 1 つだけ。すべてのファイルが確定してから verify を行う |
+| 7（続き） | 9.1、9.2、9.3 | 8.1 | ウェーブ 7 の出荷の NO-GO を受けてユーザーの判断で追加（2026-12-04）。9.1 は `agent-approval.test.ts`・`agent-stop.test.ts`（`agent.ts` は一時的に壊すだけ）、9.2 は `task-store.test.ts`・`agent-script.test.ts`・`agent-session.test.ts`・`agent-scans.test.ts`（ほかのソースと `mise.toml` は一時的に壊すだけ）、9.3 は解説・steering・`AGENTS.md`・`README.md` |
+| 7（続き） | 9.4 | 9.1、9.2、9.3 | 1 つだけ。research.md の R-2・R-3 を 9.1・9.2 の結果で直す |
+| 8 | 8.2 | 6、7.1、7.2、8.1、9.4 | 1 つだけ。すべてのファイルが確定してから verify を行う |
 
 **同じ波のワーカーの gate（E2E のポート）**: 段 5 は E2E を足さない。`mise run verify` の最後の `e2e`（`@smoke`）はポート
 3100 に固定されるので、2 つ以上のタスクを持つ波では、E2E を走らせるワーカーを 1 つに限る（E2E の担当）。担当は波 1 が
-タスク 2、波 2 がタスク 3.1、波 3 がタスク 3.2、波 4 がタスク 3.3、波 7 がタスク 8.1。担当のワーカーは `mise run verify` を、それ以外の
+タスク 2、波 2 がタスク 3.1、波 3 がタスク 3.2、波 4 がタスク 3.3、波 7 がタスク 8.1（続きの 9.1〜9.3 ではタスク 9.1）。担当のワーカーは `mise run verify` を、それ以外の
 ワーカーは `verify` のうち `e2e` を除く 5 つ（`mise run check`、`typecheck`、`check:model-ids`、`check:secrets`、`test`）を
 自分の gate にする。`/sdd-fleet` の統合 gate（マージ後の `mise run verify`）が波ごとに `e2e` を 1 回確かめる。各 worktree は
 最初に `mise trust` と `pnpm install --frozen-lockfile` を行う。
@@ -516,7 +518,7 @@ _Traces:_ REQ-010, REQ-012, DES-3.6, DES-3.8
     時間を記録する。
   - PROVE: N/A（最終の確認）。ネットワークを遮断できないときは、遮断を試みた方法と結果をそのまま記録する。
   _Boundary:_ `specs/005-tools-and-approval/research.md`
-  _Depends:_ 6, 7.1, 7.2, 8.1
+  _Depends:_ 6, 7.1, 7.2, 8.1, 9.4
   _Requirements:_ 10.10, 12.1, 12.2, 12.3, 12.4
   _Traces:_ REQ-010, REQ-012, DES-3.6, DES-3.8
 
@@ -527,3 +529,72 @@ _Traces:_ REQ-010, REQ-012, DES-3.6, DES-3.8
 - 8.1: 279 個の変異（と 5 個の対照）のうち、単体テストで 220、tsc で 11 が落ち、48 が生き残った。33 は等価・二重の防御・設計どおり、
   15 はテストで閉じる必要がある（research.md R-3 の C-1〜C-8。C-1 は `resume` の `"approve"` 以外の決定が拒否になることの固定）。
   テストは境界の外なので、Convergence のタスクを足すかどうかはユーザーの判断に上げた。
+
+---
+
+## 9. Convergence（ウェーブ 7 の出荷の指摘を閉じる）
+
+ユーザーの判断（2026-12-04）で追加した。根拠は research.md R-3 の提案 C-1〜C-8 と、
+[.sdd/reviews/005-tools-and-approval-wave7-codex.md](../../.sdd/reviews/005-tools-and-approval-wave7-codex.md) の Adjudication。
+C-0（上限の数値の固定）は採らない（タスク 3.1 の「数値を書かない」を保つ）。
+
+_Boundary:_ `tests/unit/agent-approval.test.ts`, `tests/unit/agent-stop.test.ts`, `tests/unit/helpers/agent-mock.ts`, `tests/unit/task-store.test.ts`, `tests/unit/agent-script.test.ts`, `tests/unit/agent-session.test.ts`, `tests/unit/agent-scans.test.ts`, `docs/stages/5-tools-and-approval.md`, `.sdd/steering/tech.md`, `AGENTS.md`, `README.md`, `specs/005-tools-and-approval/research.md`
+_Depends:_ 8.1
+_Requirements:_ 1.2, 1.3, 2.2, 2.7, 3.6, 3.7, 4.2, 4.7, 5.4, 6.2, 8.1, 8.2, 9.7, 9.9, 9.10, 10.12, 11.2, 11.3, 11.4, 11.5, 12.5, 12.6
+_Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, REQ-009, REQ-010, REQ-011, REQ-012, DES-3.4, DES-3.6, DES-3.7, DES-3.8
+
+- [ ] 9.1 (P) エージェントの生き残った変異をテストで閉じる（C-1、C-2、C-4、C-5、A82c）
+  - 決定: C-1 `resume` に `"approve"` 以外の決定（型を外した `"maybe"`・`"yes"`・`"APPROVE"`）を渡すと、ツールは実行されず
+    ストアが変わらず、モデルへの tool 結果は固定の拒否の文（A95・A95c）。C-2 固定のキーが上書きしない SDK のキー（`temperature`
+    など）を型を外して 1 つ足しても、1 回目の生成要求に届かない（A20b）。C-4 呼び出し側の合図が発火していないとき、モデルが投げる
+    `DOMException` の `AbortError` と、`name` が `TimeoutError` のプレーンな `Error` は `error`（A55・A55b）。C-5 2 回続く承認の
+    2 回目の承認待ちの `history` の役割と部品の順（ADR-6）と、承認の応答が `reason` を持たないこと（ADR-12、A98・A95b）。A82c
+    指定した `timeoutMs` が、実時間を比べずに、生成要求の時間の上限としてそのまま SDK に渡ること（6.2、ADR-11 のとおり実時間は
+    比べない。渡る値を観測できないときは観測の方法を報告してユーザーに上げる）。
+  - RED: 各テストを書いたあと、`src/lib/ai/agent.ts` に R-3 の該当の変異を一時的に入れて落ちることを確かめ、戻す（いまの実装では
+    最初から通るので、変異で RED を作る）。
+  - PROVE: 上の変異のすべてで、追加したテストが落ちる。`agent.ts` は byte 単位で戻す。
+  _Boundary:_ `tests/unit/agent-approval.test.ts`, `tests/unit/agent-stop.test.ts`, `tests/unit/helpers/agent-mock.ts`（`src/lib/ai/agent.ts` は一時的に壊すだけ）
+  _Depends:_ 8.1
+  _Requirements:_ 1.2, 1.3, 3.6, 3.7, 4.2, 4.7, 5.4, 6.2, 10.12
+  _Traces:_ REQ-001, REQ-003, REQ-004, REQ-005, REQ-006, REQ-010, DES-3.6
+- [ ] 9.2 (P) ストア・スクリプト・走査の生き残った変異をテストで閉じ、9.9・9.10 の非空虚を確かめる（C-3、C-6、C-7、C-8、R10、R18）
+  - 決定: C-3 `add` に `id` と余分なキーを持つオブジェクト（変数に入れて渡す）を渡しても、ID は `task-<n>`、キーは 4 つだけ
+    （T6・T7b）。C-6 `task-agent.ts` が `listTasks: () => store.list()` と依頼文の定数 `REQUEST` を `request` に渡すこと（W10・W12）、
+    `scripts/agent-session.ts` が実行時の import を持たないこと（S23）。C-7 接続できない・404・その他の 3 つの案内が互いの行を
+    出さないこと（S14e）、`start` が reject したら `runAgentSession` も reject すること（S22b）。C-8 一時ディレクトリの小さな木で、
+    `findPattern` が捕獲群の名前（R2）と 1 行の 2 件の一致（R3）を返し、`listFiles` が隠しファイルを挙げ（R13）、`scannedFiles` が
+    先頭以外に除外の接頭辞を持つパスと末尾だけが除外のパスに一致するパスを除外しないこと（R10・R18）。9.9・9.10: `mise.toml` の
+    `agent` タスクのコマンドを変える変異と、`verify` から `agent` を参照する変異を一時的に入れ、`agent-script.test.ts` の 9.9・9.10 の
+    テストがそれぞれ落ちることを確かめる（落ちなければテストを足す）。
+  - RED: タスク 9.1 と同じく、R-3 の該当の変異を一時的に入れて落ちることを確かめ、戻す。
+  - PROVE: 上の変異のすべてで、追加したテストが落ちる。壊したファイルは byte 単位で戻す。
+  _Boundary:_ `tests/unit/task-store.test.ts`, `tests/unit/agent-script.test.ts`, `tests/unit/agent-session.test.ts`, `tests/unit/agent-scans.test.ts`（`src/lib/ai/task-store.ts`、`scripts/task-agent.ts`、`scripts/agent-session.ts`、`tests/unit/helpers/repo-scan.ts`、`mise.toml` は一時的に壊すだけ）
+  _Depends:_ 8.1
+  _Requirements:_ 2.2, 2.7, 8.1, 8.2, 9.7, 9.9, 9.10, 10.12
+  _Traces:_ REQ-002, REQ-008, REQ-009, REQ-010, DES-3.4, DES-3.6
+- [ ] 9.3 (P) 解説・steering・`AGENTS.md`・`README.md` を、Codex のウェーブ 7 のレビューで残った指摘どおりに直す
+  - 決定: 解説の `resume` の例を、人が確かめた決定を受け取って 1 回 `resume` する形にし、繰り返すときは上限つきの
+    `runAgentSession` を指す（HIGH）。課題 1 の失敗の文を 1 つの例として書き、混在の筋書きでは別の assertion で落ちると書く。
+    `tech.md` の停止の分類に、`InvalidToolApprovalError` が `AgentConfigError` になる分岐と `tool-without-execute` の `error` を足す。
+    LOW の指摘（承認の守りの範囲、走査の範囲とモデル ID の走査の違い、`Exact` はトップレベルだけ、コマンド表の端末でないときの
+    拒否、往復の上限の表示、`-t` の絞り方、表の `mise run typecheck`、履歴の主張、出力の例外、MCP の兄弟リポジトリのモジュールへの
+    リンク、署名の文書の節名、再開で共有するストア）も直す。モデル ID を書かず、兄弟リポジトリの本文を写さない。
+  - PROVE: `docs-structure.test.ts` と `check:model-ids` が緑。解説の例は `agent.ts`・`agent-session.ts` の実際の名前と合うこと。
+  _Boundary:_ `docs/stages/5-tools-and-approval.md`, `.sdd/steering/tech.md`, `AGENTS.md`, `README.md`
+  _Depends:_ 8.1
+  _Requirements:_ 11.2, 11.3, 11.4, 11.5, 12.5, 12.6
+  _Traces:_ REQ-011, REQ-012, DES-3.7, DES-3.8
+- [ ] 9.4 research.md の R-2・R-3 を Convergence の結果で直す
+  - 決定: R-3 の C-1〜C-8 と A82c・R10・R18 を「9.1・9.2 のテストで閉じた」に移し、落ちたテストを記録する。Codex の LOW
+    （A95b、S28、T8、A44・A42c、R7・R7b、W12、A106）の分類の根拠を直す。R-2 の C-0 を任意として分け、9.9・9.10 の非空虚の
+    根拠を 9.2 の結果に直す。
+  - PROVE: N/A（記録）。
+  _Boundary:_ `specs/005-tools-and-approval/research.md`
+  _Depends:_ 9.1, 9.2, 9.3
+  _Requirements:_ 10.11, 10.12
+  _Traces:_ REQ-010, DES-3.6
+
+### Implementation Notes
+
+<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
