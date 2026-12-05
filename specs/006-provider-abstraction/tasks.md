@@ -146,7 +146,7 @@ _Depends:_ 1
 _Requirements:_ 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 3.5, 4.3, 5.1, 5.2, 5.3, 5.4, 5.5, 5.7, 6.3, 7.1, 7.2, 7.3, 7.4, 7.5, 7.8
 _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.1, DES-3.2, DES-3.7
 
-- [ ] 2.1 検証・設定エラー・4 つのプロバイダの生成を、合格判定テストを先に書いて作る
+- [x] 2.1 検証・設定エラー・4 つのプロバイダの生成を、合格判定テストを先に書いて作る
   - 決定（plan C1・C2、「Interfaces / Contracts」、「Data Model」、ADR-2・ADR-3・ADR-6）:
     - `model.ts` は `import "server-only"` を持ち、`MODEL_ENV_NAMES`、`ModelEnvName`、`EnvReader`
       （`(name: ModelEnvName) => string | undefined`。「返す空の文字列は未設定と同じ。`selectModel` は必要な名前だけを渡して呼ぶ」）、
@@ -274,7 +274,9 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.1
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- タスク 2.1（波 2）: RED は export だけの `model.ts` に対して 56 件が期待の不一致と `not implemented` で落ちた（import の失敗ではない。`model-contract.test.ts` は `server-only` の文 `expected false to be true`、既定の条件の読み込み `expected +0 not to be +0`、スキーマ `expected +0 to be 1`）。GREEN は `model.test.ts` 54 件と `model-contract.test.ts` 9 件、`chat-contract`・`extract-task-contract` も緑。最も遅い 1 件は、モックの `describe` で 20.7 ms（キーのヘッダー）、子プロセスの `describe` で 272.5 ms（`server-only`）。
+- 変異 24 件のうち 23 件が赤（`_Prove:_` の全項目と、漏えいの写し先 3 種: 文・`cause`・列挙されないプロパティ）。生き残りは `ollama.ts` 側で引数を無視して `OLLAMA_MODEL_ID` を使う変異だけで、引数の型 `AllowedModelId<"ollama">` が今は `OLLAMA_MODEL_ID` の 1 値しか許さないので等価（ADR-6）。Codex の LOW（`.sdd/reviews/006-provider-abstraction-2.1-codex.md`）を受けて、`model.ts` 側の `createOllamaModel()` の変異は `vi.mock(..., { spy: true })` のテストで閉じた（`expected [ [] ] to deeply equal [ [ 'llama3.2:3b' ] ]`）。再レビューは APPROVE。
+- Zod 4 の `z.preprocess(…, z.enum(PROVIDERS).default("ollama"))` で `AI_PROVIDER` が不正なら `superRefine` は走らず、2.4 が自然に成り立つ（research.md I-4 のとおり）。`accepted.AI_MODEL` は issue から値を取らず、生の `AI_PROVIDER` を `PROVIDERS` で探し直して決める。
 
 ---
 
