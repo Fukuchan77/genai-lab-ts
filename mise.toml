@@ -45,7 +45,7 @@ description = "All E2E specs, @smoke included (Playwright). Runs in the CI verif
 run = "pnpm exec playwright test"
 
 [tasks.dev]
-description = "Start the development server (http://localhost:3000). The chat route needs a local Ollama; not part of verify."
+description = "Start the development server (http://localhost:3000). The chat route calls the model chosen by AI_PROVIDER / AI_MODEL (a local Ollama by default); the server ends at start when the settings are invalid; not part of verify."
 # Manual only: verify, security, the git hooks and CI never run it (spec 003, 7.6, 7.7, ADR-10).
 run = "pnpm exec next dev"
 
