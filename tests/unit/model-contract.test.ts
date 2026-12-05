@@ -334,16 +334,24 @@ function calledName(call: CallExpression): string | undefined {
 
 /**
  * The module name that `node` loads or re-exports, as the string literal node that names it: the `from "x"`
- * of an import or an export, `import x = require("x")`, and `import("x")` and `require("x")` calls. A package
- * name written in some other place (a list of dependency names, say) loads nothing.
+ * of an import or an export, `import x = require("x")`, `import("x")` and `require("x")` calls, and the
+ * `vi.mock("x")` and `vi.doMock("x")` calls of a test, which stand in for the module. A package name written in
+ * some other place (a list of dependency names, say) loads nothing.
  */
 function loadedModule(node: Node): Node | undefined {
   if (isImportDeclaration(node) || isExportDeclaration(node)) return node.moduleSpecifier;
   if (isExternalModuleReference(node)) return node.expression;
   if (!isCallExpression(node)) return undefined;
   const callee = node.expression;
+  const mocks =
+    isPropertyAccessExpression(callee) &&
+    isIdentifier(callee.expression) &&
+    callee.expression.text === "vi" &&
+    (callee.name.text === "mock" || callee.name.text === "doMock");
   const loads =
-    callee.kind === SyntaxKind.ImportKeyword || (isIdentifier(callee) && callee.text === "require");
+    mocks ||
+    callee.kind === SyntaxKind.ImportKeyword ||
+    (isIdentifier(callee) && callee.text === "require");
   return loads ? node.arguments[0] : undefined;
 }
 
@@ -560,6 +568,8 @@ describe("provider creation is written only in model.ts (5.3)", { timeout: 5000 
     ["a dynamic import", 'const sdk = await import("@ai-sdk/google");'],
     ["a require call", 'const sdk = require("@ai-sdk/openai");'],
     ["an import-equals", 'import sdk = require("@ai-sdk/anthropic");'],
+    ["a vi.mock of a package", 'vi.mock("@ai-sdk/openai");'],
+    ["a vi.doMock of a package", 'vi.doMock("@ai-sdk/google", () => ({}));'],
     ["a call of a factory", "const make = createGoogleGenerativeAI({ apiKey });"],
     ["a call of a factory held by an object", "const make = sdk.createOpenAI({ apiKey });"],
   ])("finds %s (control)", (_name, source) => {
