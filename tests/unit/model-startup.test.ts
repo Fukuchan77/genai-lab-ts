@@ -421,7 +421,15 @@ describe("startCommand starts a process and always stops it (ADR-9)", { timeout:
       const result = await running.stop();
 
       expect(result.signal, "the leader ended by SIGTERM").toBe("SIGTERM");
-      expect(isAlive(grandchild), "the grandchild must be gone after stop").toBe(false);
+      // A killed grandchild is reparented to launchd and answers `kill(pid, 0)` until it is reaped, while
+      // `kill(-pgid, 0)` already reports the group empty; under load the reaping lags. Poll for a short
+      // while, so that a dead but unreaped pid passes and a grandchild that still runs fails.
+      const gone = await waitFor(
+        "the grandchild to be gone after stop",
+        () => (isAlive(grandchild) ? undefined : true),
+        2000,
+      ).catch(() => false);
+      expect(gone, "the grandchild must be gone after stop").toBe(true);
     } finally {
       // A failed test must not leave the grandchild behind either.
       if (isAlive(grandchild)) process.kill(grandchild, "SIGKILL");
