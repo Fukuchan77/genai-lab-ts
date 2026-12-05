@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { inspect } from "node:util";
 import { generateText, Output } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -8,18 +9,20 @@ import {
   type CloudProvider,
   ModelConfigError,
   type ModelEnvName,
+  PROVIDER_BASE_URLS,
   type SelectedModel,
   selectModel,
 } from "@/lib/ai/model";
 import { MODEL_ALLOWLIST, PROVIDERS, type Provider } from "@/lib/ai/model-allowlist";
 import { createOllamaModel } from "@/lib/ai/ollama";
+import { isolatedEnv, resolveTool, runCommand } from "./helpers/sandbox";
 
 // Keeps the real implementation and records the calls, so that the Ollama branch can be seen passing the
 // validated ID on (ADR-6). The allowlist has one ollama ID today, so the model ID alone cannot show it.
 vi.mock("@/lib/ai/ollama", { spy: true });
 
 /**
- * Acceptance tests of the model selection (spec 006, requirements 1, 2, 3.5 and 7.1 to 7.5).
+ * Acceptance tests of the model selection (spec 006, requirements 1, 2, 3.5, 5.5 and 7.1 to 7.5).
  *
  * Every value reaches `selectModel` through a fake `read`, built from an object literal: the test process
  * never reads or writes its own environment (1.1, 6.3). The fake records each name it was asked for, so
@@ -28,6 +31,8 @@ vi.mock("@/lib/ai/ollama", { spy: true });
  * tests send a request, and those go to a fake `fetch` that answers at once: nothing leaves the process.
  */
 
+const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
+const PROBE_PATH = "tests/unit/helpers/base-url-probe.ts";
 const FAKE_KEY = "changeme";
 const CLOUD_PROVIDERS: readonly CloudProvider[] = ["openai", "anthropic", "google"];
 
@@ -223,6 +228,91 @@ describe("the model uses what was chosen (1.5, 1.6)", { timeout: 1000 }, () => {
       },
     });
   });
+});
+
+describe("the request goes to the official URL (1.5, 5.5)", { timeout: 1000 }, () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // The hosts the key may be sent to. Typed here on purpose: PROVIDER_BASE_URLS cannot vouch for itself.
+  const OFFICIAL_ORIGINS: Readonly<Record<CloudProvider, string>> = {
+    openai: "https://api.openai.com",
+    anthropic: "https://api.anthropic.com",
+    google: "https://generativelanguage.googleapis.com",
+  };
+
+  it("sets each base URL on the official https origin of its provider", () => {
+    const origins = Object.fromEntries(
+      CLOUD_PROVIDERS.map((provider) => [provider, new URL(PROVIDER_BASE_URLS[provider]).origin]),
+    );
+
+    expect(origins).toEqual(OFFICIAL_ORIGINS);
+  });
+
+  it.each(CLOUD_PROVIDERS)("sends the request of %s to PROVIDER_BASE_URLS", async (provider) => {
+    const requests = captureRequests();
+    const { model } = select(withKey(provider));
+
+    await expect(generateText({ model, prompt: "hi", maxRetries: 0 })).rejects.toThrow();
+
+    const base = PROVIDER_BASE_URLS[provider];
+    const urls = requests.map((request) => request.url);
+    expect(urls, "exactly one request").toHaveLength(1);
+    expect(
+      urls.map((url) => url.startsWith(`${base}/`)),
+      `the URL of the request (${urls.join(", ")}) must start with ${base}/`,
+    ).toEqual([true]);
+  });
+});
+
+describe("the environment cannot redirect the request (1.5, 5.5, 6.3)", {
+  timeout: 120_000,
+}, () => {
+  const HOSTILE_URL = "http://127.0.0.1:9/hostile";
+  const PROBED_PROVIDERS: readonly CloudProvider[] = ["openai", "anthropic"];
+
+  /** Runs the probe for `provider` in a child whose environment names all seven variables. */
+  function probe(provider: CloudProvider) {
+    return runCommand(
+      [resolveTool("node"), "--conditions=react-server", PROBE_PATH, JSON.stringify(provider)],
+      {
+        cwd: REPO_ROOT,
+        env: {
+          ...isolatedEnv(),
+          AI_PROVIDER: "",
+          AI_MODEL: "",
+          OPENAI_API_KEY: "",
+          ANTHROPIC_API_KEY: "",
+          GOOGLE_GENERATIVE_AI_API_KEY: "",
+          OPENAI_BASE_URL: HOSTILE_URL,
+          ANTHROPIC_BASE_URL: HOSTILE_URL,
+        },
+      },
+    );
+  }
+
+  it.each(PROBED_PROVIDERS)(
+    "sends the request of %s to PROVIDER_BASE_URLS although the environment names another URL",
+    (provider) => {
+      const result = probe(provider);
+
+      expect(result.spawnError).toBeNull();
+      expect(result.status, `the probe must exit 0 (stderr: ${result.stderr.slice(0, 500)})`).toBe(
+        0,
+      );
+      const { urls } = z
+        .object({ urls: z.array(z.string()) })
+        .parse(JSON.parse(result.stdout.trim()));
+
+      const base = PROVIDER_BASE_URLS[provider];
+      expect(urls, "exactly one request").toHaveLength(1);
+      expect(
+        urls.map((url) => url.startsWith(`${base}/`)),
+        `the URL of the request (${urls.join(", ")}) must start with ${base}/`,
+      ).toEqual([true]);
+    },
+  );
 });
 
 describe("creating a model does not touch the network (1.7)", { timeout: 1000 }, () => {
