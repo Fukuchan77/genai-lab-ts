@@ -4,7 +4,7 @@
 MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitution.md)。ここでは
 その原則を「どう書くか」の形で示す。
 
-> 状態（2026-12-04 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
+> 状態（2026-12-05 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
 > `package.json`、`lefthook.yml`、CI、`src/` / `tests/` の基盤）。段 2（spec 002）は PR #10 でマージ済みで、
 > AI SDK（`ai`）、Ollama 用の `@ai-sdk/openai-compatible`、`server-only`、`zod`（`ai` の peer）を導入した。
 > 段 3（spec 003）は PR #11 でマージ済み（2026-11-29）。`@ai-sdk/react`（`useChat`）と
@@ -15,7 +15,12 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 > `ai` の `ToolLoopAgent`・`tool`・`isStepCount` と `zod` を、エージェントとツールの入力の検証に使い始めた。
 > `src/lib/ai/agent.ts`（`createGuardedAgent`）、`src/lib/ai/task-store.ts`、承認の往復を持つ手動のスクリプト
 > （`scripts/task-agent.ts`、`scripts/agent-session.ts`）と mise タスク `agent` を足した。
-> shadcn/ui は未導入のまま（段 5 はチャット画面を変えない）。UI の部品が増える段で導入する。
+> 段 6（spec 006、プロバイダの抽象化）は、クラウドのプロバイダ 3 つの公式パッケージ `@ai-sdk/openai`・`@ai-sdk/anthropic`・
+> `@ai-sdk/google` を足した（plan が宣言した依存で、exact pin）。`src/lib/ai/model.ts` が `AI_PROVIDER`・`AI_MODEL`・選んだ
+> プロバイダの API キーを Zod で一度だけ検証してモデルを作る唯一の置き場になり、チャットのルートと手動スクリプト 3 本はそこから
+> モデルを得る。`src/lib/ai/model-startup.ts` と `src/instrumentation.ts` は Web サーバーの起動時に同じ検証を一度行い、不正なら
+> 終了コード 1 で止める。`scripts/model-choice.ts` はスクリプトの共通部分。`zod` は環境変数の検証にも使い始めた。
+> shadcn/ui は未導入のまま（段 5・6 はチャット画面を変えない）。UI の部品が増える段で導入する。
 > 下表の版は確認日つきの参考値で、正本は `mise.toml`、`package.json`、`pnpm-lock.yaml`。版番号を合否に使わない。
 
 ## Stack
@@ -26,8 +31,8 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 | Package manager | pnpm 12.22 以上 | `mise.toml` と `package.json#packageManager` を一致させる |
 | Language | TypeScript 7.1 beta（Go ネイティブ） | `strict`。stable / RC が出たら切り替える |
 | Framework | Next.js 16.5 canary（App Router / Turbopack）+ React 19.3 | RSC 既定 |
-| AI | Vercel AI SDK 7（`ai`、Ollama 用の `@ai-sdk/openai-compatible`、画面の `useChat` を持つ `@ai-sdk/react`。各社のプロバイダは後続の段） | テストは `ai/test` のモックモデル。`server-only` で AI 呼び出しのモジュールをサーバー専用にする。`@ai-sdk/react` は `ai` の版に exact に縛られるので、`ai` を上げるときは同じ更新で上げる（spec 003 ADR-1）。エージェント（`ToolLoopAgent`）は `createGuardedAgent`（`src/lib/ai/agent.ts`）だけが作る |
-| Validation | Zod 4.6 | システム境界で一度だけ検証。段 3 の `src/lib/ai/chat-request.ts` が `/api/chat` の本文を strict に検証する。段 4 の `TASK_SCHEMA`（`src/lib/ai/extract-task.ts`）がモデルの構造化出力を strict に検証する（SDK が一度だけ検証し、内部で再検証しない）。段 5 の `agent.ts` では、ツールの入力（`addTask` は `TASK_SCHEMA`、`listTasks` と `deleteTask` は `z.strictObject`）を SDK が実行の前に検証し、合わない呼び出しは実行も承認もされない。`ai` と `@ai-sdk/openai-compatible` の peer でもある |
+| AI | Vercel AI SDK 7（`ai`、Ollama 用の `@ai-sdk/openai-compatible`、画面の `useChat` を持つ `@ai-sdk/react`、クラウドのプロバイダ 3 つ `@ai-sdk/openai`・`@ai-sdk/anthropic`・`@ai-sdk/google`） | テストは `ai/test` のモックモデル。`server-only` で AI 呼び出しのモジュールをサーバー専用にする。`@ai-sdk/react` は `ai` の版に exact に縛られるので、`ai` を上げるときは同じ更新で上げる（spec 003 ADR-1）。エージェント（`ToolLoopAgent`）は `createGuardedAgent`（`src/lib/ai/agent.ts`）だけが作る。プロバイダのモデルは `selectModel`（`src/lib/ai/model.ts`）だけが作り、3 つのパッケージを読み込むのもそのファイルだけ（下の Provider selection） |
+| Validation | Zod 4.6 | システム境界で一度だけ検証。段 3 の `src/lib/ai/chat-request.ts` が `/api/chat` の本文を strict に検証する。段 4 の `TASK_SCHEMA`（`src/lib/ai/extract-task.ts`）がモデルの構造化出力を strict に検証する（SDK が一度だけ検証し、内部で再検証しない）。段 5 の `agent.ts` では、ツールの入力（`addTask` は `TASK_SCHEMA`、`listTasks` と `deleteTask` は `z.strictObject`）を SDK が実行の前に検証し、合わない呼び出しは実行も承認もされない。段 6 の `model.ts` は、モデルの設定（`AI_PROVIDER`・`AI_MODEL`・選んだプロバイダのキー）を 1 つのスキーマで検証する。`ai` と `@ai-sdk/openai-compatible` の peer でもある |
 | UI | Tailwind CSS v4（`tailwindcss`）を Turbopack のローダー `@tailwindcss/turbopack` で組み込む。shadcn/ui は未導入 | 段 3 で導入。`next.config.ts` の `turbopack.rules` に置き、`postcss` は使わない。`src/app/globals.css` は `@import "tailwindcss";` だけを持つ。shadcn/ui は UI の部品が増える段で導入する（段 5 は画面を変えず、導入しなかった） |
 | Lint / Format | Biome | 単一の規約 |
 | Testing | Vitest（unit）/ Playwright（E2E） | 未モック通信は失敗 |
@@ -43,7 +48,9 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 - **フックは lefthook** — pre-commit は並列の速いゲート、pre-push は安い順に直列（D4）。
 - **E2E は pre-push に smoke 1〜2 本、残りは CI** — `@smoke` タグで選ぶ（D5）。
 - **モデル ID は allowlist だけ** — `src/lib/ai/model-allowlist.ts` を唯一の定義とし、
-  `check:model-ids` で直書きを検出する。
+  `check:model-ids` で直書きを検出する。`model.ts` も `ollama.ts` も ID を書かず、allowlist の値を引いて使う。
+  `check:model-ids` は `src/`・`scripts/`・`tests/`・`docs/`・`.github/`、`README.md`、`.env.example`、ルートの設定ファイルを読み、
+  `.sdd/`（steering）と `AGENTS.md` は読まない。読まれない文書にも ID を書かず、`grep -F` で allowlist のどの値も無いことを確かめる。
 - **Node 27 は分離検証** — main は Node 26 LTS が必須 CI。Node 27 alpha は `mise.node27.toml`
   （`MISE_ENV=node27`）と CI の `verify-node27`（`continue-on-error`）で分離検証する。`exp/node27` は
   Node 27 でだけ必要な修正が生じた時点で作る（憲章 Additional Constraints）。
@@ -74,6 +81,35 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   export async function summarize(model: LanguageModel, input: string) { /* ... */ }
   ```
 
+- **Provider selection**: どのプロバイダのどのモデルを使うかは `src/lib/ai/model.ts` だけが決める（段 6）。入口（`api/chat/route.ts` と
+  `scripts/hello.ts`・`extract-task.ts`・`task-agent.ts`）は `selectModelFromEnv()` を呼んで `model` を得て、関数に引数で渡す。段 6 の実装
+  （`model.ts`）が守る形:
+  - 設定は 5 つの環境変数: `AI_PROVIDER`（`openai` / `anthropic` / `google` / `ollama`。未設定か空は `ollama`）、`AI_MODEL`（そのプロバイダの
+    allowlist の値。未設定か空はその先頭）、キー `OPENAI_API_KEY`・`ANTHROPIC_API_KEY`・`GOOGLE_GENERATIVE_AI_API_KEY`。読むのは選んだ
+    クラウドのプロバイダのキーだけで、`ollama` は何も要らない。`.env.example` は 5 つの名前だけを持ち、値を書かない。
+  - 5 つの設定は `selectModel(read)` が Zod のスキーマ 1 つ（`z.object`）で検証する。`read` は変数を返す関数の引数で、
+    `process.env` を読むのは薄い入口 `selectModelFromEnv()` だけ。空の文字列は未設定と同じで、そのほかは変えない（trim も大文字化もしない）。
+    検証は 1 回で、`AI_PROVIDER` が不正ならモデルとキーは調べず、`AI_MODEL` の不正とキーの欠けは両方報告する。
+  - キーは Zod を通した値を `createOpenAI({ apiKey, baseURL })`・`createAnthropic({ apiKey, baseURL })`・
+    `createGoogleGenerativeAI({ apiKey, baseURL })` に渡す。`baseURL` は公式の URL（`PROVIDER_BASE_URLS`）を明示して渡すので、環境の
+    `OPENAI_BASE_URL` や `ANTHROPIC_BASE_URL` は送り先を変えられない。`ollama` は `createOllamaModel(modelId)` を呼ぶだけで、接続先は
+    `ollama.ts` に固定のまま（`OLLAMA_BASE_URL` という変数は読まない）。モデルを作ってもネットワークには接続しない。
+  - 不正な設定は `ModelConfigError`。持つのは不正だった変数の名前と受け付ける値だけで、設定された値も `cause` も持たない（キーの値を
+    エラー・ログ・画面・クライアントに出さない）。型は判別付きの `SelectedModel`（`provider`・`modelId`・`model`）で、キーは `model` の中に
+    閉じる。
+  - 起動時の検証: `src/instrumentation.ts` の `register` が、Node.js の実行環境（`NEXT_RUNTIME` が `nodejs`）のときだけ
+    `model-startup.ts` の `checkModelEnvAtStartup()` を動的に import して呼ぶ。`ModelConfigError` は固定の文を標準エラーに出して終了コード 1、
+    ほかのエラーは投げ直し、成功では何も出さない。`process.exit` を持つモジュールを `instrumentation.ts` に直接書かないのは、Turbopack が
+    Edge Runtime の警告を毎回出すため（段 6 の research I-5）。ルートは要求ごとに `selectModelFromEnv()` を呼び、結果を覚えない
+    （ADR-5）。設定を変えたら Web サーバーもスクリプトも再起動する（`.env.example` の案内と同じ）。
+  - スクリプトは `scripts/model-choice.ts` の `chooseModel` でモデルを得て、呼ぶ前にプロバイダとモデル ID を表示する（どちらも allowlist の
+    値）。不正な設定は固定の文を標準エラーに出し、モデルを呼ばずに終了コード 1 で終わる。失敗の後の案内（`connectionHelp`）は、
+    Ollama には起動と pull の手順を、クラウドにはキーの変数名を出す（キーの値は出さない）。
+  - 学習者の環境の変数が E2E に届かないよう、`playwright.config.ts` の `webServer.env` は 5 つの変数を空の文字列にする（Next.js は
+    設定済みの変数を `.env.local` で上書きしない。ADR-8）。
+  - 守らせる検査は `tests/unit/model-contract.test.ts` の走査と `tests/unit/model-startup.test.ts` など（structure.md の Single Points of
+    Definition）。
+
 - **System prompt**: `generateText` には非推奨の `system` ではなく `instructions` で渡す。ラボの設定項目の名前は
   `system` のままで、`callModel` が `instructions` に渡す（spec 002 ADR-2）。
 - **Scripts run by Node**: `scripts/*.ts` は Node の型の除去で直接実行する。消せる構文だけを使い、型だけの import は
@@ -81,7 +117,7 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   `allowImportingTsExtensions` が `mise run typecheck` で守らせる。ただし型だけの相対 import の拡張子は typecheck が見ないので、
   `tests/unit/node-run-imports.test.ts` がスクリプトからたどれるすべてのファイルで確かめる（段 5 の振り返り、S28）。`server-only` を import するモジュールは
   `node --conditions=react-server` で読む（`mise run hello`、`mise run extract`、`mise run agent`）。Vitest は `server-only` だけを空のモジュールに
-  置き換える alias を持つ。
+  置き換える alias を持つ。この 3 つのタスクは `--env-file-if-exists=.env.local` も付けて動かし、`.env.local` があれば読み、シェルがすでに持つ値を優先する（段 6、ADR-7）。
 - **Dependency agent skills**: 依存が同梱する agent skill は承認しない（`pnpm-workspace.yaml` の `permissions`、
   `ai` は `skills: false`）。AI SDK の API は `node_modules/ai/docs/` の同梱文書で確かめる。
 - **Next.js canary**: Next.js のコードを書く前に、導入版の同梱文書 `node_modules/next/dist/docs/` の該当ガイドを読み、
@@ -181,8 +217,8 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 
 - `mise run verify` は API キーとネットワークを必要としない。同一コミットで常に同じ合否を返す。
   ネットワークが必要な検査は `mise run security` に置き、到達できないときは失敗させる。
-- API キーは環境変数からのみ、サーバー側でのみ参照する。`.env.example` は変数名だけを置く。
-- `AI_PROVIDER` / `AI_MODEL` は allowlist 内の値だけを受け付け、不正値は起動時に Zod で拒否する。
+- API キーは環境変数からのみ、サーバー側でのみ参照する（`model.ts` だけが読む）。`.env.example` は変数名だけを置く。
+- `AI_PROVIDER` / `AI_MODEL` は allowlist 内の値だけを受け付け、不正値は `model.ts` が Zod で拒否する。Web サーバーは起動時（`instrumentation.ts`）に、スクリプトはモデルを呼ぶ前に検査し、不正なら終了コード 1 で止まる。
 - 段 8 以降、`/api/chat` は rate limit → body size → strict schema の順でモデル呼び出し前に拒否し、
   件数・文字数・バイト数・レート・反復回数に明示的な上限を持つ（400 / 413 / 429）。
 - ライブラリの API・版・モデル ID に関する主張は、公式ドキュメントと実インストール・実行で確かめて
