@@ -263,9 +263,10 @@ New feature（full）。新しい第三者依存（プロバイダのパッケ�
 
 ## Risks & open questions
 
-- ⚠️ `.env.local` の値が `register` に届くことは、Next.js のコード（I-5）からの推論で、実際の起動では確かめていない（作業ツリーに
+- ✅ `.env.local` の値が `register` に届くことは、Next.js のコード（I-5）からの推論で、実際の起動では確かめていない（作業ツリーに
   `.env.local` を書く実験は自動モードの判定で拒否された）— mitigation: 実装の最後の手動の確認（`manual-check.sh` のチェック
-  ファイル）で、`.env.local` に不正な値を書いて `mise run dev` が止まることを学習者の手順として確かめる。
+  ファイル）で、`.env.local` に不正な値を書いて `mise run dev` が止まることを学習者の手順として確かめる。2026-12-05 に R-1 の
+  ステップ 4 で確かめて閉じた。
 - ⚠️ 学習者が `mise run dev` を動かしたまま `verify` を走らせると、7.6 のテストと既存の E2E がどちらも起動できない（I-6）—
   mitigation: ADR-9 で空振りを防ぎ、失敗の文と解説で「dev サーバーを止めてから」と案内する。
 - ⚠️ `--env-file-if-exists` の 1 行が既定の手順で毎回出る（I-8）— mitigation: 解説で説明する。気になるなら `.env.local` を
@@ -273,4 +274,42 @@ New feature（full）。新しい第三者依存（プロバイダのパッケ�
 - ✅ パッケージが `OPENAI_BASE_URL`・`ANTHROPIC_BASE_URL` を読む（I-3）件は、`baseURL` を明示して閉じた（ADR-1）。テストは
   `fetch` の偽物が捕まえた要求の URL で確かめる。
 - ❓ クラウドのプロバイダへの実際の呼び出し（キーを持つ人の手動の確認）は合格条件に含めない（spec の範囲外）— to resolve in: 実装の
-  最後に、キーを持つ場合だけの任意の手動確認として記録する。
+  最後に、キーを持つ場合だけの任意の手動確認として記録する。2026-12-05 の R-1 ステップ 8 は「キーなし」で、未実施のまま残る。
+
+## Results
+
+### R-1 学習者の環境での手動の確認（タスク 8.1）
+
+- **方法**: チェックファイル（scratchpad の `stage6-r1.check`）を `~/.agents/scripts/manual-check.sh --preflight` で先に確かめ
+  （前提 4/4 ok）、ユーザーが `--out` つきで実行した。前提は `.env.local` が無いこと、シェルに `AI_PROVIDER`・`AI_MODEL` が無いこと、
+  Ollama が `llama3.2:3b` を持つこと、ポート 3000 が空いていること。最初の実行（2026-12-05 19:25）は手順の確認のためステップ 1 で
+  `ABORT` し、2 回目（19:42）を記録とする。
+- **結果**: (a)〜(d) は合格、(e) は「キーなし」。最後に `.env.local` を消した（ステップ 9）。Risks の未確認の 1 点（`.env.local` の値が
+  `register` に届くこと）は、ステップ 4 で閉じた。
+- **結果のブロック**（`manual-check.sh` の出力をそのまま写す）:
+
+### [2026-12-05 19:42] Manual check: Stage 6 provider abstraction in the learner's environment (task 8.1, R-1)
+
+- Check file: `/private/tmp/claude-501/s/560955817063/scratchpad/stage6-r1.check`
+- Prerequisites: 4/4 ok
+- Step 1: **PASS**: (a-1) With no .env.local, run: mise run hello; echo "exit=$?"
+  - Expected: One line '.env.local not found. Continuing without it.', then 'provider: ollama' and 'model: llama3.2:3b', a reply and usage, and exit=0 (same as stage 2).
+- Step 2: **PASS**: (a-2) Run: mise run extract; echo "exit=$?"
+  - Expected: The same not-found line, 'provider: ollama' and 'model: llama3.2:3b', then one task (title, priority, due date) and usage, and exit=0 (same as stage 4).
+- Step 3: **PASS**: (a-3) Run in this terminal: mise run agent ; answer y or n to each question; then: echo "exit=$?"
+  - Expected: The same not-found line, 'provider: ollama' and 'model: llama3.2:3b', a y/n question before each write, and a stop reason at the end, as in stage 5 (exit=0 when the run completed).
+- Step 4: **PASS**: (b) Run: printf 'AI_PROVIDER=bogus\n' > .env.local ; then: mise run dev; echo "exit=$?"
+  - Expected: Without any request or Ctrl-C, the server prints 'Invalid model settings (the values you set are not shown):', a line naming AI_PROVIDER with the accepted values, and 'See .env.example and docs/stages/6-provider-abstraction.md.', then ends with a non-zero exit. The word 'bogus' appears nowhere in the output.
+- Step 5: **PASS**: (c-1) Keep the same .env.local and run: mise run hello; echo "exit=$?"
+  - Expected: The same fixed sentence (no 'bogus', no provider/model lines, no model call) and exit=1.
+- Step 6: **PASS**: (c-2) Keep the same .env.local and run: AI_PROVIDER=ollama mise run hello; echo "exit=$?"
+  - Expected: No not-found line, 'provider: ollama' and 'model: llama3.2:3b', a reply and usage, and exit=0 (the shell value wins over .env.local).
+- Step 7: **PASS**: (d) Keep the same .env.local (AI_PROVIDER=bogus) and run: mise run verify; echo "exit=$?"
+  - Expected: Every step of verify passes (check, typecheck, check:model-ids, check:secrets, test, e2e) and exit=0.
+- Step 8: **PASS**: (e) Optional, only if you have a cloud API key: write AI_PROVIDER=<provider> and its key variable into .env.local with an editor, run: mise run hello; echo "exit=$?" . Without a key, type PASS and the note 'no key'.
+  - Expected: With a key: 'provider: <provider>', 'model: <first allowlisted id>', a reply and usage, exit=0, and the key value appears nowhere in the output. Without a key: note 'no key'. Do not write the key in the notes.
+  - Observed:
+    > no key
+- Step 9: **PASS**: Clean up: rm .env.local ; then: ls -a | grep -c '^\.env\.local$'
+  - Expected: The count is 0 (.env.local is gone).
+- **Result: PASS**

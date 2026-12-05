@@ -633,7 +633,7 @@ _Depends:_ 6, 7.1, 7.2
 _Requirements:_ 3.2, 3.4, 4.4, 4.5, 4.7, 5.7, 6.1, 6.2, 7.9, 7.10, 7.11, 9.2, 9.3
 _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-009, DES-3.3, DES-3.5, DES-3.6, DES-3.7, DES-3.9
 
-- [ ] 8.1 学習者の環境での手動の確認を、`manual-check.sh` のチェックファイルで行い research.md R-1 に記録する
+- [x] 8.1 学習者の環境での手動の確認を、`manual-check.sh` のチェックファイルで行い research.md R-1 に記録する
   - 決定（research.md Risks、spec 4.4・3.2、AGENTS.md「Behavioral Defaults」）: チェックファイルを scratchpad に書き、
     `~/.agents/scripts/manual-check.sh --preflight` を自分で走らせてから、ユーザーに 1 つのコマンドを渡す。確かめる項目:
     (a) `.env.local` が無い状態で `mise run hello`・`extract`・`agent` が `provider: ollama` と `model:` の行を出し、段 2・4・5 と
@@ -693,3 +693,5 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-009, DES-3.3, DES-3.5
 ### Implementation Notes
 
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+
+- 8.1: `manual-check.sh` の 2 回目の実行（2026-12-05 19:42）を R-1 に写した（1 回目は手順の確認のためステップ 1 で `ABORT`）。(a)〜(d) は合格、(e) はキーなし。`.env.local` の値が `register` に届くこと（Risks の未確認の 1 点）はステップ 4 で閉じた。
