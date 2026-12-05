@@ -66,10 +66,10 @@ mise を読み込まない GUI の Git クライアントから commit・push �
 | 秘密値の検査（`HEAD` から到達できる履歴） | `mise run check:secrets` |
 | 更新候補の一覧（何も書き換えない） | `mise run outdated` |
 | 使っている版の表示（記録用。合否はない） | `mise run runtime` |
-| 手元の Ollama のモデルを 1 回呼び、応答と usage を表示する（Ollama が要る。`verify` には含まれない） | `mise run hello` |
-| 手元の Ollama のモデルに、1 つの文から 1 件のタスクを取り出させ、タスクと usage を表示する（Ollama が要る。`verify` には含まれない） | `mise run extract` |
-| 手元の Ollama のモデルに、メモリ上のタスク一覧を操作させ、書き込み（追加・削除）の前に、端末では y/n で承認を尋ね、標準入力が端末でなければ尋ねずにすべて拒否する（Ollama が要る。`verify` には含まれない） | `mise run agent` |
-| 開発サーバーを起動する（http://localhost:3000）。チャットのルートは手元の Ollama を呼ぶので Ollama が要る。`verify` には含まれない | `mise run dev` |
+| `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）を 1 回呼び、プロバイダとモデル ID、応答、usage を表示する。`.env.local` があれば読む（既定では Ollama が、クラウドのプロバイダではその API キーが要る。`verify` には含まれない） | `mise run hello` |
+| `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）に、1 つの文から 1 件のタスクを取り出させ、タスクと usage を表示する。`.env.local` があれば読む（既定では Ollama が、クラウドのプロバイダではその API キーが要る。`verify` には含まれない） | `mise run extract` |
+| `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）に、メモリ上のタスク一覧を操作させ、書き込み（追加・削除）の前に、端末では y/n で承認を尋ね、標準入力が端末でなければ尋ねずにすべて拒否する。`.env.local` があれば読む（既定では Ollama が、クラウドのプロバイダではその API キーが要る。`verify` には含まれない） | `mise run agent` |
+| 開発サーバーを起動する（http://localhost:3000）。チャットのルートは `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）を呼び、設定が不正なら起動時に終了する。`verify` には含まれない | `mise run dev` |
 | 単体テストを 1 ファイルだけ | `pnpm exec vitest run tests/unit/<subject>.test.ts` |
 
 - `verify` はオフラインで決定論的な検査だけを持つ。ネットワークが必要な検査は `security` に分けてある。
