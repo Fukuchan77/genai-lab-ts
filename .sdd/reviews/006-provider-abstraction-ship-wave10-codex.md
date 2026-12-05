@@ -27,3 +27,5 @@ REQUEST_CHANGES
 | [LOW] the 8.3 Implementation Note does not replace a plan update for the out-of-boundary `mise.toml` change | escalated to the user | Second round on the same finding (8.3 review MEDIUM → LOW). Whether the `[tasks.dev]` description change needs a plan.md amendment ("`dev` は変えない（Next.js が `.env.local` を読む）", plan.md:323-324) or a revert is a scope decision, so it goes to the user at the wave 10 checkpoint (AGENTS.md Cross-Agent Review). Facts: only `description` changed, `run` unchanged; the user directed the follow-up into the last wave (pdca/do.md:191) |
 
 Second fix round on the boundary finding: per AGENTS.md (Cross-Agent Review), no further re-review round. Caller verdict for wave 10: APPROVE_WITH_NOTES (no CRITICAL or HIGH finding stands; one LOW escalated to the user).
+
+User decision (2026-12-05, at the wave 10 checkpoint): keep the `[tasks.dev]` description change and add one line to plan.md. Done in e41fc4b (plan.md: only the `run` line of `dev` stays unchanged; the description follows the stage 6 model choice). The escalated LOW is closed.

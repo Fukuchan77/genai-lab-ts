@@ -220,3 +220,8 @@ Base 0405d10; five worktrees, `--max-parallel 3` (batch A 2.2, 2.3, 4.1; batch B
 - Codex ship review (`.sdd/reviews/006-provider-abstraction-ship-wave10-codex.md`): REQUEST_CHANGES with one MEDIUM and one LOW. MEDIUM stands, fixed: R-4 recorded the shell's bare `node` (v26.14.0), while the `mise run` tasks use v26.13.1 (`mise run runtime`). LOW (the Implementation Note is not a plan update) escalated to the user at the wave 10 checkpoint: keep the description change and amend plan.md, or revert it. Second round on the same finding, so no third review (AGENTS.md). Caller verdict: APPROVE_WITH_NOTES
 - Commits: 702bd63 (R-4, the R-3 cross-task row, the task check and this log's 8.3 entry), 004cf64 (`mise.toml` `[tasks.dev]` description), then this records commit
 - Noticed, not acted on: the pre-commit Biome prints "The configuration schema version does not match the CLI version 2.6.10" (`biome.json` names the 2.6.9 schema); informational, the hook passes
+
+### After wave 10 (before the PR)
+- User decision on the escalated LOW: keep the `mise.toml` `[tasks.dev]` description and amend plan.md (e41fc4b)
+- `biome.json` schema aligned with Biome 2.6.10 (a992266; Dependabot b0ffa29 had left it at 2.6.9)
+- Dependency refresh, as the user asked: `ai` 7.1.0 with `@ai-sdk/react` 4.0.195 and the four provider packages (6616239), pnpm 12.26.0 (2adc282), Node 26.14.0 (b1a998e), lefthook 2.2.4 (ed1730b). Every version published more than 24 hours earlier. `mise run security` before and after: osv-scanner No issues found (236 → 237 packages), `pnpm audit` No known vulnerabilities found. `mise run outdated` afterwards: no pnpm candidates, no mise tool candidate in this repository
