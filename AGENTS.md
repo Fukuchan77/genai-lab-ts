@@ -7,7 +7,7 @@ skills one stage at a time, from LLM calls up to tool calling with approval. It 
 on-ramp to `from-genai-to-agentic-ai`. Every test must pass deterministically without API
 keys or network access.
 
-## Current state (2026-12-04)
+## Current state (2026-12-05)
 
 Stage 1 ([spec 001](specs/001-dev-environment-and-gates/spec.md), development environment
 and gates) is complete. Its PR (#2) was merged into `main` on 2026-11-25, and the required
@@ -23,13 +23,13 @@ Stage 2 ([spec 002](specs/002-llm-call-basics/spec.md), LLM call basics) is comp
 was merged into `main` on 2026-11-28 (merge commit `30a0785`). It added `callModel`
 (`src/lib/ai/basics.ts`: one `generateText` call with an injected model, five settings, a two-field
 usage, and failures normalised to `CallFailedError`), the manual `mise run hello` script
-(`scripts/hello.ts`, which needs a local Ollama), and mock-model acceptance tests.
+(`scripts/hello.ts`, which needs a local Ollama by default), and mock-model acceptance tests.
 
 Stage 3 ([spec 003](specs/003-streaming-ui/spec.md), streaming UI) is complete. Its PR (#11) was merged
 into `main` on 2026-11-29 (merge commit `f521840`), and its reflection is in
 [specs/003-streaming-ui/pdca/act.md](specs/003-streaming-ui/pdca/act.md). It adds a
 chat screen that shows the reply while it is generated. `POST /api/chat` (`src/app/api/chat/route.ts`)
-hands the request and the Ollama model to `handleChatRequest` (`src/lib/ai/chat.ts`), which checks the
+hands the request and the model (the Ollama model in stage 3; stage 6 chooses it) to `handleChatRequest` (`src/lib/ai/chat.ts`), which checks the
 body with `parseChatRequest` (`src/lib/ai/chat-request.ts`: strict Zod, a fixed 400 code for a bad body)
 and streams the answer with `streamChat` as a UI message stream. `src/lib/ai/ollama.ts` is the one place
 that defines the Ollama address and model. `src/app/page.tsx` is a Server Component that renders
@@ -49,7 +49,7 @@ as `ExtractConfigError` before the model is called, and a failed call as stage 2
 `toCallFailedError` is now exported from `src/lib/ai/basics.ts`, so both stages classify a failure by one
 rule. `createOllamaModel` in `src/lib/ai/ollama.ts` sets `supportsStructuredOutputs`, so that the JSON
 schema reaches Ollama. Stage 4 also adds the manual `mise run extract` script (`scripts/extract-task.ts`,
-which needs a local Ollama) and the scan test `tests/unit/forbidden-apis.test.ts`, which fails when
+which needs a local Ollama by default) and the scan test `tests/unit/forbidden-apis.test.ts`, which fails when
 `generateObject` or `streamObject` appears in `src/`, `scripts/`, or `tests/`.
 
 Stage 5 ([spec 005](specs/005-tools-and-approval/spec.md), tools and approval) is complete. Its PR (#17) was
@@ -69,14 +69,42 @@ model is called, and no limit can be switched off. A failed model call is a stop
 that keeps only the failure kind, the attempts, and the HTTP status, never the SDK error. `src/lib/ai/task-store.ts`
 (`createTaskStore`) is the in-memory task store with sequential IDs (`task-1`, `task-2`, ...); it touches no
 file, network, or clock. Stage 5 also adds the manual `mise run agent` script (`scripts/task-agent.ts`, which
-needs a local Ollama), whose approval loop is `runAgentSession` in `scripts/agent-session.ts`: it asks y/n
+needs a local Ollama by default), whose approval loop is `runAgentSession` in `scripts/agent-session.ts`: it asks y/n
 before each write (only `y` or `yes` approves, and input that ends at the question denies), denies every pending
 call without asking when standard input is not a terminal, resumes at most `MAX_APPROVAL_ROUNDS` times, and
 exits 0 only when the run completed. The scan test `tests/unit/agent-scans.test.ts` fails when `new ToolLoopAgent`
 appears outside `src/lib/ai/agent.ts`, or `eval(` or `new Function` appears anywhere, in the files under `src/`,
 `scripts/`, or `tests/`, as whole words and comments included (the scan test itself and `tests/fixtures/`
 excepted). It does not read `docs/`, the specs, or the steering files; `check:model-ids` is a different scan, and
-it does read `docs/`. Stages 6 and later add the rest of the AI code. The commands below are the tasks that `mise tasks ls` lists.
+it does read `docs/`.
+
+Stage 6 ([spec 006](specs/006-provider-abstraction/spec.md), provider abstraction) is implemented on
+`feat/006-provider-abstraction`; its PR number and merge commit arrive with its `/sdd-reflect` PR. It adds
+`src/lib/ai/model.ts`, the one place that chooses the provider and the model. `selectModel(read)` takes the
+values through a reader, validates them with one Zod schema, and builds the model object from allowlisted IDs
+only; `selectModelFromEnv()` is the thin entry that reads the process environment. The five variables are
+`AI_PROVIDER` (`openai`, `anthropic`, `google`, or `ollama`; empty means `ollama`), `AI_MODEL` (a value from the
+allowlist of the chosen provider; empty means the first one), and one API key per cloud provider
+(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`); only the key of the chosen provider is
+read. Invalid settings throw `ModelConfigError`, which holds the names of the invalid variables and the accepted
+values, never a value that was set, and has no `cause`. Each cloud model object is built with
+`create*({ apiKey, baseURL })`, and `PROVIDER_BASE_URLS` fixes where each request goes, so that a base-URL
+variable in the environment never decides where a key is sent. The Ollama address stays fixed in `ollama.ts`.
+The Web server checks the settings once at start: Next.js calls `register` in `src/instrumentation.ts`, which, in
+the Node.js runtime only, loads `src/lib/ai/model-startup.ts` and runs `checkModelEnvAtStartup`; a
+`ModelConfigError` becomes one fixed sentence on standard error and exit code 1, before the server takes a
+request. Four entries now take their model from `model.ts`: `POST /api/chat` (it calls `selectModelFromEnv()` on
+each request and keeps nothing) and the three manual scripts. The scripts share `scripts/model-choice.ts`:
+`chooseModel` prints the provider and the model ID before any call (or prints the fixed error message, and the
+script ends without a call), and `connectionHelp` picks the help lines for the chosen provider after a failed
+call. The tasks `mise run hello`, `extract`, and `agent` start Node with `--env-file-if-exists=.env.local`, so a
+value that the shell already sets wins over `.env.local`. `.env.example` lists the five variable names and no
+value. Stage 6 adds three dependencies, each pinned to an exact version: `@ai-sdk/openai`, `@ai-sdk/anthropic`,
+and `@ai-sdk/google`. `playwright.config.ts` sets all five variables to an empty string in `webServer.env`, so
+that the shell and `.env.local` of a learner never reach the E2E server (Next.js keeps a variable that is already
+set, even an empty one). The default is unchanged: with nothing set, every entry uses the local Ollama and needs
+no API key. Stages 7 and later add the rest of the AI code. The commands below are the tasks that `mise tasks ls`
+lists.
 
 ## Sources of truth
 
@@ -109,10 +137,10 @@ mise-managed tools from `PATH`, so mise must be active in the shell.
 | Print runtime versions (for records, not pass/fail) | `mise run runtime` |
 | First setup after cloning: frozen install, test browser, git hooks | `mise run setup` |
 | Single unit test file / test name | `pnpm exec vitest run tests/unit/<subject>.test.ts` / `pnpm exec vitest run -t "<name>"` |
-| Call the local Ollama model once and print the reply and usage (needs Ollama; not part of `verify`) | `mise run hello` |
-| Ask the local Ollama model for one task in a fixed sentence and print the task and usage (needs Ollama; not part of `verify`) | `mise run extract` |
-| Let the local Ollama model work on an in-memory task list, asking y/n before each write in a terminal, and denying every write without asking when standard input is not a terminal (needs Ollama; not part of `verify`) | `mise run agent` |
-| Start the development server at http://localhost:3000 (the chat route needs a local Ollama; not part of `verify`) | `mise run dev` |
+| Call the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) once and print the provider, the model ID, the reply, and usage; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run hello` |
+| Ask the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) for one task in a fixed sentence and print the task and usage; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run extract` |
+| Let the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) work on an in-memory task list, asking y/n before each write in a terminal, and denying every write without asking when standard input is not a terminal; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run agent` |
+| Start the development server at http://localhost:3000 (the chat route calls the model chosen by `AI_PROVIDER` / `AI_MODEL`, Ollama by default; the server ends at start when the settings are invalid; not part of `verify`) | `mise run dev` |
 | Node 27 alpha lane | `MISE_ENV=node27 mise install`, then `MISE_ENV=node27 mise run verify` |
 
 `mise run verify` runs its steps one after another and stops at the first failure:
@@ -127,7 +155,8 @@ sets still run before code lands: the pre-push hook runs `security` together wit
 
 `mise run e2e:all` runs every spec under `tests/e2e/`, not only `@smoke`. Only the CI `verify`
 job runs it, so `verify` and the pre-push hook stay small. Playwright starts its own server on port
-3100 and never reuses the one that `mise run dev` starts on port 3000.
+3100 and never reuses the one that `mise run dev` starts on port 3000. That server gets the five model
+variables as empty strings, so it starts with Ollama whatever the shell or `.env.local` holds.
 
 ### Git hooks (lefthook)
 
@@ -158,32 +187,38 @@ and record the skip in the PR body.
 
 One Next.js App Router app. UI and route handlers live in `src/app/`. Server-side AI
 logic lives in `src/lib/ai/`, one concept per file. `app` may import `lib`; `lib` never
-imports `app`. Gate scripts live in `scripts/`. As of stage 5, `src/` holds:
+imports `app`. Gate scripts live in `scripts/`. As of stage 6, `src/` holds:
 
 - `src/app/layout.tsx`, `src/app/page.tsx` (Server Components; the page renders `<Chat />`), and
   `src/app/globals.css` (Tailwind CSS v4).
 - `src/app/chat.tsx`: the chat screen, and the only file with `"use client"`. It calls `useChat` and
   imports no server-only module.
-- `src/app/api/chat/route.ts`: `POST /api/chat`. It hands the request and `createOllamaModel()` to
-  `handleChatRequest` and does nothing else.
-- `src/lib/ai/model-allowlist.ts`, `basics.ts` (`callModel`, `toCallFailedError`), `chat.ts`
-  (`streamChat`, `handleChatRequest`), `chat-request.ts` (`parseChatRequest`), `extract-task.ts`
-  (`extractTask`, `TASK_SCHEMA`), `agent.ts` (`createGuardedAgent`, `STOP_REASONS`, `AgentConfigError`),
-  `task-store.ts` (`createTaskStore`), and `ollama.ts`.
+- `src/app/api/chat/route.ts`: `POST /api/chat`. It hands the request and `selectModelFromEnv().model` to
+  `handleChatRequest` and does nothing else; it reads no environment variable and names no model ID or provider.
+- `src/instrumentation.ts`: `register`, which Next.js calls once when a server instance starts. In the Node.js
+  runtime only, it loads `model-startup.ts` and runs the startup check. It reads `NEXT_RUNTIME` and no other
+  environment variable.
+- `src/lib/ai/model-allowlist.ts`, `model.ts` (`selectModel`, `selectModelFromEnv`, `ModelConfigError`,
+  `PROVIDER_BASE_URLS`), `model-startup.ts` (`checkModelEnvAtStartup`), `basics.ts` (`callModel`,
+  `toCallFailedError`), `chat.ts` (`streamChat`, `handleChatRequest`), `chat-request.ts` (`parseChatRequest`),
+  `extract-task.ts` (`extractTask`, `TASK_SCHEMA`), `agent.ts` (`createGuardedAgent`, `STOP_REASONS`,
+  `AgentConfigError`), `task-store.ts` (`createTaskStore`), and `ollama.ts` (among the files of `src/` and
+  `scripts/`, only `model.ts` imports it).
 
-`scripts/hello.ts`, `scripts/extract-task.ts`, `scripts/task-agent.ts`, and the chat route (under
-`mise run dev`) are the only code that calls a real model; they run by hand and never under `verify`, the
-hooks, or CI.
+`scripts/hello.ts`, `scripts/extract-task.ts`, and `scripts/task-agent.ts` get their model from
+`selectModelFromEnv` and share `scripts/model-choice.ts` (`chooseModel`, `connectionHelp`). They and the chat
+route (under `mise run dev`) are the only code that calls a real model, the one that `AI_PROVIDER` and
+`AI_MODEL` choose, a cloud provider included; they run by hand and never under `verify`, the hooks, or CI.
 
 Several concepts have exactly one place where they are defined, and a check enforces it.
-The first three rows exist today; the other rows are planned and arrive with their stage:
+The first four rows exist today; the last row is planned and arrives with its stage:
 
 | Concept | Defined only in | Enforced by | Status |
 | --- | --- | --- | --- |
 | Model IDs | `src/lib/ai/model-allowlist.ts` | `check:model-ids` (test fixtures excepted) | in place (stage 1) |
 | Ollama address and model object (`OLLAMA_BASE_URL`, `OLLAMA_MODEL_ID`, `createOllamaModel`) | `src/lib/ai/ollama.ts` | `tests/unit/chat-contract.test.ts` scan: `createOpenAICompatible(` and `11434` appear in no other file under `src/`, `scripts/`, `tests/` (fixtures excepted) | in place (stage 3) |
 | Agent construction | `createGuardedAgent` in `src/lib/ai/agent.ts` | `tests/unit/agent-scans.test.ts` scan: `new ToolLoopAgent` appears in no other file under `src/`, `scripts/`, `tests/`, as a whole word and comments included (the scan test itself and fixtures excepted); `tests/unit/agent-contract.test.ts` checks that `agent.ts` holds exactly one such call, and its `@ts-expect-error` lines, which `mise run typecheck` checks, pin that the options accept only `model`, `store`, and `limits` | in place (stage 5) |
-| Provider/model selection (`AI_PROVIDER`, `AI_MODEL`) | `src/lib/ai/model.ts` | Zod validation at startup | planned (stage 6) |
+| Provider/model selection (`AI_PROVIDER`, `AI_MODEL`, the three API key variables, `selectModel`, `PROVIDER_BASE_URLS`) | `src/lib/ai/model.ts` | `tests/unit/model-contract.test.ts` scan: `createOpenAI(`, `createAnthropic(`, `createGoogleGenerativeAI(` and the specifiers of `@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google` appear in no other file under `src/`, `scripts/`, `tests/`, and none of the five variables is read by name outside `model.ts`; no environment object is reached in `src/` or `scripts/` outside `model.ts`, except `process.env.NEXT_RUNTIME` in `src/instrumentation.ts`; fixtures under `tests/fixtures/` are not scanned. `tests/unit/model-startup.test.ts` startup check: an invalid `AI_PROVIDER` ends `next dev` with a fixed sentence before it takes a request | in place (stage 6) |
 | Input limits and rate limiting | `src/lib/ai/limits.ts` | 400 / 413 / 429 tests | planned (stage 8) |
 
 Tests live in `tests/unit/` (Vitest) and `tests/e2e/` (Playwright). Never put tests next
@@ -245,6 +280,12 @@ verification notes go to `docs/node27/YYYY-MM-DD-<topic>.md`.
   components (`src/app/chat.tsx` is the only one; `tests/unit/repo-policy.test.ts` checks it).
   Modules that read API keys or call AI import `server-only`.
 - Do not log raw prompts, tool argument values, or secrets.
+- Only `src/lib/ai/model.ts` reads `AI_PROVIDER`, `AI_MODEL`, and the three API key variables from the
+  environment, and only it builds a cloud provider. Every entry gets its model from `selectModel` or
+  `selectModelFromEnv`; a test passes values through the reader, or sets all five names in a child process's
+  environment. A configuration error holds the names of the invalid variables and the accepted values, never a
+  value that was set. `tests/unit/model-contract.test.ts` scans `src/`, `scripts/`, and `tests/` for the reads
+  of the five names and for provider creation, and `src/` and `scripts/` for any other reach of the environment.
 
 ## Scope and dependencies
 

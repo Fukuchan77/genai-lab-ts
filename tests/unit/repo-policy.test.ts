@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import playwrightConfig from "../../playwright.config";
 import { expectGateSuccess, isolatedEnv, resolveTool, runCommand } from "./helpers/sandbox";
 
 /**
@@ -138,9 +139,12 @@ describe("repo policy", { timeout: 120_000 }, () => {
       }
     });
 
-    it("declares exactly the stage 2 dependencies plus the three that stage 3 adds (10.2)", () => {
+    /** The cloud provider packages that stage 6 adds (spec 006, plan C9, 9.1). */
+    const STAGE6_DEPENDENCIES = ["@ai-sdk/openai", "@ai-sdk/anthropic", "@ai-sdk/google"];
+
+    it("declares exactly the stage 2 dependencies plus those that stages 3 and 6 add (10.2, 006 9.1)", () => {
       expect(dependencyNames("dependencies")).toEqual(
-        [...STAGE2_DEPENDENCIES, "@ai-sdk/react"].sort(),
+        [...STAGE2_DEPENDENCIES, "@ai-sdk/react", ...STAGE6_DEPENDENCIES].sort(),
       );
       expect(dependencyNames("devDependencies")).toEqual(
         [...STAGE2_DEV_DEPENDENCIES, "tailwindcss", "@tailwindcss/turbopack"].sort(),
@@ -433,6 +437,41 @@ describe("repo policy", { timeout: 120_000 }, () => {
     it("keeps the guidance of the removed block in AGENTS.md: read the bundled docs first", () => {
       const agents = readText("AGENTS.md");
       expect(agents).toContain("node_modules/next/dist/docs/");
+    });
+  });
+
+  // Reads the exported config object, so that no child process runs (stage 6, 6.1, 6.2, ADR-8).
+  describe("Playwright web server environment (stage 6)", { timeout: 1000 }, () => {
+    /**
+     * The variables that choose the provider and carry the keys. The web server gets each one as an
+     * empty string, so that neither the shell nor `.env.local` of the learner reaches it (6.1, 6.2).
+     */
+    const ISOLATED_NAMES = [
+      "AI_PROVIDER",
+      "AI_MODEL",
+      "OPENAI_API_KEY",
+      "ANTHROPIC_API_KEY",
+      "GOOGLE_GENERATIVE_AI_API_KEY",
+    ];
+
+    function webServerEnv(): Record<string, string> {
+      const { webServer } = playwrightConfig;
+      if (webServer === undefined || Array.isArray(webServer)) {
+        throw new Error("playwright.config.ts: expected one webServer object");
+      }
+      return webServer.env ?? {};
+    }
+
+    it("sets each of the five provider variables to an empty string (6.1, 6.2)", () => {
+      const emptyNames = Object.entries(webServerEnv())
+        .filter(([, value]) => value === "")
+        .map(([name]) => name);
+      const missing = ISOLATED_NAMES.filter((name) => !emptyNames.includes(name));
+      expect(missing, "webServer.env must set these names to an empty string").toEqual([]);
+    });
+
+    it("keeps Next.js telemetry off in the web server", () => {
+      expect(webServerEnv()).toMatchObject({ NEXT_TELEMETRY_DISABLED: "1" });
     });
   });
 

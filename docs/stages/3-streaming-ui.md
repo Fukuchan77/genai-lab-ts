@@ -12,7 +12,8 @@
 ## 読む
 
 読むのは次の 5 ファイル。この順に読むと、要求の流れを追える。モデルは `streamChat` の引数で受け取る（段 2 の
-`callModel` と同じ）。関数の中でモデルを作らない。モデルを作るのは `src/lib/ai/ollama.ts` で、ルートがそれを呼んで渡す。
+`callModel` と同じ）。関数の中でモデルを作らない。ルートは、`src/lib/ai/model.ts` の `selectModelFromEnv()` からモデルを得て渡す
+（段 6。[段 6 の解説](6-provider-abstraction.md)）。何も設定しなければ、`model.ts` が `src/lib/ai/ollama.ts` で Ollama のモデルを作る。
 
 | ファイル | 何が書いてあるか |
 | --- | --- |
@@ -20,7 +21,7 @@
 | [src/app/api/chat/route.ts](../../src/app/api/chat/route.ts) | `POST /api/chat`。要求とモデルを `handleChatRequest` に渡すだけの薄い層 |
 | [src/lib/ai/chat.ts](../../src/lib/ai/chat.ts) | `handleChatRequest`（要求を検証して、400 か応答を返す）と `streamChat`（`streamText` を呼んで UI message stream を返す） |
 | [src/lib/ai/chat-request.ts](../../src/lib/ai/chat-request.ts) | `parseChatRequest`。要求の本文を境界で 1 回だけ strict に検証する |
-| [src/lib/ai/ollama.ts](../../src/lib/ai/ollama.ts) | Ollama の接続先と、モデルを作る `createOllamaModel`。モデル ID は allowlist の `ollama` の先頭のエントリを使う |
+| [src/lib/ai/ollama.ts](../../src/lib/ai/ollama.ts) | Ollama の接続先と、モデルを作る `createOllamaModel`。モデル ID の既定は allowlist の `ollama` の先頭のエントリ。段 6 からは、`model.ts` が選んだ allowlist の中の ID を渡して呼ぶ |
 
 `src/app/page.tsx` は React Server Component のままで、`<Chat />` を置くだけ。AI の呼び出しも環境変数の読み取りもしない。
 
@@ -28,7 +29,7 @@
 ブラウザ（chat.tsx の useChat）
   │  POST /api/chat   { id, messages, trigger, messageId? }
   ▼
-route.ts ── handleChatRequest(request, createOllamaModel())          [chat.ts]
+route.ts ── handleChatRequest(request, selectModelFromEnv().model)  [chat.ts]   モデルは model.ts から（段 6）
   │   parseChatRequest(本文) ── 不正 ──▶ 400 { error: <固定の符号> }  [chat-request.ts]
   ▼
 streamChat(model, { messages, abortSignal: request.signal })         [chat.ts]
@@ -145,14 +146,15 @@ SDK のエラーのメッセージや原因には、送った本文、system 文
 
 ## 動かす
 
-Ollama を使うので、API キーも課金も要らない。`mise run dev` は手で起動するもので、`verify`、Git フック、CI は起動しない。
+既定では Ollama を使うので、API キーも課金も要らない（`AI_PROVIDER` が空なら Ollama。ほかのプロバイダへの切り替えは
+[段 6 の解説](6-provider-abstraction.md)）。`mise run dev` は手で起動するもので、`verify`、Git フック、CI は起動しない。
 
 1. [Ollama](https://ollama.com/) を導入して起動する。アプリを開くか、`ollama serve` を実行する。段 2 で済んでいれば
    省略してよい。
 2. モデルを取得する。`ollama pull` に渡すモデル ID は、[src/lib/ai/model-allowlist.ts](../../src/lib/ai/model-allowlist.ts) の
    `MODEL_ALLOWLIST` の `ollama` の先頭のエントリである（[src/lib/ai/ollama.ts](../../src/lib/ai/ollama.ts) の
    `OLLAMA_MODEL_ID` が指すもの）。`ollama list` に出ていれば取得済み。未取得なら、`mise run hello`（段 2）が正確な
-   `ollama pull` のコマンドを表示する。`hello` もチャットも、同じエントリのモデルを呼ぶ。
+   `ollama pull` のコマンドを表示する。`hello` もチャットも、`AI_PROVIDER` と `AI_MODEL` が空なら、同じエントリのモデルを呼ぶ。
 3. `mise run dev` を実行する。開発サーバーが起動する。
 4. ブラウザで `http://localhost:3000` を開く。
 
@@ -236,7 +238,7 @@ Ollama が起動していないときも試す。Ollama を終了してから、
 | ストリーミング関数 | [tests/unit/chat-stream.test.ts](../../tests/unit/chat-stream.test.ts) | `mise run test` | 履歴と固定の system 文がモデルに届く。断片が完了前に送られる。中断の信号がモデルに届き、以後のテキストが送られない。失敗時は固定の文だけが流れ、ログに本文が出ない |
 | 要求の検証 | [tests/unit/chat-request.test.ts](../../tests/unit/chat-request.test.ts) | `mise run test` | 画面が送る形は通り、不正な本文は固定の符号の 400 になってモデルを呼ばない。要求の中断がモデルに伝わる |
 | SDK のクライアントとの往復 | [tests/unit/chat-roundtrip.test.ts](../../tests/unit/chat-roundtrip.test.ts) | `mise run test` | SDK 自身のクライアントが送る複数ターン、Stop のあと、再生成の要求を、検証が拒否しない |
-| 構成の約束 | [tests/unit/chat-contract.test.ts](../../tests/unit/chat-contract.test.ts) | `mise run test` | Ollama の定義が 1 ファイルにある。モデル ID は allowlist だけから来る。ルートは環境変数を読まない。`"use client"` は `chat.tsx` だけにある |
+| 構成の約束 | [tests/unit/chat-contract.test.ts](../../tests/unit/chat-contract.test.ts) | `mise run test` | Ollama の定義が 1 ファイルにある。モデル ID は allowlist だけから来る。ルートは `handleChatRequest` と `model.ts` の `selectModelFromEnv` を呼ぶだけで、環境変数を読まない（段 6）。`"use client"` は `chat.tsx` だけにある |
 | そのほかの画面の振る舞い | [tests/e2e/chat.spec.ts](../../tests/e2e/chat.spec.ts) | `mise run e2e:all` | 複数ターンの履歴、空の入力、応答中の送信の拒否、再生成、失敗時の表示 |
 
 `@smoke` の E2E は、[tests/e2e/helpers/chat-mock.ts](../../tests/e2e/helpers/chat-mock.ts) の `installStreamingChat` を使う。
@@ -261,7 +263,7 @@ pnpm exec vitest run tests/unit/chat-stream.test.ts
 pnpm exec playwright test tests/e2e/chat.spec.ts
 ```
 
-Ollama を使う確認には、自動テストがない。上の「動かす」で自分で確かめる。
+実モデル（既定は Ollama）を使う確認には、自動テストがない。上の「動かす」で自分で確かめる。
 
 ## この段で扱わないこと
 
@@ -274,8 +276,8 @@ Ollama を使う確認には、自動テストがない。上の「動かす」�
 - 入力の件数・文字数・バイト数の上限とレート制限: 段 8。段 3 のルートは、要求の大きさの上限を設けていない。
   [全体計画の学習ロードマップ](../../specs/000-development-plan/plan.md)の §5 の表を見る。
 - ツールとツール承認、停止条件（ステップ数・トークン・実行時間）: 段 5。同じ表を見る。段 3 の中断は、利用者の Stop だけである。
-- 構造化出力（`Output.object`）: 段 4。環境変数によるプロバイダの切り替え（`AI_PROVIDER`、`OLLAMA_BASE_URL` を含む）: 段 6。
-  同じ表を見る。
+- 構造化出力（`Output.object`）: 段 4。環境変数によるプロバイダの切り替え（`AI_PROVIDER`、`AI_MODEL`）: 段 6。
+  Ollama の接続先は固定のまま（段 3 の 7.3）で、環境変数から読まない。同じ表を見る。
 
 ### `ai` を上げるとき
 

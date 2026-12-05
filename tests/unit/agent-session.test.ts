@@ -29,8 +29,19 @@ import {
  * stop a rewrite that is written to evade them.
  */
 
-const PULL_COMMAND = "ollama pull MODEL_PLACEHOLDER";
-const START_HINT = "ollama serve";
+// The fake `connectionHelp` (spec 006, task 4.4): fixed lines for no response and for a 404, none for any other
+// status. The real lines per provider are tested in `model-choice.test.ts`; here only their passage matters.
+const HELP_NO_RESPONSE: readonly string[] = ["HELP_NO_RESPONSE_LINE_1", "HELP_NO_RESPONSE_LINE_2"];
+const HELP_404: readonly string[] = ["HELP_404_LINE"];
+
+function fakeConnectionHelp(calls: (number | undefined)[]) {
+  return (statusCode: number | undefined): readonly string[] => {
+    calls.push(statusCode);
+    if (statusCode === undefined) return HELP_NO_RESPONSE;
+    if (statusCode === 404) return HELP_404;
+    return [];
+  };
+}
 // Markers that no other value contains: each one travels through a place that must not be printed.
 const ARG_MARKER = "ARG_MARKER_7f3a";
 const TEXT_MARKER = "TEXT_MARKER_91c2";
@@ -124,6 +135,7 @@ async function runSession(agent: GuardedAgent, options: SessionOptions = {}) {
   const out: string[] = [];
   const err: string[] = [];
   const questions: string[] = [];
+  const helpCalls: (number | undefined)[] = [];
   const deps: AgentSessionDeps = {
     agent,
     request: options.request ?? "Plan my week.",
@@ -146,10 +158,10 @@ async function runSession(agent: GuardedAgent, options: SessionOptions = {}) {
     err: (line) => {
       err.push(line);
     },
-    pullCommand: PULL_COMMAND,
+    connectionHelp: fakeConnectionHelp(helpCalls),
   };
   const exitCode = await runAgentSession(deps);
-  return { exitCode, out, err, questions };
+  return { exitCode, out, err, questions, helpCalls };
 }
 
 describe("isApproval (9.3)", { timeout: 1000 }, () => {
@@ -418,67 +430,54 @@ describe("exit code and stop reason (9.5)", { timeout: 1000 }, () => {
   });
 });
 
-describe("when the model cannot be reached (9.7)", { timeout: 1000 }, () => {
-  it("explains how to start Ollama and how to pull the model when there was no response", async () => {
-    const { agent } = fakeAgent([failed(undefined)]);
+describe("when the model cannot be reached (9.7; spec 006, 4.6, 4.7)", { timeout: 1000 }, () => {
+  // `connectionHelp` picks the lines for the chosen provider (Ollama: how to start it and pull the model). The
+  // session prints what it gives, in order, after the stop reason, and nothing of the failure itself.
+  it.each([
+    ["no response", undefined, HELP_NO_RESPONSE, 2, "retries-exhausted"],
+    ["a 404", 404, HELP_404, 1, "not-retryable"],
+  ] as const)(
+    "prints the lines that connectionHelp gives for %s, and not the reason or the attempts",
+    async (_name, status, lines, attempts, reason) => {
+      const { agent } = fakeAgent([failed(status, attempts, reason)]);
 
-    const { exitCode, err } = await runSession(agent);
-    const text = err.join("\n");
+      const { exitCode, err, helpCalls } = await runSession(agent);
 
-    expect(exitCode).toBe(1);
-    expect(text).toContain(START_HINT);
-    expect(text).toContain(PULL_COMMAND);
-  });
-
-  it("gives only the pull command when Ollama answered 404 (the model is not pulled)", async () => {
-    const { agent } = fakeAgent([failed(404, 1, "not-retryable")]);
-
-    const { exitCode, err } = await runSession(agent);
-    const text = err.join("\n");
-
-    expect(exitCode).toBe(1);
-    expect(text).toContain(PULL_COMMAND);
-    expect(text, "Ollama is running, so how to start it is not shown").not.toContain(START_HINT);
-  });
+      expect(exitCode).toBe(1);
+      expect(helpCalls, "connectionHelp gets the status of the failure").toEqual([status]);
+      expect(err, "the stop reason, then the lines of connectionHelp").toEqual([
+        "Stopped: error",
+        ...lines,
+      ]);
+    },
+  );
 
   it.each([
     [503, 3, "retries-exhausted"],
     [401, 1, "not-retryable"],
   ] as const)(
-    "gives only the reason and the attempts for status %i",
+    "prints the reason and the attempts when connectionHelp gives no line for status %i",
     async (status, attempts, reason) => {
       const { agent } = fakeAgent([failed(status, attempts, reason)]);
 
-      const { exitCode, err } = await runSession(agent);
-      const text = err.join("\n");
+      const { exitCode, err, helpCalls } = await runSession(agent);
 
       expect(exitCode).toBe(1);
-      expect(text).toContain(reason);
-      expect(text).toContain(String(attempts));
-      expect(text).not.toContain(START_HINT);
-      expect(text).not.toContain(PULL_COMMAND);
+      expect(helpCalls, "connectionHelp gets the status of the failure").toEqual([status]);
+      expect(err).toEqual([
+        "Stopped: error",
+        `The model call failed: ${reason} after ${attempts} attempt(s).`,
+      ]);
     },
   );
 
-  // The three guidances are separate: the first two give the commands to run, the third gives the reason and
-  // the attempts. A branch that falls through to the next one prints the lines of both.
-  it.each([
-    ["no response", undefined, 2, "retries-exhausted"],
-    ["a 404", 404, 1, "not-retryable"],
-  ] as const)(
-    "does not add the reason and the attempts of a failed call to the guidance for %s",
-    async (_name, status, attempts, reason) => {
-      const { agent } = fakeAgent([failed(status, attempts, reason)]);
+  it("asks connectionHelp nothing when the run did not fail", async () => {
+    const { agent } = fakeAgent([stoppedFor("timeout")]);
 
-      const { exitCode, err } = await runSession(agent);
-      const text = err.join("\n");
+    const { helpCalls } = await runSession(agent);
 
-      expect(exitCode).toBe(1);
-      expect(text, "the guidance has the pull command").toContain(PULL_COMMAND);
-      expect(text, "the reason is for the third guidance").not.toContain(reason);
-      expect(text, "the attempts are for the third guidance").not.toMatch(/attempt/i);
-    },
-  );
+    expect(helpCalls).toEqual([]);
+  });
 });
 
 describe("a rejection of the agent is not a stop (9.5)", { timeout: 1000 }, () => {
@@ -580,7 +579,7 @@ describe("what is shown at the end (9.1)", { timeout: 1000 }, () => {
         out.push(line);
       },
       err: () => {},
-      pullCommand: PULL_COMMAND,
+      connectionHelp: () => [],
     });
 
     expect(out.some((line) => line.includes("Added by the run"))).toBe(true);
