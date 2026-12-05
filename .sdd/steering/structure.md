@@ -7,7 +7,7 @@
 > チャット画面とルートを足し、段 4（spec 004、PR #13 でマージ済み）で構造化出力の抽出関数とスクリプト、禁止 API の
 > 走査テストを足し、段 5（spec 005、ツールと承認、PR #17 でマージ済み）でガード付きの
 > エージェントとタスクのストア、承認の往復を持つ手動のスクリプト、エージェントの走査テストを足し、段 6（spec 006、プロバイダの
-> 抽象化）でプロバイダとモデルの選択、起動時の検証、スクリプトの共通部分、環境変数・プロバイダ生成の走査テストを足した。下表を
+> 抽象化、PR #21 でマージ済み）でプロバイダとモデルの選択、起動時の検証、スクリプトの共通部分、環境変数・プロバイダ生成の走査テストを足した。下表を
 > 実物と照合した。`src/app/` は `layout.tsx`、`page.tsx`（Server Component）、
 > `chat.tsx`（`src/` で唯一の `"use client"`）、`globals.css`、`api/chat/route.ts`。`src/` の直下には `instrumentation.ts`
 > （段 6）がある。`src/lib/ai/` は `model-allowlist.ts`、`basics.ts`、`ollama.ts`、`chat.ts`、`chat-request.ts`、`extract-task.ts`、

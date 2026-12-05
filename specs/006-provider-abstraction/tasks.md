@@ -275,7 +275,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.1
 ### Implementation Notes
 
 - タスク 2.1（波 2）: RED は export だけの `model.ts` に対して 56 件が期待の不一致と `not implemented` で落ちた（import の失敗ではない。`model-contract.test.ts` は `server-only` の文 `expected false to be true`、既定の条件の読み込み `expected +0 not to be +0`、スキーマ `expected +0 to be 1`）。GREEN は `model.test.ts` 54 件と `model-contract.test.ts` 9 件、`chat-contract`・`extract-task-contract` も緑。最も遅い 1 件は、モックの `describe` で 20.7 ms（キーのヘッダー）、子プロセスの `describe` で 272.5 ms（`server-only`）。
-- 変異 24 件のうち 23 件が赤（`_Prove:_` の全項目と、漏えいの写し先 3 種: 文・`cause`・列挙されないプロパティ）。生き残りは `ollama.ts` 側で引数を無視して `OLLAMA_MODEL_ID` を使う変異だけで、引数の型 `AllowedModelId<"ollama">` が今は `OLLAMA_MODEL_ID` の 1 値しか許さないので等価（ADR-6）。Codex の LOW（`.sdd/reviews/006-provider-abstraction-2.1-codex.md`）を受けて、`model.ts` 側の `createOllamaModel()` の変異は `vi.mock(..., { spy: true })` のテストで閉じた（`expected [ [] ] to deeply equal [ [ 'llama3.2:3b' ] ]`）。再レビューは APPROVE。
+- 変異 24 件のうち 23 件が赤（`_Prove:_` の全項目と、漏えいの写し先 3 種: 文・`cause`・列挙されないプロパティ）。生き残りは `ollama.ts` 側で引数を無視して `OLLAMA_MODEL_ID` を使う変異だけで、引数の型 `AllowedModelId<"ollama">` が今は `OLLAMA_MODEL_ID` の 1 値しか許さないので等価（ADR-6）。Codex の LOW（`.sdd/reviews/006-provider-abstraction-2.1-codex.md`）を受けて、`model.ts` 側の `createOllamaModel()` の変異は `vi.mock(..., { spy: true })` のテストで閉じた（`expected [ [] ] to deeply equal [ [ '<allowlist の ollama のモデル ID>' ] ]`）。再レビューは APPROVE。
 - Zod 4 の `z.preprocess(…, z.enum(PROVIDERS).default("ollama"))` で `AI_PROVIDER` が不正なら `superRefine` は走らず、2.4 が自然に成り立つ（research.md I-4 のとおり）。`accepted.AI_MODEL` は issue から値を取らず、生の `AI_PROVIDER` を `PROVIDERS` で探し直して決める。
 
 ---

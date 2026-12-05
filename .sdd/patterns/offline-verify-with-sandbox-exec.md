@@ -45,4 +45,8 @@ metadata:
   Linux の CI では `unshare -n` などの別の方法になる。
 - **Evidence（005-tools-and-approval）**: タスク 8.2（`specs/005-tools-and-approval/research.md` R-4 (a)）。外では TLS の段階まで
   届き（`UNABLE_TO_GET_ISSUER_CERT_LOCALLY`）、中では `EPERM`。どちらの verify も終了コード 0、23 秒、1123 件、`@smoke` 2 本。
+- **Evidence（006-provider-abstraction）**: タスク 8.3（`specs/006-provider-abstraction/research.md` R-4 (a)）。プローブは外で `ONLINE 200`、
+  中で `BLOCKED EPERM`。どちらの verify も終了コード 0（26 秒・24 秒）、35 files・1416 tests、`@smoke` 2 本。学習者の不正な値と
+  `changeme` のキーを置いた (b) も同じ合否。記録する Node の版は `mise run runtime` の出力から取る（プローブを mise の外のシェルの
+  `node` で走らせ、その版を書いたのを wave 10 の Codex が指摘した）。
 - Related: [[manual-check-proves-its-precondition]], [[004-structured-output-2026-11-29]]

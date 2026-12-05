@@ -15,7 +15,7 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 > `ai` の `ToolLoopAgent`・`tool`・`isStepCount` と `zod` を、エージェントとツールの入力の検証に使い始めた。
 > `src/lib/ai/agent.ts`（`createGuardedAgent`）、`src/lib/ai/task-store.ts`、承認の往復を持つ手動のスクリプト
 > （`scripts/task-agent.ts`、`scripts/agent-session.ts`）と mise タスク `agent` を足した。
-> 段 6（spec 006、プロバイダの抽象化）は、クラウドのプロバイダ 3 つの公式パッケージ `@ai-sdk/openai`・`@ai-sdk/anthropic`・
+> 段 6（spec 006、プロバイダの抽象化）は PR #21 でマージ済み（2026-12-05、マージコミット `11bbf1e`）。クラウドのプロバイダ 3 つの公式パッケージ `@ai-sdk/openai`・`@ai-sdk/anthropic`・
 > `@ai-sdk/google` を足した（plan が宣言した依存で、exact pin）。`src/lib/ai/model.ts` が `AI_PROVIDER`・`AI_MODEL`・選んだ
 > プロバイダの API キーを Zod で一度だけ検証してモデルを作る唯一の置き場になり、チャットのルートと手動スクリプト 3 本はそこから
 > モデルを得る。`src/lib/ai/model-startup.ts` と `src/instrumentation.ts` は Web サーバーの起動時に同じ検証を一度行い、不正なら

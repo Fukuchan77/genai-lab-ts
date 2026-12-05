@@ -311,28 +311,29 @@ I-1〜I-9 の主張を、実装（波 1〜8、`pdca/do.md`）と並べた。版�
 
 - **方法**: チェックファイル（scratchpad の `stage6-r1.check`）を `~/.agents/scripts/manual-check.sh --preflight` で先に確かめ
   （前提 4/4 ok）、ユーザーが `--out` つきで実行した。前提は `.env.local` が無いこと、シェルに `AI_PROVIDER`・`AI_MODEL` が無いこと、
-  Ollama が `llama3.2:3b` を持つこと、ポート 3000 が空いていること。最初の実行（2026-12-05 19:25）は手順の確認のためステップ 1 で
+  Ollama が `<allowlist の ollama のモデル ID>` を持つこと、ポート 3000 が空いていること。最初の実行（2026-12-05 19:25）は手順の確認のためステップ 1 で
   `ABORT` し、2 回目（19:42）を記録とする。
 - **結果**: (a)〜(d) は合格、(e) は「キーなし」。最後に `.env.local` を消した（ステップ 9）。Risks の未確認の 1 点（`.env.local` の値が
   `register` に届くこと）は、ステップ 4 で閉じた。
-- **結果のブロック**（`manual-check.sh` の出力をそのまま写す）:
+- **結果のブロック**（`manual-check.sh` の出力をそのまま写す。ただしモデル ID は、9.3 と `check:model-ids` の規則に合わせて
+  `<allowlist の ollama のモデル ID>` に伏せた。段 6 の振り返り（2026-12-05）で直した）:
 
 ### [2026-12-05 19:42] Manual check: Stage 6 provider abstraction in the learner's environment (task 8.1, R-1)
 
 - Check file: `/private/tmp/claude-501/s/560955817063/scratchpad/stage6-r1.check`
 - Prerequisites: 4/4 ok
 - Step 1: **PASS**: (a-1) With no .env.local, run: mise run hello; echo "exit=$?"
-  - Expected: One line '.env.local not found. Continuing without it.', then 'provider: ollama' and 'model: llama3.2:3b', a reply and usage, and exit=0 (same as stage 2).
+  - Expected: One line '.env.local not found. Continuing without it.', then 'provider: ollama' and 'model: <allowlist の ollama のモデル ID>', a reply and usage, and exit=0 (same as stage 2).
 - Step 2: **PASS**: (a-2) Run: mise run extract; echo "exit=$?"
-  - Expected: The same not-found line, 'provider: ollama' and 'model: llama3.2:3b', then one task (title, priority, due date) and usage, and exit=0 (same as stage 4).
+  - Expected: The same not-found line, 'provider: ollama' and 'model: <allowlist の ollama のモデル ID>', then one task (title, priority, due date) and usage, and exit=0 (same as stage 4).
 - Step 3: **PASS**: (a-3) Run in this terminal: mise run agent ; answer y or n to each question; then: echo "exit=$?"
-  - Expected: The same not-found line, 'provider: ollama' and 'model: llama3.2:3b', a y/n question before each write, and a stop reason at the end, as in stage 5 (exit=0 when the run completed).
+  - Expected: The same not-found line, 'provider: ollama' and 'model: <allowlist の ollama のモデル ID>', a y/n question before each write, and a stop reason at the end, as in stage 5 (exit=0 when the run completed).
 - Step 4: **PASS**: (b) Run: printf 'AI_PROVIDER=bogus\n' > .env.local ; then: mise run dev; echo "exit=$?"
   - Expected: Without any request or Ctrl-C, the server prints 'Invalid model settings (the values you set are not shown):', a line naming AI_PROVIDER with the accepted values, and 'See .env.example and docs/stages/6-provider-abstraction.md.', then ends with a non-zero exit. The word 'bogus' appears nowhere in the output.
 - Step 5: **PASS**: (c-1) Keep the same .env.local and run: mise run hello; echo "exit=$?"
   - Expected: The same fixed sentence (no 'bogus', no provider/model lines, no model call) and exit=1.
 - Step 6: **PASS**: (c-2) Keep the same .env.local and run: AI_PROVIDER=ollama mise run hello; echo "exit=$?"
-  - Expected: No not-found line, 'provider: ollama' and 'model: llama3.2:3b', a reply and usage, and exit=0 (the shell value wins over .env.local).
+  - Expected: No not-found line, 'provider: ollama' and 'model: <allowlist の ollama のモデル ID>', a reply and usage, and exit=0 (the shell value wins over .env.local).
 - Step 7: **PASS**: (d) Keep the same .env.local (AI_PROVIDER=bogus) and run: mise run verify; echo "exit=$?"
   - Expected: Every step of verify passes (check, typecheck, check:model-ids, check:secrets, test, e2e) and exit=0.
 - Step 8: **PASS**: (e) Optional, only if you have a cloud API key: write AI_PROVIDER=<provider> and its key variable into .env.local with an editor, run: mise run hello; echo "exit=$?" . Without a key, type PASS and the note 'no key'.

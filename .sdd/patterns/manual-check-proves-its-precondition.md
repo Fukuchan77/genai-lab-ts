@@ -47,6 +47,7 @@ metadata:
   1 回目の切断の実行で結果を端末にしか出しておらず、ネットワークが戻ったあとで読めなかった。結果をファイルに書く形に
   直してから取り直した（手順 4 の「1 つのログに書く」を、ユーザーが走らせる版でも守る）。
 - **Evidence（005-tools-and-approval）**: タスク 5（`specs/005-tools-and-approval/research.md` R-1 (c)）で、`pgrep -x ollama` が空で curl が終了コード 7 になる前提の行を残してから、停止時の案内（7 秒、終了コード 1）を取った。タスク 8.2 では、ネットワークを切る代わりに `sandbox-exec` で外向きの通信を拒否し、プローブ（外は TLS まで、中は `EPERM`）を前提の行にした（[[offline-verify-with-sandbox-exec]]）。同じタスク 5 で、正常の筋書きに加えて入力の終わり（Ctrl-D）を試したことで、ユニットテストが見逃したクラッシュが見つかった（[[005-tools-and-approval-2026-12-04]] 事故 3）。
+- **Evidence（006-provider-abstraction）**: タスク 8.1（`specs/006-provider-abstraction/research.md` R-1）。`--preflight` で前提 4/4（`.env.local` が無い、シェルに `AI_PROVIDER`・`AI_MODEL` が無い、Ollama がモデルを持つ、ポート 3000 が空く）を先に確かめた。最初の実行はユーザーが手順に慣れるためにステップ 1 で `ABORT` し、2 回目を記録にした。ステップ 4 で、コードから推論しただけだった「`.env.local` の値が `register` に届く」を閉じた。チェックファイルの期待の文にモデル ID を書いたため、結果のブロックの写しが 9.3 に反した（[[006-provider-abstraction-2026-12-05]] 事故 1）。期待の文には `<allowlist の ollama の ID>` のように書く。
 - **Caveats**: 前提の確認は、本体が依存する経路と同じものを見る。DNS だけが切れていても、IP で直接つながることがある。
   そのため `ping`（IP）と `host`（DNS）の両方を見る。スクリプトが前提を確かめても、人が実行の途中で環境を戻せば
   意味がない。ログの時刻と、前提の行の順を見る。
