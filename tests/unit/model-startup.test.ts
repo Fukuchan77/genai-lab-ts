@@ -328,6 +328,8 @@ describe("server-only mark of model-startup.ts (5.1)", { timeout: 120_000 }, () 
 // ---------------------------------------------------------------------------------------------
 
 const PROBE_PATH = join(REPO_ROOT, "tests", "unit", "helpers", "loopback-probe.mjs");
+/** What `loopback-probe.mjs probe` writes on standard error once its first attempt has ended. */
+const PROBING_LINE = "probing\n";
 
 const ProbeResult = z.object({
   port: z.number().int(),
@@ -506,6 +508,25 @@ describe("loopback-probe.mjs (ADR-9)", { timeout: 30_000 }, () => {
     expect(result.failures, "failures").toBe(0);
   });
 
+  it("says once on standard error that it is probing, after its first attempt has ended", async () => {
+    const probe = startCommand(
+      [resolveTool("node"), PROBE_PATH, "probe", String(freeLoopbackPort()), "60"],
+      { stdin: "pipe" },
+    );
+    await waitFor("the probing line", () =>
+      probe.output().stderr.includes(PROBING_LINE) ? true : undefined,
+    );
+    await sleep(600);
+    probe.endInput();
+    const result = await probe.finished;
+
+    expect(result.stderr, "standard error holds the probing line once").toBe(PROBING_LINE);
+    expect(
+      ProbeResult.parse(JSON.parse(result.stdout)).attempts,
+      "attempts",
+    ).toBeGreaterThanOrEqual(2);
+  });
+
   it("refuses arguments that are not a port on its own host", async () => {
     for (const argv of [
       ["probe"],
@@ -550,9 +571,14 @@ describe("an invalid AI_PROVIDER ends next dev before it takes a request (3.1, 3
       NEXT_TELEMETRY_DISABLED: "1",
     };
     // The prober starts first and runs until the server has ended; it keeps its own clock (60 s deadline).
+    // next dev starts only after the prober says that its first attempt has ended, so that a server that
+    // answers for a short while is seen however slowly the prober starts.
     const prober = startCommand([resolveTool("node"), PROBE_PATH, "probe", String(port), "60"], {
       stdin: "pipe",
     });
+    await waitFor("the prober to be probing", () =>
+      prober.output().stderr.includes(PROBING_LINE) ? true : undefined,
+    );
     const server = startCommand(
       [resolveTool("node"), NEXT_BIN, "dev", "--hostname", "127.0.0.1", "--port", String(port)],
       { cwd: REPO_ROOT, env: serverEnv },

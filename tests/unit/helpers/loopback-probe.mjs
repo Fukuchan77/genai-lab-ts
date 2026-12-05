@@ -16,6 +16,8 @@
 //     response (the port is closed, the connection broke, or it took more than 5 s). `statuses` counts every
 //     response by status, so that a test can say what it saw. The caller starts it with a piped standard input
 //     and ends that input when the server it watches has ended.
+//     Once its first attempt has ended, it writes `probing` and a newline on standard error, so that the
+//     caller can start the server it watches only then.
 
 import { request } from "node:http";
 import { createServer } from "node:net";
@@ -101,6 +103,7 @@ function probe(port, deadlineSeconds) {
     open.set(req, over);
     over.then(() => open.delete(req));
     req.end();
+    return req;
   }
 
   async function stop(stoppedBy) {
@@ -123,7 +126,9 @@ function probe(port, deadlineSeconds) {
   process.stdin.on("end", () => stop("stdin"));
   process.stdin.on("error", () => stop("stdin"));
   process.stdin.resume();
-  attempt();
+  // Once the first attempt has ended, the probe is running: say so, so that the caller starts the server
+  // only now and no short answer of the server comes before the first look.
+  open.get(attempt())?.then(() => process.stderr.write("probing\n"));
 }
 
 const [mode, ...rest] = process.argv.slice(2);
