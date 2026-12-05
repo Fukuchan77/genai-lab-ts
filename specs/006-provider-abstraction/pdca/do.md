@@ -189,3 +189,18 @@ Base 0405d10; five worktrees, `--max-parallel 3` (batch A 2.2, 2.3, 4.1; batch B
 - Codex ship review (`.sdd/reviews/006-provider-abstraction-ship-wave8-codex.md`): APPROVE_WITH_NOTES with one LOW (R-1 was cited for 4.7, whose failure help no step exercises). Fixed: traceability cites R-1 for 4.4/4.5 only. Left: task 8.1's `_Requirements:_` still lists 4.7
 - Commits: 95d4df0 (R-1 and the task check), then this records commit
 - Follow-up kept for the last wave (8.3), as the user asked: `mise.toml` `[tasks.dev]` description
+
+### Task 8.2 — RED と変異の記録を R-2・R-3 にまとめる (wave 9, `/sdd-impl`)
+- Start SHA: 3d68c99. Only `research.md` (its boundary) and the tracking files changed; no source or test changed
+- R-2: one row per leaf task (1 to 8.1). GREEN counts re-run on HEAD 3d68c99: `pnpm exec vitest run` exit 0, 35 files / 1416 passed / 0 failed
+- R-3: one row per `_Prove:_` claim plus the review and ship mutations, compiled from this log, the Implementation Notes and `.sdd/reviews/006-provider-abstraction-*`; no mutation was re-run in 8.2 (its `_Prove:_` is none)
+- Survivors: (1) closed by tests 16, (2) equivalent or double defense 3 (two quote ADR-6 and spec 2.2, one quotes the stage 3 plan judgment table and its research P2b/P2c), (3) to the user 0
+- Cross-task claims: 2.3 → 5.2 and 3.2 → 5.2 red at 5.2 M6; 4.1 → 4.3 red; 5.1 → 8.3 is still open and is part of 8.3's `_Prove:_`
+- I section: dated addendum; no version was re-chosen and no I-claim was overturned
+
+### Ship (wave 9)
+- Validation: task 8.2 is `[x]`; it depends on 8.1, 7.1 and 7.2 (`[x]`). Only `research.md` (its boundary) and the tracking files changed; no source or test changed, so the test count stays 1416. Risk triggers from 3d68c99: none. traceability.md now has T-8.2 evidence in REQ-007 and REQ-009
+- Codex ship review (`.sdd/reviews/006-provider-abstraction-ship-wave9-codex.md`): REQUEST_CHANGES with one MEDIUM (the I-9 addendum claimed every commit passed the pre-commit gitleaks without a record). Stands, fixed: the sentence cites the gate's `check:secrets` output instead. Fix re-review (`…-ship-wave9-fix-codex.md`): one MEDIUM (231 did not match the 301 commits of the graph); stands in part — 231 is gitleaks' non-merge count (`git rev-list --count --no-merges 3d68c99`), now stated with both numbers. Second round on the same finding, so no third review (AGENTS.md). Caller verdict: APPROVE_WITH_NOTES
+- Gate: `mise run gate` exit 0 on the tree committed as 829111d. check 94 files; model-ids 93 files / 0 findings; secrets 231 commits scanned, no leaks; unit 35 files / 1416 tests; E2E @smoke 2 passed
+- Commits: 829111d (R-2, R-3, the I addendum and the task check), then this records commit
+- Left for 8.3: the `(from 5.1)` claim, the I-7 shell side, and the `mise.toml` `[tasks.dev]` description follow-up
