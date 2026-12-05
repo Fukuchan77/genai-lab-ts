@@ -177,3 +177,15 @@ Base 0405d10; five worktrees, `--max-parallel 3` (batch A 2.2, 2.3, 4.1; batch B
   - Re-review of the fix diff (`…-ship-wave7-fix-codex.md`): APPROVE, no findings
 - Follow-up outside every wave 7 boundary: `mise.toml` `[tasks.dev]` still says "The chat route needs a local Ollama", but the route now uses the provider that `AI_PROVIDER` chooses. This is left for the user to decide
 - Gate: `mise run verify` exit 0 on the tree committed as 26e6562. Check 94 files; model-ids 93 files / 0 findings; no leaks; unit 35 files / 1416 tests; E2E @smoke 2 passed
+
+### Task 8.1 — 学習者の環境での手動の確認 (wave 8, `/sdd-impl`)
+- Check file: scratchpad `stage6-r1.check` (9 steps). `manual-check.sh --preflight`: prerequisites 4/4 ok (no `.env.local`, no `AI_PROVIDER`/`AI_MODEL` in the shell, Ollama has `llama3.2:3b`, port 3000 free)
+- The user's first run (19:25) was ABORTed at step 1 while learning the step flow; the second run (19:42) is the record: **Result: PASS**, (a)–(d) pass, (e) "no key", `.env.local` removed
+- research.md: R-1 holds the result block verbatim; the Risks item on `.env.local` reaching `register` is closed by step 4; the cloud-call item stays open ("no key")
+- `_Prove:_` is none (manual check); no source or test changed
+
+### Ship (wave 8)
+- Validation: task 8.1 is `[x]`; it depends on 6 (`[x]`). Only `research.md` (its boundary) and the tracking files changed; no source or test changed, so the test count stays 1416. traceability.md now has T-8.1 evidence in REQ-003, REQ-004 and REQ-006
+- Codex ship review (`.sdd/reviews/006-provider-abstraction-ship-wave8-codex.md`): APPROVE_WITH_NOTES with one LOW (R-1 was cited for 4.7, whose failure help no step exercises). Fixed: traceability cites R-1 for 4.4/4.5 only. Left: task 8.1's `_Requirements:_` still lists 4.7
+- Commits: 95d4df0 (R-1 and the task check), then this records commit
+- Follow-up kept for the last wave (8.3), as the user asked: `mise.toml` `[tasks.dev]` description
