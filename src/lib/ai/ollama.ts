@@ -13,15 +13,18 @@ export const OLLAMA_BASE_URL = "http://localhost:11434/v1";
 export const OLLAMA_MODEL_ID: AllowedModelId<"ollama"> = MODEL_ALLOWLIST.ollama[0];
 
 /**
- * A new model object that calls OLLAMA_MODEL_ID at OLLAMA_BASE_URL.
+ * A new model object that calls `modelId` (by default OLLAMA_MODEL_ID) at OLLAMA_BASE_URL. `model.ts` passes
+ * the allowlisted ID it validated (spec 006, ADR-6); nothing here reads the environment.
  * `supportsStructuredOutputs` makes a structured-output request carry its JSON schema to Ollama; by default
  * the provider drops the schema and sends `json_object` only (spec 004, ADR-7). A request without `output`,
  * such as the chat route's, is unchanged.
  */
-export function createOllamaModel(): ModelObject {
+export function createOllamaModel(
+  modelId: AllowedModelId<"ollama"> = OLLAMA_MODEL_ID,
+): ModelObject {
   return createOpenAICompatible({
     name: "ollama",
     baseURL: OLLAMA_BASE_URL,
     supportsStructuredOutputs: true,
-  })(OLLAMA_MODEL_ID);
+  })(modelId);
 }
