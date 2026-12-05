@@ -204,3 +204,12 @@ Base 0405d10; five worktrees, `--max-parallel 3` (batch A 2.2, 2.3, 4.1; batch B
 - Gate: `mise run gate` exit 0 on the tree committed as 829111d. check 94 files; model-ids 93 files / 0 findings; secrets 231 commits scanned, no leaks; unit 35 files / 1416 tests; E2E @smoke 2 passed
 - Commits: 829111d (R-2, R-3, the I addendum and the task check), then this records commit
 - Left for 8.3: the `(from 5.1)` claim, the I-7 shell side, and the `mise.toml` `[tasks.dev]` description follow-up
+
+### Task 8.3 — オフライン・学習者の環境で verify が同じ合否になることと時間を R-4 に記録する (wave 10, `/sdd-impl`)
+- Start SHA: ba2f800. Script and logs in the scratchpad (`run.sh`, not committed); 7 key-like and model variable names removed from every run with `env -u`, names and values never printed
+- (a) Probe: outside `ONLINE 200`, inside `sandbox-exec` `BLOCKED EPERM`. `mise run verify` online exit 0 (26 s) and outbound-denied exit 0 (24 s); both: model-ids 93 files / 0 findings, gitleaks 234 commits / no leaks, Vitest 35 files / 1416 passed, @smoke 2 passed
+- (b) `AI_PROVIDER=bogus AI_MODEL=bogus` and three keys `changeme`: `mise run verify` exit 0 (25 s), same counts
+- PROVE (from 5.1): `webServer.env` cut to `{ NEXT_TELEMETRY_DISABLED: "1" }` with the (b) values → `mise run e2e` exit 1, "[WebServer] - AI_PROVIDER: must be one of openai, anthropic, google, ollama", "Process from config.webServer was not able to start". Run as `e2e` alone because `repo-policy.test.ts` turns `verify` red at `test` first. Restored from a backup; `git status --short` empty
+- (c) `check:model-ids` 93 files / 0 findings; `check:secrets` 234 commits (non-merge; 304 with merges) / no leaks found, with the (b) values in the shell
+- (d) 7.6 test 3098.9 ms (whole test, probe start included; task 3.2 reported 658–743 ms start-to-exit); 7.7 `ends within 5 seconds` 340.1 ms (describe 340.1–591.2 ms); slowest `{ timeout: 1000 }` test 42.7 ms (`connectionHelp`, anthropic 500)
+- Follow-up done here as the user asked at wave 8: `mise.toml` `[tasks.dev]` description now says the chat route calls the model that `AI_PROVIDER` / `AI_MODEL` choose (a local Ollama by default) and that the server ends at start on invalid settings. Outside 8.3's boundary (`research.md`); prose only, `_Prove:_` none

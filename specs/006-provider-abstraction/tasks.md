@@ -669,7 +669,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-009, DES-3.3, DES-3.5
   _Done when:_ R-2 がすべてのリーフタスクの RED と GREEN を、R-3 がすべての変異の結果を持ち、タスクをまたぐ主張がすべて後のタスクで
   赤になり、生き残った変異が 3 つのどれかに分けられている
   _Prove:_ none（記録をまとめるだけで、振る舞いを持たない。変異そのものは各タスクの波で入れた）
-- [ ] 8.3 オフライン・学習者の環境の有無で verify が同じ合否になることと、時間を確かめて research.md の R-4 に記録する
+- [x] 8.3 オフライン・学習者の環境の有無で verify が同じ合否になることと、時間を確かめて research.md の R-4 に記録する
   - 決定（spec 6.1・7.9、NFR、[offline-verify-with-sandbox-exec](../../.sdd/patterns/offline-verify-with-sandbox-exec.md)）:
     (a) 外と `sandbox-exec`（`network-outbound` を拒否し、`localhost` と Unix ソケットだけを許す）の中で、API キーに見える変数を
     `env -u` で外して `mise run verify` を走らせ、どちらも終了コード 0 で件数が同じであること（7.9）。遮断はプローブで先に確かめる。
@@ -696,3 +696,4 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-009, DES-3.3, DES-3.5
 
 - 8.1: `manual-check.sh` の 2 回目の実行（2026-12-05 19:42）を R-1 に写した（1 回目は手順の確認のためステップ 1 で `ABORT`）。(a)〜(d) は合格、(e) はキーなし。`.env.local` の値が `register` に届くこと（Risks の未確認の 1 点）はステップ 4 で閉じた。
 - 8.2: R-2 は HEAD `3d68c99` でファイルごとの件数を取り直した（35 files、1416 passed）。R-3 の生き残りは (1) 16 件、(2) 3 件（ADR-6 が 2 件、段 3 の plan の判定の表が 1 件）、(3) 0 件。`deferred to` のうち 5.1 → 8.3 だけが 8.3 の `_Prove:_` に残る。I 節の末尾に、版の選び直しが無いことと、実装で確かめた値（I-1、I-3、I-5、I-6、I-8、I-9）と、I-7 のシェルの側が 8.3 に残ることを追記した。
+- 8.3: HEAD `ba2f800` で、接続した状態・外向きを拒否した状態・学習者の不正な値と `changeme` のキーを置いた状態の 3 回の `mise run verify` が、どれも終了コード 0、35 files・1416 tests、`@smoke` 2 passed。from 5.1 の変異は `verify` だと `repo-policy.test.ts` が先に赤になるので、`mise run e2e` だけで確かめた（起動時の検査で Web サーバーが止まり赤）。7.6 は 3.1 秒（テスト全体）、7.7 は 0.34 秒、モックだけの最も遅い 1 件は 42.7 ms。境界の外で、波 8 のチェックポイントでユーザーが最後の波に回した follow-up（`pdca/do.md` の波 7・波 8 の ship）として、`mise.toml` の `[tasks.dev]` の `description` だけを段 6 に合わせた。`run` は変えていない（plan の「`dev` は変えない（Next.js が `.env.local` を読む）」は `run` の話）。

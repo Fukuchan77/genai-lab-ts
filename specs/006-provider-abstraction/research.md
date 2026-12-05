@@ -472,7 +472,7 @@ GREEN のコマンドの件数は、2026-12-05 に HEAD `3d68c99` で `pnpm exec
 |------|------------|----------------|------|
 | `instrumentation.ts` は `NEXT_RUNTIME` だけを読む | 2.3（deferred to 5.2）、3.2（deferred to 5.2） | 5.2 の M6 | 赤（走査 A・B と `instrumentation.ts` の対照） |
 | 段 2〜5 の `hello` の形を受けない（`stage2to5` の分岐を外す） | 4.1（波 3 の ship のユーザーの判断で 4.3 に移した） | 4.3 | 赤（分岐を戻すと 2 つの新しい対照が赤） |
-| 学習者の悪い値でも E2E の Web サーバーが既定で起動する | 5.1（deferred to 8.3） | 8.3 の `_Prove:_`（`(from 5.1)`） | **8.3 で確かめる（この時点では未）**。8.3 の完了条件に含まれる |
+| 学習者の悪い値でも E2E の Web サーバーが既定で起動する | 5.1（deferred to 8.3） | 8.3 の `_Prove:_`（`(from 5.1)`） | 赤（2026-12-05、8.3。`webServer.env` を `NEXT_TELEMETRY_DISABLED` だけにすると、`AI_PROVIDER=bogus` で `mise run e2e` が "Process from config.webServer was not able to start" で終了コード 1。R-4 (b)） |
 
 #### 生き残った変異の分類
 
@@ -506,3 +506,66 @@ RED の時点で空虚だった検査（変異の生き残りではない）: 2.
 
 変異ではない follow-up で、開いたまま残るもの（波 4 の ship）: `hello` の子プロセスのテストにネットワークの遮断が無い（LOW）、孫プロセスの
 片付けが「確かめてから止める」の順（LOW）。どちらも主張の非空虚には関わらない。
+
+## R-4 最終の確認（タスク 8.3、2026-12-05）
+
+- 環境: HEAD `ba2f800`（`ba2f800b4c17b3111371551ac9c0aaf7476ed891`）、macOS 27.2.1。`mise run` のタスクが使う Node は v26.13.1（`mise run runtime` の `node -v`。`mise.toml` の
+  `node = "26.13.1"`）。遮断のプローブ（`node -e`）だけは mise の外のシェルの `node`（v26.14.0）で走らせた。`.env.local` は無い。
+  スクリプト（`run.sh`）とログはスクラッチに置き、コミットしない。手順は
+  [offline-verify-with-sandbox-exec](../../.sdd/patterns/offline-verify-with-sandbox-exec.md) のとおり。
+- すべての実行から、API キーに見える名前の変数（`_API_KEY`・`API_KEY`・`_TOKEN`・`_SECRET` で終わるもの）と 5 つの変数の名前を
+  `env -u` で外した（合わせて 7 個。名前も値も表示していない）。
+
+### (a) オフラインで同じ合否と件数（7.9）
+
+- 遮断の確認（先に行う）: `fetch('https://1.1.1.1')` は、サンドボックスの外では `ONLINE 200`、`sandbox-exec -f deny-net.sb` の中では
+  `BLOCKED EPERM`。プロファイルは `(allow default)`、`(deny network-outbound)`、`localhost:*` と Unix ソケットだけを許可。
+- 2 つの実行（コマンドはどちらも `mise run verify`）:
+
+  | 実行 | 終了コード | 時間 | `check:model-ids` | `check:secrets` | Vitest | `@smoke` |
+  |------|-----------|------|-------------------|-----------------|--------|----------|
+  | 接続した状態（`env -u … mise run verify`） | 0 | 26 秒 | 93 files、0 findings | 234 commits scanned、no leaks found | 35 files、1416 passed | 2 passed |
+  | 外向きを拒否（`sandbox-exec -f deny-net.sb env -u … mise run verify`） | 0 | 24 秒 | 93 files、0 findings | 234 commits scanned、no leaks found | 35 files、1416 passed | 2 passed |
+
+- 合否も件数も同じ。限界は pattern のとおり（止めるのはプロセスが開く外向きの接続で、DNS は `mDNSResponder` 経由で引ける）。
+
+### (b) 学習者の不正な値とキーがあっても同じ合否（6.1、6.2）
+
+- コマンド: `env -u … AI_PROVIDER=bogus AI_MODEL=bogus OPENAI_API_KEY=changeme ANTHROPIC_API_KEY=changeme
+  GOOGLE_GENERATIVE_AI_API_KEY=changeme mise run verify`（サンドボックスの外。学習者のシェルに近い形）。
+- 結果: 終了コード 0、25 秒。`check:model-ids` 93 files・0 findings、`check:secrets` 234 commits・no leaks found、Vitest 35 files・
+  1416 passed、`@smoke` 2 passed。(a) と同じ合否と件数。
+- `_Prove:_`（from 5.1）: `playwright.config.ts` の `webServer.env` を一時的に `{ NEXT_TELEMETRY_DISABLED: "1" }` だけにして、同じ値で
+  `mise run e2e` を走らせた。`verify` 全体ではなく `e2e` だけにしたのは、`repo-policy.test.ts`（5.1 の検査）が `test` の段で先に赤に
+  なり、`e2e` まで届かないため。結果は終了コード 1。出力は `[WebServer] Invalid model settings (the values you set are not shown):`、
+  `[WebServer] - AI_PROVIDER: must be one of openai, anthropic, google, ollama`、`Error: Process from config.webServer was not able to
+  start. Exit code: 1`。学習者の値が E2E の Web サーバーに届けば起動時の検査で止まり、5 つの空の文字列がそれを防いでいることが分かる。
+  ファイルはバックアップから戻し、`git status --short` が空であることを確かめた。
+
+### (c) モデル ID と秘密情報の検査（9.3、5.7）
+
+- (b) と同じ値をシェルに置いたまま、単独で走らせた。`mise run check:model-ids` は終了コード 0、`scanned 93 files, 0 findings`。
+  `mise run check:secrets`（`gitleaks git --redact --ignore-gitleaks-allow --verbose --log-opts=HEAD`）は終了コード 0、
+  `234 commits scanned`、`no leaks found`。234 は gitleaks の数え方で、マージを除いた数（`git rev-list --count --no-merges HEAD` →
+  234、`git rev-list --count HEAD` → 304。I-9 と同じ数え方）。`changeme` を書いたテストと `.env.example` を含む履歴で、検出は 0 件。
+
+### (d) NFR の時間
+
+- コマンド: `env -u … pnpm exec vitest run --reporter=json --outputFile=timing.json`。終了コード 0、19 秒、1416 件すべて合格。
+  時間は `testResults[].assertionResults[].duration` から取った。
+- 7.6（`model-startup.test.ts` の `an invalid AI_PROVIDER ends next dev before it takes a request`）: テスト 1 件の全体で 3098.9 ms。
+  探り役の起動を待つ時間を含むので、`next dev` の起動から終了までの時間はこれより短い。タスク 3.2 の報告は起動から終了まで
+  658〜743 ms。どちらも NFR の 30 秒より十分に短い。
+- 7.7（`model-choice.test.ts` の `scripts/hello.ts with an invalid AI_PROVIDER, run as a child process`）: `ends within 5 seconds (NFR)` が
+  340.1 ms。同じ `describe` の 4 件は 340.1〜591.2 ms（最も遅いのは `.env.local` を先に読む task のコマンドで起こす 1 件）。タスク 4.3 の
+  報告は 0.15〜0.20 秒。NFR の 5 秒より十分に短い。
+- モックだけの `describe`（`{ timeout: 1000 }`）の最も遅い 1 件: 42.7 ms。`model-choice.test.ts` の `connectionHelp (4.6, 4.7)` の
+  `gives the lines for anthropic with status 500`。段 6 の 4 ファイルで `{ timeout: 1000 }` の `describe` の最大値は、`model.test.ts`
+  27.3 ms、`model-choice.test.ts` 42.7 ms、`model-startup.test.ts` 3.3 ms、`model-contract.test.ts` 4.9 ms。どれも 1 秒より短い。
+- 子プロセスやソースの走査を含む `describe` は、別の `timeout`（5000〜120_000）を持つので分けて数えた。最も遅いのは
+  `model-startup.test.ts` の 7.6 の 3098.9 ms と、`loopback-probe.mjs` の 2911.9 ms（最初の試行を 1.5 秒止めるサーバーを含む）。
+
+### 結論
+
+(a)〜(d) はすべて合格。8.3 の Done when（ネットワークの有無で同じ合否と件数、学習者の値とキーがあっても同じ合否、モデル ID と秘密情報の
+検査が緑、時間が NFR の範囲）を満たす。R-3 の「タスクをまたぐ主張」の 5.1 → 8.3 の行は、(b) の `_Prove:_` で赤になった。
