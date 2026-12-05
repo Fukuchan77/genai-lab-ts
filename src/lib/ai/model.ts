@@ -39,6 +39,16 @@ export const API_KEY_VARIABLES = {
   google: "GOOGLE_GENERATIVE_AI_API_KEY",
 } as const satisfies { readonly [P in CloudProvider]: ModelEnvName };
 
+/**
+ * Where each cloud provider's requests go: the packages' own defaults (research.md I-3), passed to `create*`
+ * explicitly so that OPENAI_BASE_URL or ANTHROPIC_BASE_URL in the environment never decides where the key is sent.
+ */
+export const PROVIDER_BASE_URLS: { readonly [P in CloudProvider]: string } = {
+  openai: "https://api.openai.com/v1",
+  anthropic: "https://api.anthropic.com/v1",
+  google: "https://generativelanguage.googleapis.com/v1beta",
+};
+
 const CLOUD_PROVIDERS = PROVIDERS.filter(
   (provider): provider is CloudProvider => provider !== "ollama",
 );
@@ -144,17 +154,26 @@ function buildModel(env: ModelEnv): SelectedModel {
   switch (env.AI_PROVIDER) {
     case "openai": {
       const modelId = allowedModelId(MODEL_ALLOWLIST.openai, env.AI_MODEL);
-      const model = createOpenAI({ apiKey: apiKeyOf(env, "openai") })(modelId);
+      const model = createOpenAI({
+        apiKey: apiKeyOf(env, "openai"),
+        baseURL: PROVIDER_BASE_URLS.openai,
+      })(modelId);
       return { provider: "openai", modelId, model };
     }
     case "anthropic": {
       const modelId = allowedModelId(MODEL_ALLOWLIST.anthropic, env.AI_MODEL);
-      const model = createAnthropic({ apiKey: apiKeyOf(env, "anthropic") })(modelId);
+      const model = createAnthropic({
+        apiKey: apiKeyOf(env, "anthropic"),
+        baseURL: PROVIDER_BASE_URLS.anthropic,
+      })(modelId);
       return { provider: "anthropic", modelId, model };
     }
     case "google": {
       const modelId = allowedModelId(MODEL_ALLOWLIST.google, env.AI_MODEL);
-      const model = createGoogleGenerativeAI({ apiKey: apiKeyOf(env, "google") })(modelId);
+      const model = createGoogleGenerativeAI({
+        apiKey: apiKeyOf(env, "google"),
+        baseURL: PROVIDER_BASE_URLS.google,
+      })(modelId);
       return { provider: "google", modelId, model };
     }
     case "ollama": {
