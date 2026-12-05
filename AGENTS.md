@@ -78,8 +78,9 @@ appears outside `src/lib/ai/agent.ts`, or `eval(` or `new Function` appears anyw
 excepted). It does not read `docs/`, the specs, or the steering files; `check:model-ids` is a different scan, and
 it does read `docs/`.
 
-Stage 6 ([spec 006](specs/006-provider-abstraction/spec.md), provider abstraction) is implemented on
-`feat/006-provider-abstraction`; its PR number and merge commit arrive with its `/sdd-reflect` PR. It adds
+Stage 6 ([spec 006](specs/006-provider-abstraction/spec.md), provider abstraction) is complete. Its PR (#21) was
+merged into `main` on 2026-12-05 (merge commit `11bbf1e`), and its reflection is in
+[specs/006-provider-abstraction/pdca/act.md](specs/006-provider-abstraction/pdca/act.md). It adds
 `src/lib/ai/model.ts`, the one place that chooses the provider and the model. `selectModel(read)` takes the
 values through a reader, validates them with one Zod schema, and builds the model object from allowlisted IDs
 only; `selectModelFromEnv()` is the thin entry that reads the process environment. The five variables are

@@ -179,7 +179,7 @@ Base 0405d10; five worktrees, `--max-parallel 3` (batch A 2.2, 2.3, 4.1; batch B
 - Gate: `mise run verify` exit 0 on the tree committed as 26e6562. Check 94 files; model-ids 93 files / 0 findings; no leaks; unit 35 files / 1416 tests; E2E @smoke 2 passed
 
 ### Task 8.1 — 学習者の環境での手動の確認 (wave 8, `/sdd-impl`)
-- Check file: scratchpad `stage6-r1.check` (9 steps). `manual-check.sh --preflight`: prerequisites 4/4 ok (no `.env.local`, no `AI_PROVIDER`/`AI_MODEL` in the shell, Ollama has `llama3.2:3b`, port 3000 free)
+- Check file: scratchpad `stage6-r1.check` (9 steps). `manual-check.sh --preflight`: prerequisites 4/4 ok (no `.env.local`, no `AI_PROVIDER`/`AI_MODEL` in the shell, Ollama has `<allowlist の ollama のモデル ID>`, port 3000 free)
 - The user's first run (19:25) was ABORTed at step 1 while learning the step flow; the second run (19:42) is the record: **Result: PASS**, (a)–(d) pass, (e) "no key", `.env.local` removed
 - research.md: R-1 holds the result block verbatim; the Risks item on `.env.local` reaching `register` is closed by step 4; the cloud-call item stays open ("no key")
 - `_Prove:_` is none (manual check); no source or test changed
