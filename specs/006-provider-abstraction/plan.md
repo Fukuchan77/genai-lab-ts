@@ -344,7 +344,10 @@ export function connectionHelp(selected: SelectedModel, statusCode: number | und
     （(A) は `tests/` 相当の扱いで許し、(B) はキーなので許す）、`process.exit(1)`、`process.exitCode = 1`。
 - **プロバイダの生成（5.3）**: `createOpenAI(`、`createAnthropic(`、`createGoogleGenerativeAI(` と、モジュール指定子
   `"@ai-sdk/openai"`・`"@ai-sdk/anthropic"`・`"@ai-sdk/google"`（`openai-compatible` は別の文字列）は、`src/`・`scripts/`・`tests/` で
-  `model.ts` だけに現れる（走査テスト自身と `tests/fixtures/` は除く）。`createOllamaModel(` の呼び出しは、`src/` と `scripts/` で
+  `model.ts` だけに現れる（`tests/fixtures/` は除く。spec 5.3 の例外と同じで、走査テスト自身も対象にする）。構文木で見る: 数えるのは 3 つの関数の呼び出し
+  （`sdk.createOpenAI(` の形を含む）と、モジュールを読み込む位置の指定子（import・export-from・import-equals・`import()`・
+  `require()`・テストの `vi.mock()`・`vi.doMock()`。サブパスを含む）で、依存の一覧の文字列やコメントの中の語は数えない
+  （`tests/unit/repo-policy.test.ts` は宣言の検査のためにパッケージ名を文字列で書く。2026-12-05、波 3 の ship で決定）。`createOllamaModel(` の呼び出しは、`src/` と `scripts/` で
   `model.ts`（と定義の `ollama.ts`）だけに現れる（4.3）。
 - 対照の入力は `tests/fixtures/model-scans/uses-provider-and-env.txt`（`.txt` なので Biome と `tsc` の対象外）。
 

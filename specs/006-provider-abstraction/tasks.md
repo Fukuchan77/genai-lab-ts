@@ -74,7 +74,7 @@
 `/sdd-fleet` は `_Depends:_` の依存グラフから波を作り、境界の重なるタスクを同じ波に入れない。次の表はその規則で作った波で、
 `/sdd-autopilot` の impl 段はこの順に 1 波ずつ進める。複数のタスクが書くファイルは依存でつないで直列にした:
 `tests/unit/model-contract.test.ts`（1 → 2.1 → 2.3 → 5.2）、`src/lib/ai/model.ts` と `tests/unit/model.test.ts`（2.1 → 2.2）、
-`tests/unit/model-startup.test.ts`（3.1 → 3.2）、`tests/unit/model-choice.test.ts`（4.2 → 4.3）、`mise.toml`（4.3 → 4.4）、
+`tests/unit/model-startup.test.ts`（3.1 → 3.2）、`tests/unit/model-choice.test.ts`（4.2 → 4.3）、`tests/unit/chat-contract.test.ts`（4.1 → 4.3）、`mise.toml`（4.3 → 4.4）、
 `research.md`（8.1 → 8.2 → 8.3）。
 
 | 波 | タスク | 前提 | 境界が重ならない根拠 |
@@ -82,7 +82,7 @@
 | 1 | 1、5.1 | なし | 1 は `package.json`・`pnpm-lock.yaml`・`model-contract.test.ts`、5.1 は `playwright.config.ts`・`repo-policy.test.ts` |
 | 2 | 2.1 | 1 | 1 つだけ（`model.ts`・`ollama.ts`・`model.test.ts`・`model-contract.test.ts`） |
 | 3 | 2.2、2.3、3.1、4.1、4.2 | 2.1（2.3 は 1 も） | 2.2 は `model.ts`・`model.test.ts`・`helpers/base-url-probe.ts`、2.3 は `model-contract.test.ts`・fixture、3.1 は `model-startup.ts`・`model-startup.test.ts`、4.1 は `route.ts`・`chat-contract.test.ts`、4.2 は `scripts/model-choice.ts`・`model-choice.test.ts` |
-| 4 | 3.2、4.3 | 3.1 / 4.2 | 3.2 は `instrumentation.ts`・`helpers/sandbox.ts`・`helpers/loopback-probe.mjs`・`model-startup.test.ts`、4.3 は `hello.ts`・`extract-task.ts`・`mise.toml`・`hello-task.test.ts`・`extract-task-script.test.ts`・`model-choice.test.ts`（`sandbox.ts` は読むだけ） |
+| 4 | 3.2、4.3 | 3.1 / 4.2 | 3.2 は `instrumentation.ts`・`helpers/sandbox.ts`・`helpers/loopback-probe.mjs`・`model-startup.test.ts`、4.3 は `hello.ts`・`extract-task.ts`・`mise.toml`・`hello-task.test.ts`・`extract-task-script.test.ts`・`model-choice.test.ts`・`chat-contract.test.ts`（`sandbox.ts` は読むだけ） |
 | 5 | 4.4 | 4.3 | 1 つだけ（`agent-session.ts`・`task-agent.ts`・`mise.toml`・`agent-session.test.ts`・`agent-script.test.ts`） |
 | 6 | 5.2 | 2.3、3.2、4.1、4.4 | 1 つだけ（`.env.example`・`model-contract.test.ts`・fixture） |
 | 7 | 6、7.1、7.2 | 5.2 ほか | 6 は `docs/stages/`、7.1 は `AGENTS.md`・`README.md`、7.2 は steering |
@@ -240,7 +240,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.1
 - [x] 2.3 (P) 環境の読み取りとプロバイダの生成の走査を、fixture の対照つきで書く
   - 決定（plan「走査の規則」、C7）: `model-contract.test.ts` に足す（(1)〜(3) はタスク 2.1 が書いた）。
     (4) 5.3: `createOpenAI(`・`createAnthropic(`・`createGoogleGenerativeAI(` と 3 つのモジュール指定子が `src/`・`scripts/`・
-    `tests/` で `model.ts` だけに現れる（走査テスト自身と `tests/fixtures/` は除く。`@ai-sdk/openai-compatible` は別の文字列）。
+    `tests/` で `model.ts` だけに現れる（`tests/fixtures/` は除く。構文木で見るので走査テスト自身も対象にする。`@ai-sdk/openai-compatible` は別の文字列）。
     (5) 5.2 (A): 構文木で、名前が `env` のプロパティへのアクセス（`process.env`、`import.meta.env`、`Deno.env`、`Bun.env`、
     `globalThis.process.env`、`x["env"]`）と分割代入で `env` を取り出すことを、`src/` と `scripts/` で `src/lib/ai/model.ts` と
     `src/instrumentation.ts` のほかでは拒否し、`instrumentation.ts` の読み取りは `process.env.NEXT_RUNTIME` だけにする。`tests/` には
@@ -345,7 +345,7 @@ _Traces:_ REQ-003, REQ-005, REQ-007, DES-3.3, DES-3.7
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- タスク 3.1（波 3）: `model-startup.ts` の `server-only` は子プロセスだけでは確かめられない（`model.ts` が自分で `server-only` を持つため、読み込みの失敗はどちらからでも起きる）。構文木で単独の `import "server-only"` 文を見る検査を足した。漏えいの検査は空の出力で空虚に通るので、`err`・`exit` が 1 回ずつ呼ばれたことを先に確かめる。
 
 ---
 
@@ -410,6 +410,9 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.4, DES-3.5, DES-3.7
     AI_MODEL (Ollama by default)」の趣旨に変える。`dev` は変えない。
   - RED: `hello-task.test.ts`・`extract-task-script.test.ts` のタスクのコマンドと、スクリプトの import・案内・表示の検査を段 6 の形に
     変える（`chooseModel` がモデルの呼び出しより前、`createOllamaModel` と `ollama.ts` の import が無い、案内は `connectionHelp` から）。
+    `chat-contract.test.ts` の `helloModelProblems` から、タスク 4.1 が波 3 の移行のために残した段 2〜5 の形（`stage2to5` の分岐。
+    `ollama.ts` の `createOllamaModel` と `OLLAMA_MODEL_ID`）を受け付ける分岐を消し、段 6 の形（`model.ts` の `selectModelFromEnv`、
+    `ollama.ts` を読まない）だけを受け付ける。段 2〜5 の形を拒否する対照を足し、今の `hello.ts` で hello の検査が落ちることを確かめる。
     `model-choice.test.ts` に、`AI_PROVIDER` だけを不正にした制御された環境（5 つの名前を明示）で `mise run hello` と同じコマンドを
     子プロセスで走らせ、終了コード 1、標準エラーに固定の文と `AI_PROVIDER` の名前、出力のどこにも渡した値が無いこと、`provider:`・
     `reply:` の行と Ollama の案内が無いこと（モデルを呼んでいない）、5 秒以内に終わること、を書く（`{ timeout: 120_000 }`。7.7、
@@ -418,13 +421,13 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.4, DES-3.5, DES-3.7
     tests/unit/extract-task-script.test.ts tests/unit/model-choice.test.ts tests/unit/node-run-imports.test.ts` と gate が緑。終了までの
     時間を報告に書く（NFR の 5 秒）。
   - 継ぎ目: 3 時間を超えそうなら、`hello`（と 7.7）と `extract` の間で分ける。
-  _Boundary:_ `scripts/hello.ts`, `scripts/extract-task.ts`, `mise.toml`, `tests/unit/hello-task.test.ts`, `tests/unit/extract-task-script.test.ts`, `tests/unit/model-choice.test.ts`
+  _Boundary:_ `scripts/hello.ts`, `scripts/extract-task.ts`, `mise.toml`, `tests/unit/hello-task.test.ts`, `tests/unit/extract-task-script.test.ts`, `tests/unit/model-choice.test.ts`, `tests/unit/chat-contract.test.ts`
   _Depends:_ 4.2
   _Requirements:_ 3.3, 3.4, 3.5, 4.2, 4.4, 4.5, 4.6, 4.7, 7.7
   _Traces:_ REQ-003, REQ-004, REQ-007, DES-3.5, DES-3.7
   _Done when:_ `hello` と `extract` のタスクが `.env.local` を読むコマンドで、2 本のスクリプトがモデルを `chooseModel` から得て
   呼び出しより前に表示し、失敗の案内を `connectionHelp` から出し、不正な値の `hello` は終了コード 1 で固定の文を出し、値を出さず、
-  モデルを呼ばずに 5 秒以内に終わる
+  モデルを呼ばずに 5 秒以内に終わる。`chat-contract.test.ts` の hello の検査は段 6 の形だけを受け付ける
   _Prove:_ `.env.local` を読むコマンド → `hello` のタスクから `--env-file-if-exists=.env.local` を外すとタスクのコマンドの検査が赤;
   `chooseModel` から得る → `extract-task.ts` で `createOllamaModel()` を直接使うと import の検査が赤; 呼び出しより前に表示
   → `hello.ts` で `chooseModel` をモデルの呼び出しのあとへ動かすと順の検査が赤; `connectionHelp` から出す → `hello.ts` に
@@ -433,7 +436,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.4, DES-3.5, DES-3.7
   `ModelConfigError` の文に渡された `AI_PROVIDER` の値を一時的に足すと子プロセスの検査が赤（スクリプトは環境を読まないので、
   値に届く経路は `model.ts` の文だけ）;
   モデルを呼ばない → `null` のときも Ollama の既定のモデルで呼ぶと `reply:` か案内の行が出て赤; 5 秒以内 → `null` のときに
-  6 秒待つと時間の検査が赤
+  6 秒待つと時間の検査が赤; hello の検査は段 6 の形だけ → `helloModelProblems` に `stage2to5` の分岐を戻すと段 2〜5 の形を拒否する対照が赤
 - [ ] 4.4 `agent` を `chooseModel` に切り替え、`runAgentSession` の依存 `pullCommand` を `connectionHelp` に置き換える
   - 決定（plan C5、「Interfaces / Contracts」）: `AgentSessionDeps` は `pullCommand: string` の代わりに
     `connectionHelp: (statusCode: number | undefined) => readonly string[]` を持つ。`explainFailure` は返った行を `err` に出し、空なら
@@ -462,7 +465,8 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.4, DES-3.5, DES-3.7
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- タスク 4.1（波 3）: `scripts/hello.ts` は波 4（タスク 4.3）まで `ollama.ts` を使うので、hello の検査は移行のため段 2〜5 の形も受け付けた。分岐を消すのはタスク 4.3（境界に `chat-contract.test.ts` を足した。波 3 の ship で決定）。`chatRequestSchema` の `strict` を外す変異は、`structureError` が未知のキーを先に拒否するので生き残る（二重の防御）。
+- タスク 4.2（波 3）: `SelectedModel` はキーを列挙できるプロパティに持たないので、漏えいの検査はキーを列挙できるプロパティに持つ選択で非空虚にした。
 
 ---
 
