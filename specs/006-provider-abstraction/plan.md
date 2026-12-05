@@ -320,8 +320,9 @@ export function connectionHelp(selected: SelectedModel, statusCode: number | und
 | `extract` | `node --env-file-if-exists=.env.local --conditions=react-server scripts/extract-task.ts` |
 | `agent` | `node --env-file-if-exists=.env.local --conditions=react-server scripts/task-agent.ts` |
 
-説明（`description`）は「the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default)」の趣旨に変える。`dev` は変えない（Next.js が
-`.env.local` を読む）。
+説明（`description`）は「the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default)」の趣旨に変える。`dev` の `run` は変えない（Next.js が
+`.env.local` を読む）。`dev` の説明は、チャットのルートが `AI_PROVIDER` / `AI_MODEL` の選んだモデルを呼ぶこと（既定はローカルの Ollama）と、設定が
+不正なら起動時に止まることに合わせる（2026-12-05、ユーザーの判断。タスク 8.3 で反映）。
 
 ### 走査の規則（`tests/unit/model-contract.test.ts`）
 
