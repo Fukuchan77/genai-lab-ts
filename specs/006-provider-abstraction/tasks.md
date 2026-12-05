@@ -653,7 +653,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-009, DES-3.3, DES-3.5
   シェルの値が `.env.local` より優先され、`.env.local` があっても verify が緑であることが、結果のブロックで R-1 に記録されている
   _Prove:_ none（手動の確認。各項目は `manual-check.sh` の結果のブロックで確かめ、前提（Ollama の起動、`.env.local` の中身）を
   チェックファイルの最初の項目で確かめる）
-- [ ] 8.2 RED と変異の記録を research.md の R-2・R-3 にまとめ、生き残った変異を分ける
+- [x] 8.2 RED と変異の記録を research.md の R-2・R-3 にまとめ、生き残った変異を分ける
   - 決定（spec 7.10・7.11、規約「変異は波ごと」）: R-2 はタスクごとに、RED の失敗のメッセージ（1 行）と GREEN のコマンドを、
     Implementation Notes と `/sdd-ship` の報告から写す。R-3 はタスクごとの `_Prove:_` の変異の結果の表（タスク、主張、壊した箇所、
     赤になったテストと失敗のメッセージ）。`(from <id>)` の主張は、後のタスクで赤になったことを確かめた行にする。生き残った変異は
@@ -695,3 +695,4 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-009, DES-3.3, DES-3.5
 <!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
 
 - 8.1: `manual-check.sh` の 2 回目の実行（2026-12-05 19:42）を R-1 に写した（1 回目は手順の確認のためステップ 1 で `ABORT`）。(a)〜(d) は合格、(e) はキーなし。`.env.local` の値が `register` に届くこと（Risks の未確認の 1 点）はステップ 4 で閉じた。
+- 8.2: R-2 は HEAD `3d68c99` でファイルごとの件数を取り直した（35 files、1416 passed）。R-3 の生き残りは (1) 16 件、(2) 3 件（ADR-6 が 2 件、段 3 の plan の判定の表が 1 件）、(3) 0 件。`deferred to` のうち 5.1 → 8.3 だけが 8.3 の `_Prove:_` に残る。I 節の末尾に、版の選び直しが無いことと、実装で確かめた値（I-1、I-3、I-5、I-6、I-8、I-9）と、I-7 のシェルの側が 8.3 に残ることを追記した。

@@ -133,6 +133,35 @@ New feature（full）。新しい第三者依存（プロバイダのパッケ�
 - **Evidence**: `mise exec -- gitleaks stdin --redact --ignore-gitleaks-allow --verbose < scratchpad/gitleaks-probe.txt` と対照の出力。
   実装時は pre-commit の `gitleaks git --pre-commit --staged` と `mise run check:secrets` がテストのファイルを実際に検査する。
 
+### 実装で確かめた前提（2026-12-05、タスク 8.2）
+
+I-1〜I-9 の主張を、実装（波 1〜8、`pdca/do.md`）と並べた。版の選び直しは無く、前提が覆った主張も無い。確かめ直した値と、
+実装で新しく分かったことだけを書く。
+
+- **I-1**: タスク 1 は採用候補のとおり openai 4.0.128、anthropic 4.0.113、google 4.0.130 を `pnpm add --save-exact` で入れ、
+  3 つとも `@ai-sdk/provider-utils` 5.0.87 に揃った。`pnpm install --frozen-lockfile` は worktree と統合の木の両方で終了コード 0。
+- **I-3**: タスク 2.2 は `baseURL` に `PROVIDER_BASE_URLS` を渡し、子プロセスで `OPENAI_BASE_URL`・`ANTHROPIC_BASE_URL` を敵対的な値に
+  した要求が公式の origin に向かうことを確かめた（`baseURL` を渡さない変異で赤）。I-3 の「渡さなければパッケージが読む」は、この
+  変異の赤で実際に観測された。
+- **I-5**: 不正な値の `next dev` の開始から終了までは、タスク 3.2 の子プロセスのテストで 658〜743 ms（I-5 の実験の 0.5〜0.6 秒より
+  少し長い。テストが `next dev` のほかに探り役のプロセスを起動するため）。`.env.local` の値が `register` に届くことは、推論のまま
+  だったが、R-1 のステップ 4 で確かめた。実装で新しく分かったこと: 負荷の下では、プロセスグループに送ったシグナルのあと
+  `kill(-pgid, 0)` がグループを空と報告しても、親を失った孫プロセスが回収される前は `kill(pid, 0)` に答える（波 4 の統合、
+  2ac7cba で最大 2 秒待つように直した）。
+- **I-6**: タスク 3.2 の 7.6 のテストは、二重起動の文を見つけたら理由を示して失敗する（同じ worktree で 2 つ目の `next dev` を起動
+  する変異で確かめた）。
+- **I-8**: 不正な値の `hello` の子プロセスは 0.15〜0.20 秒で終わる（タスク 4.3）。`--env-file-if-exists` の 1 行は R-1 のステップ
+  1〜3 で毎回出た。
+- **I-9**: 2026-12-05 のタスク 8.2 の `mise run gate` で、`check:secrets`（`gitleaks git --redact --ignore-gitleaks-allow --verbose
+  --log-opts=HEAD`）の出力は「231 commits scanned.」と「no leaks found」だった。231 は HEAD `3d68c99` から辿れるコミットのうち
+  マージを除いた数（`git rev-list --count --no-merges 3d68c99` が 231、マージを含めると 301）。`changeme` を書いた段 6 のテストの
+  ファイルはこの履歴に含まれる。個々のコミットの pre-commit の出力は記録していない。最終の結果はタスク 8.3 の R-4 に書く。
+- **I-2、I-4**: タスク 2.1 の `model.test.ts` が同じ振る舞い（生成時に通信しない、`provider` と `modelId`、2.4・2.5 の issue の
+  組み合わせ、値が漏れない）を確かめていて、実装で変わったことは無い。
+- **I-7**: タスク 5.1 の `repo-policy.test.ts` は `webServer.env` の書き方（5 つの名前が空の文字列）を確かめる。学習者の値が実際に
+  打ち消されること（Playwright と `@next/env` の振る舞い）は、`.env.local` の側を R-1 のステップ 7（`AI_PROVIDER=bogus` のまま
+  `mise run verify` が緑）で確かめた。シェルの側は、タスク 8.3 の (b) と、その `_Prove:_`（`(from 5.1)`）で確かめる。
+
 ## Existing patterns to reuse
 
 | Pattern | Location | Why reuse |
@@ -313,3 +342,167 @@ New feature（full）。新しい第三者依存（プロバイダのパッケ�
 - Step 9: **PASS**: Clean up: rm .env.local ; then: ls -a | grep -c '^\.env\.local$'
   - Expected: The count is 0 (.env.local is gone).
 - **Result: PASS**
+
+### R-2 RED と GREEN（タスク 8.2、2026-12-05）
+
+各タスクの RED の失敗のメッセージ（7.10）は、`pdca/do.md` と tasks.md の Implementation Notes から写した（1 行に縮めた）。
+GREEN のコマンドの件数は、2026-12-05 に HEAD `3d68c99` で `pnpm exec vitest run` を走らせ直した値（35 files、1416 passed、
+0 failed）。後のタスクが同じファイルへ足した分だけ、当時の件数より多いことがある（括弧に当時の件数）。
+
+| タスク | RED の失敗のメッセージ | GREEN のコマンドと結果（いまの木） |
+|--------|------------------------|------------------------------------|
+| 1 パッケージ 3 つ | `model-contract.test.ts` 2 件: "provider packages missing from dependencies: expected [ '@ai-sdk/openai', …(2) ] to deeply equal []" と exact の検査 | `pnpm exec vitest run tests/unit/model-contract.test.ts tests/unit/repo-policy.test.ts` → 2 files、142 passed（88 + 54。当時 2 件）と `pnpm install --frozen-lockfile` 終了コード 0 |
+| 2.1 検証・設定エラー・生成 | export だけの `model.ts` に対して 56 件が assertion で失敗（"selectModel must throw a ModelConfigError"、"default conditions: status: expected +0 not to be +0"、"expected +0 to be 1"）。import の失敗は無い | `pnpm exec vitest run tests/unit/model.test.ts tests/unit/model-contract.test.ts tests/unit/chat-contract.test.ts tests/unit/extract-task-contract.test.ts` → 4 files、313 passed（60 + 88 + 150 + 15。当時 209） |
+| 2.2 公式の URL に固定 | 2 件: "the URL of the request (http://127.0.0.1:9/hostile/responses) must start with https://api.openai.com/v1/" と Anthropic の同じ形。(a) は RED の時点で緑で、変異 M1 で非空虚を示した | `pnpm exec vitest run tests/unit/model.test.ts` → 1 file、60 passed |
+| 2.3 環境の読み取りと生成の走査 | 対照の形を持たない fixture と仮の `scanSource` で "expected [] to deeply equal [ { …(3) } × 11 ]"（A）、"× 8"（B）、"× 7"（C） | `pnpm exec vitest run tests/unit/model-contract.test.ts` → 1 file、88 passed（当時 59。波 3 の ship が 2 件、5.2 が 27 件足した） |
+| 3.1 `checkModelEnvAtStartup` | export だけの骨組みで 22 件中 20 件が assertion で失敗（"err calls: expected \"vi.fn()\" to be called 1 times, but got 0 times"、"the error must be thrown again: expected false to be true"）。漏れの検査は空の出力で通ったので、呼び出し回数の前提を足して締めた | `pnpm exec vitest run tests/unit/model-startup.test.ts` → 1 file、32 passed（当時 22） |
+| 3.2 `register` から検査 | `src/instrumentation.ts` が無い状態で 1 件が soft assertion で失敗: (a) "exit code of next dev: expected +0 not to be +0"、(e) "next dev must end within 30000 ms (it was still running)"、(f) "GET / must never succeed before the end (statuses {\"200\":118}, 120 attempts)" | 同じ（32 passed。当時 31、波 4 の follow-up が 1 件足した）と `mise run e2e`（@smoke 2 passed） |
+| 4.1 チャットのルート | `chat-contract.test.ts` 149 件中 3 件: imports "[createOllamaModel …; handleChatRequest …] instead of [handleChatRequest …; selectModelFromEnv …]"、"expected [ '@/lib/ai/ollama' ] to deeply equal []"、本文 1 文の検査 | `pnpm exec vitest run tests/unit/chat-contract.test.ts tests/unit/chat-request.test.ts` → 2 files、213 passed（150 + 63。当時 149 + 63） |
+| 4.2 `chooseModel`・`connectionHelp` | export だけの仮の実装で 45 件中 27 件が assertion で失敗（"the standard output lines, in order: expected [] to deeply equal ['provider: …', …(1)]"、"expected [] to deeply equal ['Could not connect to openai.']"） | `pnpm exec vitest run tests/unit/model-choice.test.ts` → 1 file、49 passed（当時 45） |
+| 4.3 `hello`・`extract` | 4 ファイルで 25 件（chat-contract "does not import selectModelFromEnv from model.ts (and nothing from ollama.ts)"、task のコマンド "received 'node --conditions=react-server scripts/hello.ts'"、extract "chooseModel( must appear once"）。5 秒の検査は古いスクリプトでも 0.13 秒で終わるので RED にならず、6 秒待つ変異で非空虚を示した | `pnpm exec vitest run tests/unit/hello-task.test.ts tests/unit/extract-task-script.test.ts tests/unit/model-choice.test.ts tests/unit/chat-contract.test.ts` → 4 files、394 passed（93 + 102 + 49 + 150。当時と同じ） |
+| 4.4 `agent` | 9 件が assertion で失敗（"connectionHelp gets the status of the failure: expected [] to deeply equal [ undefined ]"、"one const selected = chooseModel({ … }): Target cannot be null or undefined."、task のコマンドの不一致） | `pnpm exec vitest run tests/unit/agent-session.test.ts tests/unit/agent-script.test.ts tests/unit/node-run-imports.test.ts` → 3 files、76 passed（54 + 17 + 5。当時と同じ） |
+| 5.1 E2E の Web サーバーの環境 | "webServer.env must set these names to an empty string: expected [ 'AI_PROVIDER', 'AI_MODEL', …(3) ] to deeply equal []" | `pnpm exec vitest run tests/unit/repo-policy.test.ts` → 1 file、54 passed と `mise run e2e`（@smoke 2 passed） |
+| 5.2 `.env.example` と入口の走査 | 古い `.env.example` に対して新しい検査が 3 つの問題で失敗（"names: expected exactly AI_MODEL, AI_PROVIDER, …, found … OLLAMA_BASE_URL …"、"OLLAMA_BASE_URL: the Ollama address is fixed in ollama.ts …"、"AI_MODEL: the description must point to src/lib/ai/model-allowlist.ts"）。走査 D と入口の import の検査は、前のタスクが仕事を済ませていたので最初から緑で、R-3 の M4〜M7 で非空虚を示した | `pnpm exec vitest run tests/unit/model-contract.test.ts` → 1 file、88 passed |
+| 6 段 6 の解説 | 見出しだけの `docs/stages/6-provider-abstraction.md` で `docs-structure.test.ts` 1 件: "6-provider-abstraction.md: names no tests/ path for its pass conditions: expected 0 to be greater than 0" | `pnpm exec vitest run tests/unit/docs-structure.test.ts` → 1 file、20 passed と `mise run check:model-ids`（0 findings） |
+| 7.1 `AGENTS.md`・`README.md` | 散文のタスクで、新しいテストを足さない。直す前の `grep` で `AGENTS.md` の 8 行が段 6 と食い違っていた（`createOllamaModel`、"planned (stage 6)"） | `mise run check:model-ids`（93 files、0 findings）と、`AGENTS.md` への allowlist の 7 つの値の `grep -F`（0 件、対照つき） |
+| 7.2 steering | 散文のタスクで、新しいテストを足さない。直す前の `grep` で `structure.md` の 13、35、36、60、83〜87 行と `tech.md` の 29、185 行が段 6 を予定のまま書いていた | allowlist の 7 つの値の `grep -F` で 2 つのファイルに 0 件（対照の `model-allowlist.ts` で 7 件） |
+| 8.1 手動の確認 | N/A（コードもテストも変えない）。前提の行（R-1 の Prerequisites 4/4）と、1 回目の実行の `ABORT` が、手順が前提を確かめることを示す | R-1 の結果のブロック（Result: PASS） |
+
+### R-3 非空虚（変異、タスク 8.2、2026-12-05）
+
+#### 方法
+
+- 変異は各タスクの波の中で、ワーカー（または `/sdd-impl`）が 1 件ずつ入れ、テストが赤になることを確かめて戻した（tasks.md
+  「変異は波ごと」）。この節は、その報告（`pdca/do.md`、tasks.md の Implementation Notes、`.sdd/reviews/006-provider-abstraction-*`）を
+  まとめたもので、8.2 では変異を入れ直していない。
+- 境界の外に入れた変異（走査の対象のソースなど）は、各タスクの報告で `git status` が境界の中だけであることを確かめている。
+- 下の表は、タスクの `_Prove:_` の主張ごとに 1 行。同じタスクの「足した変異」（`_Prove:_` に無いもの）は件数と代表だけを書き、
+  全件は `pdca/do.md` の各タスクの PROVE の行にある。
+
+#### 変異の結果
+
+| タスク | 主張 | 壊した箇所 | 赤になったテストと失敗のメッセージ |
+|--------|------|------------|------------------------------------|
+| 1 | 3 つを宣言する | `package.json` から `@ai-sdk/google` を外す | `model-contract.test.ts` の宣言の検査 2 件 |
+| 1 | exact の版 | `@ai-sdk/anthropic` を `^4.0.113` に | exact の検査と `repo-policy.test.ts`（1.2） |
+| 1 | ロックファイルと一致 | `pnpm-lock.yaml` を HEAD に戻す | `pnpm install --frozen-lockfile` 終了コード 1（"3 dependencies were added"） |
+| 1（統合） | 段 2 の依存の集合に 3 つを足しただけ | 統合の木で `@ai-sdk/google` を外す | `repo-policy.test.ts`（10.2）の完全一致の検査 |
+| 2.1 | 既定のプロバイダとモデル | 既定を `openai`、既定のモデルを最後の ID に | 既定の検査、anthropic の既定の検査 |
+| 2.1 | 空の文字列は未設定と同じ | `preprocess` を外す | `""` の検査 |
+| 2.1 | 2.1〜2.5 の判定 | trim と小文字化、allowlist の和、キーの検査を外す、プロバイダが不正でもモデルを検査、最初の issue だけ | 2.1、2.2、2.3、2.4、2.5 の各検査 |
+| 2.1 | キーを引数で渡す | `apiKey` を固定の値に | "expected [ 'fixed-key' ] to deeply equal [ 'changeme' ]" |
+| 2.1 | 選んだプロバイダのキーだけを読む | 3 つのキーを読む、5 つの名前を先に読む | 読んだ名前の検査 |
+| 2.1 | 構造化出力の設定 | `supportsStructuredOutputs` を外す | JSON schema の本文の検査 |
+| 2.1 | 生成で通信しない | `selectModel` で `fetch` | `UnmockedNetworkError` |
+| 2.1 | 値を漏らさない | メッセージに値、`cause`、列挙できないプロパティに値 | 漏れの検査 |
+| 2.1 | `CallFailedError` と別の型 | `ModelConfigError extends CallFailedError` | 2.7 の検査 |
+| 2.1 | `server-only`、モデル ID の文字列、スキーマ 1 つ | `import "server-only"` を外す、ID の文字列を書く、2 つ目の `z.object` | 契約の (1)、(2)、(3) |
+| 2.1（レビュー） | Ollama に検証した ID を渡す | `model.ts` で `createOllamaModel()`（引数なし） | `vi.mock("@/lib/ai/ollama", { spy: true })` の検査（初回は生き残り。下の (1)） |
+| 2.2 | 送り先は公式の URL | google に `PROVIDER_BASE_URLS.openai` | (a) |
+| 2.2 | `*_BASE_URL` を読まない | openai、anthropic で `baseURL` を渡さない | (b) の OpenAI、Anthropic |
+| 2.2（足した変異） | 公式の origin | 定数の google のホストを変える | 公式の origin の検査 |
+| 2.3 | 生成の走査 | `route.ts` に `createOpenAI(` | (4) が `route.ts:11` で赤 |
+| 2.3 | 環境の走査 | `scripts/hello.ts` に `process.env.HOME` | (5) |
+| 2.3 | 5 つの名前は `model.ts` だけ | `model.test.ts` に `const { AI_MODEL } = process.env` | (6) |
+| 2.3 | 分割代入を数える、オブジェクトのキーを数えない | 分割代入を外す、オブジェクトのキーを数える | fixture の検査 7 件、B の fixture の検査 |
+| 2.3 | `instrumentation.ts` は `NEXT_RUNTIME` だけ | deferred to 5.2 | 5.2 の M6 で赤（下の「タスクをまたぐ主張」） |
+| 2.3（足した変異） | 35 件、すべて赤 | 例: パーサーを常に `ts`、`.tsx` を `.ts`、fixture も走査、並べ替えを外す | 4 件は初回に生き残り、テストを締めて閉じた（下の (1)） |
+| 2.3（波 3 の ship） | `vi.mock()`・`vi.doMock()` の specifier も数える | `loadedModule` から `doMock` を外す、`model.test.ts` に `vi.mock("@ai-sdk/openai")` を足す | doMock の対照、リポジトリの走査が `tests/unit/model.test.ts:462 "@ai-sdk/openai"` で赤 |
+| 3.1 | 失敗を `err` に出す | `err` を呼ばない | "err calls: expected \"vi.fn()\" to be called 1 times, but got 0 times" |
+| 3.1 | 終了コード 1 | `exit(0)` | 終了コードの検査 |
+| 3.1 | ほかのエラーは投げ直す | ほかのエラーを飲み込む | "the error must be thrown again: expected false to be true" |
+| 3.1 | 成功では何も出さない | 成功で `err("ok")` | 成功の検査 |
+| 3.1 | `server-only` | `import "server-only"` を外す | 契約の検査 |
+| 3.1（足した変異） | 6 件、すべて赤 | `err` の前に `exit`、既定の `console.log`、既定の `select` を飛ばす、2 回選ぶ、スタックをメッセージに、`model.ts` の値の漏れ（一時） | それぞれの検査 |
+| 3.2 | 不正な値で終わる | `exit: () => {}` | (a)(e)(f) |
+| 3.2 | 固定の文を出す | `err: () => {}` | (b) |
+| 3.2 | 値を出さない | `err` に値 | (c) "not to contain 'zzz-provider-marker'" |
+| 3.2 | 二重起動を空振りにしない | 同じ worktree で 2 つ目の `next dev` | 二重起動の検査が名前を出して失敗 |
+| 3.2 | 30 秒以内 | 35 秒待つ | (e) |
+| 3.2 | 要求を受けない | `register` の 5 秒後に検査 | (f) だけ "{\"200\":22}, 23 attempts" |
+| 3.2 | Node.js のときだけ | `=== "edge"` | (a)(b)(e)(f) |
+| 3.2 | E2E が既定で起動する | 既定の `select` が常に投げる | `mise run e2e` "Process from config.webServer was not able to start" |
+| 3.2 | `NEXT_RUNTIME` だけ | deferred to 5.2 | 5.2 の M6 で赤 |
+| 3.2（補助） | 孫まで止める、探り役 | リーダーだけにシグナル、成功を `>= 600`、間隔 2 秒 | "the grandchild must be gone after stop"、探り役の検査 |
+| 3.2（波 4 の ship） | 探り役が先に動いている | 探り役が 3 秒遅れて始まる、`probing` の行を最初の試行の前に書く | (f) "statuses {\"200\":5}, 11 attempts"、"no probing line while the first attempt is open"（初回は生き残り。下の (1)） |
+| 4.1 | 本文は 1 文 | 渡す前に変数に入れる | 本文の検査 |
+| 4.1 | `ollama.ts` を読まない | `createOllamaModel` を import | import の検査 |
+| 4.1 | Ollama の定義は 1 か所 | ルートに Ollama のポートか `createOpenAICompatible(` | 唯一の定義の走査 |
+| 4.1 | 環境を読まない | `process.env` を引数に | 7.3 の検査 |
+| 4.1（足した変異） | strict | `chatRequestSchema` から strict を外す | 63/63 緑（生き残り。下の (2)）。構造の検査も外すと "expected 200 to be 400" |
+| 4.2 | 行の順 | 順を入れ替える | "the standard output lines, in order: …" |
+| 4.2 | 失敗を `err` に | `err` を呼ばない | 対応の検査 |
+| 4.2 | 設定エラーだけ `null` | すべてのエラーを `null` | 投げ直しの検査 |
+| 4.2 | 404 の案内 | pull の行を外す | 404 の行 |
+| 4.2 | クラウドに Ollama の案内を出さない | クラウドに Ollama の案内 | クラウドの行 |
+| 4.2 | キーの変数の名前 | `OPENAI_API_KEY` に固定 | 401/403 の行 |
+| 4.2 | 値を出さない | `JSON.stringify(selected)` を足す | 漏れの検査（初回は表の行だけで赤。下の (1)） |
+| 4.2（足した変異） | 3 件、すべて赤 | `instanceof` の代わりに名前、403 に案内なし、`provider:` を外す | それぞれの検査。`MODEL_ALLOWLIST.ollama[0]` の固定は生き残り（下の (2)） |
+| 4.3 | 2 つのタスクに `--env-file-if-exists` | `hello`・`extract` から外す | task のコマンドの検査 |
+| 4.3 | `chooseModel` から得る | どちらかで `createOllamaModel()`、`chooseModel` を呼び出しの後に | import と順の検査 |
+| 4.3 | 案内は `connectionHelp` | 固定の Ollama の案内に戻す | 案内の検査 |
+| 4.3 | 不正な値で終了コード 1 | `exitCode` を付けない、`err: () => {}` | 子プロセスの検査 |
+| 4.3 | 値を出さない | `model.ts` のメッセージに値（一時） | 漏れの検査 |
+| 4.3 | `null` でモデルを呼ばない | `null` でも呼ぶ | 子プロセスの検査 |
+| 4.3 | 5 秒以内 | 6 秒待つ | 時間の検査だけ |
+| 4.3 | 段 2〜5 の形を受けない（4.1 から移した） | `stage2to5` の分岐を戻す | 2 つの新しい対照 |
+| 4.4 | 7 つの `_Prove:_` | 案内を捨てる、空のとき何も出さない、`createOllamaModel` を import、`createOllamaModel()` でエージェント、固定の Ollama の選択を `connectionHelp` に、`null` でもエージェントを作る、終了コードなし、task の `--env-file-if-exists` なし | すべて赤（例: "the stop reason, then the lines of connectionHelp: expected [ 'Stopped: error', …(1) ] to deeply equal [ 'Stopped: error', …(2) ]"） |
+| 4.4（レビュー） | 検査がブロックに結び付く | Codex の 2 つの変異（`null` の分岐、`connectionHelp` の位置） | 括弧の対応で締めたあと赤（初回は生き残り。下の (1)） |
+| 5.1 | 5 つの名前を空の文字列 | `GOOGLE_GENERATIVE_AI_API_KEY` の行を外す | "expected [ 'GOOGLE_GENERATIVE_AI_API_KEY' ] to deeply equal []" |
+| 5.1 | テレメトリを止めたまま | `NEXT_TELEMETRY_DISABLED` を外す | テレメトリの検査 |
+| 5.1 | 学習者の悪い値でも既定で起動 | deferred to 8.3 | 8.3 の `_Prove:_` で確かめる（下の「タスクをまたぐ主張」） |
+| 5.2 | `.env.example` の 5 つの名前 | M1 `OLLAMA_BASE_URL=` を戻す、M2 `AI_PROVIDER=ollama`、M3 パスを外す | (7) "names: … OLLAMA_BASE_URL …"、"AI_PROVIDER: has a value"、"AI_MODEL: the description must point to …" |
+| 5.2 | 入口は `model.ts` から得る | M4 `scripts/hello.ts` に `createOllamaModel();`、M5 ルートが `@/lib/ai/ollama` を import、M5b `extract-task.ts` が `ollama.ts` を import | 走査 D が 61 行目、"ollamaLoads: [\"@/lib/ai/ollama\"]" |
+| 5.2 | `instrumentation.ts` は `NEXT_RUNTIME` だけ（from 2.3, from 3.2） | M6 `instrumentation.ts` に `process.env.AI_PROVIDER` | 走査 A・B と `instrumentation.ts` の対照 |
+| 5.2 | 走査 D は引数つきの呼び出しも数える | M7 引数なしの呼び出しだけ | fixture の検査と `model.ts` の対照 |
+| 5.2（レビュー） | 既定の書き方、名前だけの行 | M8〜M11（名前だけの `AI_PROVIDER`、"Empty means ollama" なし、"chosen provider" なし、"Empty means the default" なし） | それぞれの問題の行（初回は生き残り。下の (1)） |
+| 6 | 4 節の順 | 動かす / 改造する を入れ替える | "sections are out of order: expected [ +0, 2, 1, 3 ] to deeply equal [ +0, 1, 2, 3 ]" |
+| 6 | 合格条件のテストのパスが実在 | `model-startup.test.ts` を `.tx` に | "names tests/ paths that do not exist: expected [ 'tests/unit/model-startup.test.tx' ] to deeply equal []" |
+| 6 | モデル ID を書かない | 本文に `MODEL_ALLOWLIST.google` の値を 1 つ | `check:model-ids` "docs/stages/6-provider-abstraction.md:159:8: … (allowlist)" |
+| 6（足した変異） | 改造する の記述が正しい | `model.ts` の `AI_MODEL` の allowlist の検査の前に `false &&` | `model.test.ts` 8 件 |
+| 7.1 | `README.md` にモデル ID を書かない | `MODEL_ALLOWLIST.openai` の値を 1 つ足す | `check:model-ids` "README.md:131:14: … (allowlist)" |
+| 7.1 | `AGENTS.md` にモデル ID を書かない | none（`check:model-ids` は `AGENTS.md` を読まない） | 7 つの値の `grep -nF -f` で 0 件、対照つき |
+| 7.2 | 2 つの steering にモデル ID を書かない | none（`check:model-ids` は `.sdd/` を読まない） | 7 つの値の `grep -F` で 0 件、対照の `model-allowlist.ts` で 7 件 |
+| 6、7.1、7.2 | 散文が実物と一致 | none（散文） | 波 7 の ship のレビュー（`.sdd/reviews/006-provider-abstraction-ship-wave7-codex.md`）で 4 MEDIUM・3 LOW を直し、修正のレビューは APPROVE |
+| 8.1 | 手動の確認 | none | R-1 |
+
+#### タスクをまたぐ主張
+
+| 主張 | 先のタスク | 確かめたタスク | 結果 |
+|------|------------|----------------|------|
+| `instrumentation.ts` は `NEXT_RUNTIME` だけを読む | 2.3（deferred to 5.2）、3.2（deferred to 5.2） | 5.2 の M6 | 赤（走査 A・B と `instrumentation.ts` の対照） |
+| 段 2〜5 の `hello` の形を受けない（`stage2to5` の分岐を外す） | 4.1（波 3 の ship のユーザーの判断で 4.3 に移した） | 4.3 | 赤（分岐を戻すと 2 つの新しい対照が赤） |
+| 学習者の悪い値でも E2E の Web サーバーが既定で起動する | 5.1（deferred to 8.3） | 8.3 の `_Prove:_`（`(from 5.1)`） | **8.3 で確かめる（この時点では未）**。8.3 の完了条件に含まれる |
+
+#### 生き残った変異の分類
+
+- **(1) テストで閉じた: 16 件**
+  - 2.1: `model.ts` の `createOllamaModel()`（引数なし）。Codex の LOW。`vi.mock(..., { spy: true })` の検査で赤
+  - 2.3: パーサーを常に `ts`、`.tsx` を `.ts`、fixture も走査、並べ替えを外す（4 件）。検査を締めて赤
+  - 2.3（波 3 の ship）: `vi.mock("@ai-sdk/openai")` と `vi.doMock("@ai-sdk/google", …)` が数えられない（2 件）。ユーザーの判断で plan の
+    「走査の規則」を直し、2 つの対照を足して赤
+  - 4.2: `JSON.stringify(selected)` は、表の行（列挙できるプロパティにキーが無い。plan Data Model）でだけ赤だった。キーを列挙できる
+    プロパティに持つ選択で、漏れの検査そのものを赤にした
+  - 3.2（波 4 の ship）: 探り役が 3 秒遅れて始まる（Codex の MEDIUM）、`probing` の行を最初の試行の前に書く（修正のレビューの MEDIUM）
+    （2 件）。912b7a4・d8c20f3 で赤
+  - 4.4: Codex の 2 つの変異（`null` の分岐、`connectionHelp` の位置）（2 件）。括弧の対応で赤
+  - 5.2: M8〜M11（4 件）。Codex の LOW 2 つ。それぞれの問題の行で赤
+- **(2) 等価・二重の防御: 3 件**
+  - 2.1: `ollama.ts` が引数を無視する（いつも `OLLAMA_MODEL_ID`）。等価。ADR-6「`createOllamaModel(modelId: AllowedModelId<"ollama"> =
+    OLLAMA_MODEL_ID)`。`model.ts` は検証した ID を渡す」。`AllowedModelId<"ollama">` は Ollama の allowlist の値の型で、いまの allowlist は
+    Ollama の ID を 1 つだけ持つので、引数はいつも `OLLAMA_MODEL_ID` に等しい。ADR-6 の Consequences「allowlist に 2 件目が足されても
+    `AI_MODEL` が効く」のとおり、2 件目を足すときはこの変異が観測できるようになるので、そのとき検査を足す
+  - 4.2: `connectionHelp` の pull の行の ID を `MODEL_ALLOWLIST.ollama[0]` に固定する。等価。spec 2.2「`AI_MODEL` が空でなく、選んだ
+    プロバイダの allowlist のどれとも完全に一致しない場合、THEN THE モデル選択関数 SHALL … 設定エラーを投げる」により、選ばれた
+    Ollama の ID は allowlist の値で、いまの allowlist では 1 つだけ。2.1 の変異と同じく、Ollama の ID が 2 つ以上になると観測できる
+  - 4.1: `chatRequestSchema` から strict を外す。二重の防御。段 3 の plan「Interfaces / Contracts」の判定の表の段階 2〜4「キーが `id`・
+    `messages`・`trigger`・`messageId` だけか」… 「`unknown-key`」が、段階 5 のスキーマより先に未知のキーを拒否する。段 3 の
+    research.md P2b・P2c が同じ変異を「strict は二重の防御であり、単独では観測できない」と記録し、P2d（構造の検査も外す）は
+    "expected 200 to be 400" で赤。4.1 でも、構造の検査を外す M3b と、両方を外す M3c は赤
+- **(3) ユーザーに上げる: 0 件**
+
+RED の時点で空虚だった検査（変異の生き残りではない）: 2.2 の (a)（変異 M1 で赤）、3.1 の漏れの検査（呼び出し回数の前提を足した）、
+3.2 の (c)（(b) が同じ出力を見る）、4.3 の 5 秒の検査（6 秒の変異で赤）、5.2 の走査 D と入口の検査（M4〜M7 で赤）。
+
+変異ではない follow-up で、開いたまま残るもの（波 4 の ship）: `hello` の子プロセスのテストにネットワークの遮断が無い（LOW）、孫プロセスの
+片付けが「確かめてから止める」の順（LOW）。どちらも主張の非空虚には関わらない。
