@@ -509,22 +509,46 @@ describe("loopback-probe.mjs (ADR-9)", { timeout: 30_000 }, () => {
   });
 
   it("says once on standard error that it is probing, after its first attempt has ended", async () => {
-    const probe = startCommand(
-      [resolveTool("node"), PROBE_PATH, "probe", String(freeLoopbackPort()), "60"],
-      { stdin: "pipe" },
+    // A child server answers its first request only after 1.5 s and says when that request has arrived, so
+    // that the test can look while the first attempt is still open.
+    const server = startCommand([
+      resolveTool("node"),
+      "--input-type=module",
+      "--eval",
+      [
+        'import { createServer } from "node:http";',
+        "let first = true;",
+        "const server = createServer((_request, response) => {",
+        '  if (first) { first = false; console.log("got"); setTimeout(() => response.end("ok"), 1500); }',
+        '  else response.end("ok");',
+        "});",
+        'server.listen(0, "127.0.0.1", () => console.log(server.address().port));',
+      ].join("\n"),
+    ]);
+    const port = Number(
+      await waitFor("the port of the server", () => /^\d+\n/.exec(server.output().stdout)?.[0]),
     );
+    const probe = startCommand([resolveTool("node"), PROBE_PATH, "probe", String(port), "60"], {
+      stdin: "pipe",
+    });
+
+    await waitFor("the first request at the server", () =>
+      server.output().stdout.includes("got\n") ? true : undefined,
+    );
+    await sleep(200);
+    expect(probe.output().stderr, "no probing line while the first attempt is open").toBe("");
+
     await waitFor("the probing line", () =>
       probe.output().stderr.includes(PROBING_LINE) ? true : undefined,
     );
-    await sleep(600);
     probe.endInput();
     const result = await probe.finished;
 
     expect(result.stderr, "standard error holds the probing line once").toBe(PROBING_LINE);
     expect(
-      ProbeResult.parse(JSON.parse(result.stdout)).attempts,
-      "attempts",
-    ).toBeGreaterThanOrEqual(2);
+      ProbeResult.parse(JSON.parse(result.stdout)).successes,
+      "successes",
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it("refuses arguments that are not a port on its own host", async () => {
