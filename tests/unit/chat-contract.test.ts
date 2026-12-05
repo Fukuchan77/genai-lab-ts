@@ -140,8 +140,8 @@ function scannedFiles(): string[] {
 /**
  * Why `source` does not take its model from model.ts. The stage 6 form imports `selectModelFromEnv` from model.ts
  * and loads nothing from ollama.ts. The stage 2 to 5 form (`createOllamaModel` and `OLLAMA_MODEL_ID` from
- * ollama.ts, nothing from model.ts) is still allowed, because `scripts/hello.ts` changes in the later hello task
- * (006 task 4.3), which does not own this file.
+ * ollama.ts, nothing from model.ts) is allowed only until `scripts/hello.ts` changes: 006 task 4.3 owns this file
+ * as well and removes the `stage2to5` branch.
  */
 function helloModelProblems(source: string): string[] {
   return withSourceFile(source, (file) => {
