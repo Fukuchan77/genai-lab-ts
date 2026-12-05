@@ -22,15 +22,18 @@
 | [src/lib/ai/agent.ts](../../src/lib/ai/agent.ts) | この段の本体。ツール 3 つ、承認の規則、system 文、停止条件、2 つの結果の形、`createGuardedAgent` |
 | [src/lib/ai/task-store.ts](../../src/lib/ai/task-store.ts) | メモリ上のタスクの入れ物 `createTaskStore`。ID は `task-1`、`task-2` … の連番で、除いた ID は使い直さない。AI を import せず、ファイルにもネットワークにも時計にも触れない |
 | [scripts/agent-session.ts](../../scripts/agent-session.ts) | 承認の往復 `runAgentSession`。`start` → 承認待ちなら端末で尋ねる → `resume` を、停止の結果が出るまで繰り返す。尋ねる相手や出力先を引数で受け取るので、テストは偽物を渡せる |
-| [scripts/task-agent.ts](../../scripts/task-agent.ts) | `mise run agent` が動かす手動のスクリプト。依頼文と最初のタスクの定数、Ollama のモデル、端末、コンソールを `runAgentSession` につなぐだけ |
+| [scripts/task-agent.ts](../../scripts/task-agent.ts) | `mise run agent` が動かす手動のスクリプト。依頼文と最初のタスクの定数、`model.ts` から得たモデル（段 6）、端末、コンソールを `runAgentSession` につなぐだけ |
 
 ほかに、段 4 の `TASK_SCHEMA`（[src/lib/ai/extract-task.ts](../../src/lib/ai/extract-task.ts)）を `addTask` の入力スキーマに
 使い回し、段 2 の `toCallFailedError`（[src/lib/ai/basics.ts](../../src/lib/ai/basics.ts)）を失敗の 2 分類に使い回している。
-モデルを作るのは、段 3 から変わらず [src/lib/ai/ollama.ts](../../src/lib/ai/ollama.ts) だけである。
+モデルは、段 6 から [src/lib/ai/model.ts](../../src/lib/ai/model.ts) の `selectModelFromEnv()` から得る（`scripts/task-agent.ts` は、
+[scripts/model-choice.ts](../../scripts/model-choice.ts) の `chooseModel` を通す。[段 6 の解説](6-provider-abstraction.md)）。
+Ollama のモデルを作るのは、段 3 から変わらず [src/lib/ai/ollama.ts](../../src/lib/ai/ollama.ts) だけで、`model.ts` が呼ぶ。
 
 ```text
 scripts/task-agent.ts ── runAgentSession({ agent, request, ask, out, err, ... })        [agent-session.ts]
-  │  createGuardedAgent({ model: createOllamaModel(), store })                           [agent.ts]
+  │  selected = chooseModel(...)（model.ts の selectModelFromEnv() から。段 6）
+  │  createGuardedAgent({ model: selected.model, store })                                [agent.ts]
   ▼
 agent.start(request)
   │  abortSignal が発火済み ──▶ モデルを呼ばずに stopped（aborted）
@@ -283,7 +286,9 @@ SDK の `stoppedBy` は、`"stop-condition"` だけではどの条件で止ま�
 
 ## 動かす
 
-Ollama を使うので、API キーも課金も要らない。`mise run agent` は手で実行するもので、`verify`、Git フック、CI は実行しない。
+既定では Ollama を使うので、API キーも課金も要らない。モデルは `AI_PROVIDER` と `AI_MODEL` で選ばれ、何も書かなければ Ollama になる
+（切り替え方は[段 6 の解説](6-provider-abstraction.md)）。`mise run agent` は手で実行するもので、`verify`、Git フック、CI は
+実行しない。
 
 1. [Ollama](https://ollama.com/) を導入して起動する。アプリを開くか、`ollama serve` を実行する。段 2〜4 で済んでいれば
    省略してよい。
@@ -304,6 +309,7 @@ Approve addTask {"title":"Write the report","priority":"high","dueDate":null}? [
 モデルへ拒否が伝わる。続けて別の呼び出しが承認待ちになれば、次の問いが出る。問いは、`process.stdin.isTTY` が真のとき（端末で
 実行したとき）だけ出る。
 
+モデルを呼ぶ前に、標準出力に `provider: <プロバイダ>` と `model: <モデル ID>` の 2 行が出る（段 6 で加わった）。
 停止の結果が出ると、標準出力に次の形で表示される。
 
 ```text
@@ -340,9 +346,11 @@ R-1 では、小さなモデルが期待どおりに動かないこともわか�
 代わりに標準エラーに `Stopped: the run asked for approval more than <上限の回数> times, so it is not resumed again.` が出て、
 終了コード 1 で止まる。
 
-- Ollama が起動していない: `Could not connect to Ollama.` と、起動の方法、`ollama pull` のコマンドが表示される。SDK が再試行を
-  してから案内するので、数秒かかる（R-1 では 7 秒）。標準出力は `stopReason: error`、`steps: 0` になる。
-- モデルが未取得: `Ollama is running, but the model is not pulled yet. Pull it:` と `ollama pull` のコマンドが表示される。
+- Ollama が起動していない（プロバイダが `ollama` のとき）: `Could not connect to Ollama.` と、起動の方法、`ollama pull` のコマンドが
+  表示される。SDK が再試行をしてから案内するので、数秒かかる（R-1 では 7 秒）。標準出力は `stopReason: error`、`steps: 0` になる。
+  クラウドのプロバイダのときは、Ollama の案内は出ない（[段 6 の解説](6-provider-abstraction.md)）。
+- モデルが未取得（プロバイダが `ollama` のとき）: `Ollama is running, but the model is not pulled yet. Pull it:` と `ollama pull` の
+  コマンドが表示される。
 - そのほかの失敗: `The model call failed: <理由> after <試行回数> attempt(s).` が表示される。
 
 `node scripts/task-agent.ts` と直接実行してはいけない。`task-agent.ts` が `agent.ts` を通して `server-only` を読み込み、Node の
@@ -392,7 +400,7 @@ R-1 では、小さなモデルが期待どおりに動かないこともわか�
 [scripts/task-agent.ts](../../scripts/task-agent.ts) の `createGuardedAgent` の呼び出しに、上限を足す。
 
 ```ts
-const agent = createGuardedAgent({ model: createOllamaModel(), store, limits: { maxSteps: 2 } });
+const agent = createGuardedAgent({ model: selected.model, store, limits: { maxSteps: 2 } });
 ```
 
 1. `mise run typecheck` を実行する。通る。`limits` は決められた引数の 1 つである。
@@ -415,7 +423,7 @@ const agent = createGuardedAgent({ model: createOllamaModel(), store, limits: { 
    ```
 
 4. 値を `21` にして実行する。天井（20）を超えるので、`createGuardedAgent` が `AgentConfigError: maxSteps must be an integer from 1 to 20`
-   を投げ、Ollama に接続する前にスクリプトが終わる。設定エラーは、停止の結果ではなく例外で、値を文に含めない。
+   を投げ、モデルを呼ぶ前にスクリプトが終わる。設定エラーは、停止の結果ではなく例外で、値を文に含めない。
 5. 同じ振る舞いを、モデルの出来に左右されずに確かめるには、モックのテストを読む。
    `pnpm exec vitest run tests/unit/agent-stop.test.ts -t "stops after maxSteps requests while the model still calls tools"` は、
    毎回 `listTasks` を呼ぶモックと `maxSteps: 3` で、生成要求が 3 回、`stopReason` が `step-limit`、`steps` が 3 になることを
@@ -438,7 +446,7 @@ const agent = createGuardedAgent({ model: createOllamaModel(), store, limits: { 
 | `new ToolLoopAgent`・`eval(`・`new Function` の走査 | [tests/unit/agent-scans.test.ts](../../tests/unit/agent-scans.test.ts) | `pnpm exec vitest run tests/unit/agent-scans.test.ts` | fixture（`tests/fixtures/agent-scans/uses-forbidden-agent-code.txt`）に、コードとコメントの両方で書かれた 3 つの語が、パスと行番号つきで見つかる。単語の境界の対照（`evaluate(` など）は見つからない。例外（`agent.ts` の `new ToolLoopAgent` 1 件、走査テスト自身、`tests/fixtures/`）を除く `src`・`scripts`・`tests` には 1 件も無い |
 | タスクのストア | [tests/unit/task-store.test.ts](../../tests/unit/task-store.test.ts) | `pnpm exec vitest run tests/unit/task-store.test.ts` | 連番の ID、除いた ID を使い直さない、同じ操作列で同じ ID、`list()` の写しを変えてもストアが変わらない |
 | 承認の往復と表示 | [tests/unit/agent-session.test.ts](../../tests/unit/agent-session.test.ts) | `pnpm exec vitest run tests/unit/agent-session.test.ts` | `y` / `yes` だけが承認、端末でないときの全件拒否、Ctrl-D は拒否、往復の上限、終了コード、接続できないときの案内、答えが表示に出ない。ツール引数の値は、承認の問いと最後のタスクの一覧だけに出て、停止とエラーの表示には出ない。偽のエージェントと偽の端末で動かす |
-| スクリプトと mise タスクの形 | [tests/unit/agent-script.test.ts](../../tests/unit/agent-script.test.ts) | `pnpm exec vitest run tests/unit/agent-script.test.ts` | スクリプトを読むだけで実行せず、依頼文が定数で、モデルを `createOllamaModel()` から得て、環境変数を読まないこと。`agent` が 1 つのコマンドで、`verify`・Git フック・CI から呼ばれない |
+| スクリプトと mise タスクの形 | [tests/unit/agent-script.test.ts](../../tests/unit/agent-script.test.ts) | `pnpm exec vitest run tests/unit/agent-script.test.ts` | スクリプトを読むだけで実行せず、依頼文が定数で、モデルを `chooseModel`（`model.ts` から得る。段 6）から得て、モデルを呼ぶ前に設定が不正なら終了コード 1 で終わり、環境変数を読まないこと。`agent` が 1 つのコマンドで、`verify`・Git フック・CI から呼ばれない |
 
 承認の要否が履歴の中身で変わらないことは、実装の規則である（`TOOL_APPROVAL` は履歴を読まない）。上の表のテストが直接の対照に
 しているのは、渡された余分な設定、依頼文、ツールの入力までで、履歴の中身を変えた対照ではない。
@@ -460,7 +468,7 @@ mise run typecheck  # 型検査（型エラーになるはずの書き方を確�
 mise run verify     # lint、型、モデル ID、秘密値、単体テスト、E2E smoke を順に実行
 ```
 
-段 5 は E2E を足さない。`mise run agent` 自体は Ollama が要るため、自動テストを持たない。上の「動かす」で自分で確かめる。
+段 5 は E2E を足さない。`mise run agent` の実モデルの呼び出し（既定は Ollama）は、自動テストを持たない。上の「動かす」で自分で確かめる。
 
 ## この段で扱わないこと
 

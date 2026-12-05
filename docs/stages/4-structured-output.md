@@ -20,11 +20,12 @@
 | --- | --- |
 | [src/lib/ai/extract-task.ts](../../src/lib/ai/extract-task.ts) | この段の本体。抽出スキーマ `TASK_SCHEMA`、抽出関数 `extractTask`、2 つのエラー `ExtractFailedError` と `ExtractConfigError` |
 | [scripts/extract-task.ts](../../scripts/extract-task.ts) | `mise run extract` が動かす手動のスクリプト。固定の 1 文を読ませ、タスクと usage を表示する |
-| [src/lib/ai/ollama.ts](../../src/lib/ai/ollama.ts) | Ollama のモデルを作る `createOllamaModel`。段 4 で `supportsStructuredOutputs: true` が加わった |
+| [src/lib/ai/ollama.ts](../../src/lib/ai/ollama.ts) | Ollama のモデルを作る `createOllamaModel`。段 4 で `supportsStructuredOutputs: true` が加わった。段 6 からは、`model.ts` が呼ぶ |
 | [src/lib/ai/basics.ts](../../src/lib/ai/basics.ts) | 段 2 のもの。`ModelObject`、`CallUsage`、`DEFAULT_MAX_RETRIES`、呼び出しの失敗を包む `toCallFailedError` を、`extractTask` が再利用する |
 
 ```text
-scripts/extract-task.ts ── extractTask(createOllamaModel(), { text, referenceDate, maxRetries })   [extract-task.ts]
+scripts/extract-task.ts ── extractTask(selected.model, { text, referenceDate, maxRetries })   [extract-task.ts]
+  │  selected = chooseModel(...)（model.ts の selectModelFromEnv() からモデルを得る。段 6）
   │  validate(config) ── 不正 ──▶ ExtractConfigError（モデルを呼ばない）
   ▼
 generateText({ model, instructions: systemText(referenceDate), prompt: text,
@@ -178,7 +179,9 @@ API を使うと、卒業先と異なる書き方を教えることになるか�
 
 ## 動かす
 
-Ollama を使うので、API キーも課金も要らない。`mise run extract` は手で実行するもので、`verify`、Git フック、CI は実行しない。
+既定では Ollama を使うので、API キーも課金も要らない。モデルは `AI_PROVIDER` と `AI_MODEL` で選ばれ、何も書かなければ Ollama になる
+（切り替え方は[段 6 の解説](6-provider-abstraction.md)）。`mise run extract` は手で実行するもので、`verify`、Git フック、CI は
+実行しない。
 
 1. [Ollama](https://ollama.com/) を導入して起動する。アプリを開くか、`ollama serve` を実行する。段 2・3 で済んでいれば
    省略してよい。
@@ -188,9 +191,11 @@ Ollama を使うので、API キーも課金も要らない。`mise run extract`
 3. `mise run extract` を実行する。
 
 `scripts/extract-task.ts` は、固定の 1 文（`TEXT`）と今日の日付を `extractTask` に渡し、結果を表示する。成功すると、
-次の 6 行が表示されて終了コード 0 で終わる。タスクの 3 項目と usage の順である。
+次の 7 行が表示されて終了コード 0 で終わる。モデルを呼ぶ前の 2 行（段 6 で `provider:` の行が加わった）、タスクの 3 項目、usage の
+順である。
 
 ```text
+provider: ollama
 model: <allowlist のモデル ID>
 title: Send quote to client by Friday
 priority: high
@@ -200,7 +205,7 @@ outputTokens: 35
 ```
 
 これは手動の確認（[research.md の R-1](../../specs/004-structured-output/research.md)）で得た出力の例で、`model:` の行は
-allowlist のモデル ID である。期限がない文のときは、`dueDate: none` と表示される。モデルがトークン数を報告しなかった
+allowlist のモデル ID である（`provider:` の行は、段 6 のあとの実行で加わる行で、R-1 の時点にはなかった）。期限がない文のときは、`dueDate: none` と表示される。モデルがトークン数を報告しなかった
 ときは、数ではなく `unknown` と表示される。
 
 この例には、読み取るべき点がある。R-1 を実行した 2026-11-29 は日曜日で、基準日はその日だった。「by Friday」を基準日から
@@ -209,9 +214,11 @@ allowlist のモデル ID である。期限がない文のときは、`dueDate:
 
 失敗したときは、標準エラーに理由を表示して、終了コード 1 で止まる。応答の中身、送った 1 文、エラーオブジェクトは表示しない。
 
-- Ollama が起動していない: `Could not connect to Ollama.` と、起動の方法、`ollama pull` のコマンドが表示される。
-  SDK が再試行を 2 回してから案内するので、数秒かかる（R-1 では 6 秒）。
-- モデルが未取得: `Ollama is running, but the model is not pulled yet. Pull it:` と `ollama pull` のコマンドが表示される。
+- Ollama が起動していない（プロバイダが `ollama` のとき）: `Could not connect to Ollama.` と、起動の方法、`ollama pull` の
+  コマンドが表示される。SDK が再試行を 2 回してから案内するので、数秒かかる（R-1 では 6 秒）。クラウドのプロバイダのときは、
+  Ollama の案内は出ない（[段 6 の解説](6-provider-abstraction.md)）。
+- モデルが未取得（プロバイダが `ollama` のとき）: `Ollama is running, but the model is not pulled yet. Pull it:` と `ollama pull` の
+  コマンドが表示される。
 - 応答がタスクでない: `The reply was not a task: schema-mismatch (priority)` のように、理由と、合わなかった項目の
   名前だけが表示される。読めない応答なら `The reply was not a task: unparsable` になる。実モデルが違反の応答を返すかどうかは、
   モデルと文による。R-1 の実行では起きなかった。起きたときの挙動は、モックのテストが確かめる。
@@ -318,7 +325,7 @@ it("shows the raw reply", async () => {
 | スキーマ違反が例外になる | [tests/unit/extract-task.test.ts](../../tests/unit/extract-task.test.ts) | `pnpm exec vitest run tests/unit/extract-task.test.ts` | キーの欠落、`priority` の大文字、余分な項目、空白だけの `title`、実在しない日付、JSON でない応答が `ExtractFailedError`（`reason` と `violations` つき）になる。違反では再試行しない。エラーに自由文・system 文・生の応答が出ない。不正な設定はモデルを呼ばずに `ExtractConfigError` になる。呼び出しの失敗は `CallFailedError` になる |
 | 禁止 API の使用が走査で失敗する | [tests/unit/forbidden-apis.test.ts](../../tests/unit/forbidden-apis.test.ts) | `pnpm exec vitest run tests/unit/forbidden-apis.test.ts` | fixture（`tests/fixtures/forbidden-apis/uses-forbidden-api.txt`）に、コードとコメントの両方で書かれた 2 つの名前が、パスと行番号つきで見つかる。`src`・`scripts`・`tests` には 1 件も無い。走査が `src`・`scripts`・`tests` の実在のファイルを読んでいる |
 | 型・読み込み・使い方の契約 | [tests/unit/extract-task-contract.test.ts](../../tests/unit/extract-task-contract.test.ts) | `pnpm exec vitest run tests/unit/extract-task-contract.test.ts` | 余分な設定項目と文字列のモデル ID が型エラーになる。`server-only` を読む。`Task` が `TASK_SCHEMA` から導かれる。`Output.object({ schema: TASK_SCHEMA })` を使う。Ollama のモデルが `supportsStructuredOutputs` を持つ |
-| スクリプトと mise タスクの形 | [tests/unit/extract-task-script.test.ts](../../tests/unit/extract-task-script.test.ts) | `pnpm exec vitest run tests/unit/extract-task-script.test.ts` | スクリプトを読むだけで実行せず、1 文と基準日を渡していること、失敗の案内、自由文や生の応答を出力しないことを見る。`extract` が `verify`・Git フック・CI から呼ばれない |
+| スクリプトと mise タスクの形 | [tests/unit/extract-task-script.test.ts](../../tests/unit/extract-task-script.test.ts) | `pnpm exec vitest run tests/unit/extract-task-script.test.ts` | スクリプトを読むだけで実行せず、1 文と基準日を渡していること、モデルを `chooseModel`（`model.ts` から得る。段 6）から得ること、失敗の案内、自由文や生の応答を出力しないことを見る。`extract` が `verify`・Git フック・CI から呼ばれない |
 
 走査の対照は、`tests/fixtures/forbidden-apis/` の fixture である。fixture は、Biome と `tsc` の対象にならない拡張子
 （`.txt`）で置かれ、2 つの名前をコードにもコメントにも書いている。同じ走査関数を fixture に向けて、見つかる行を確かめる。
@@ -334,7 +341,7 @@ mise run test       # 単体テスト
 mise run verify     # lint、型、モデル ID、秘密値、単体テスト、E2E smoke を順に実行
 ```
 
-段 4 は E2E を足さない。`mise run extract` 自体は Ollama が要るため、自動テストを持たない。上の「動かす」で自分で確かめる。
+段 4 は E2E を足さない。`mise run extract` の実モデルの呼び出し（既定は Ollama）は、自動テストを持たない。上の「動かす」で自分で確かめる。
 
 ## この段で扱わないこと
 
