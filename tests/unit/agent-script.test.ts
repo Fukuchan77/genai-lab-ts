@@ -19,7 +19,8 @@ const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 const SCRIPT_PATH = "scripts/task-agent.ts";
 const SESSION_PATH = "scripts/agent-session.ts";
 const THIS_FILE = "agent-script.test.ts";
-const AGENT_COMMAND = "node --conditions=react-server scripts/task-agent.ts";
+const AGENT_COMMAND =
+  "node --env-file-if-exists=.env.local --conditions=react-server scripts/task-agent.ts";
 /** Every model ID of the allowlist. The script must not write any of them. */
 const ALLOWED_IDS: readonly string[] = Object.values(MODEL_ALLOWLIST).flatMap((ids) => [...ids]);
 
@@ -45,6 +46,19 @@ function namedImports(text: string): Map<string, string[]> {
     imports.set(module, [...(imports.get(module) ?? []), ...names]);
   }
   return imports;
+}
+
+/** The text from the first `{` at or after `from` to its matching `}`, with its start, or undefined. */
+function blockFrom(text: string, from: number): { start: number; text: string } | undefined {
+  const open = text.indexOf("{", from);
+  if (from < 0 || open < 0) return undefined;
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    if (text[index] === "{") depth += 1;
+    if (text[index] === "}") depth -= 1;
+    if (depth === 0) return { start: open, text: text.slice(open, index + 1) };
+  }
+  return undefined;
 }
 
 interface MiseTask {
@@ -159,12 +173,23 @@ describe("scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8)", { timeout: 
     expect(text).toMatch(/createTaskStore\(\s*INITIAL_TASKS\s*\)/);
   });
 
-  it("takes the model from createOllamaModel() and writes no model ID or address (9.6)", () => {
+  it("takes the model from chooseModel before the agent is built, and writes no model ID or address (9.6; spec 006, 4.2, 4.5)", () => {
     const text = code();
     expect(
-      text.match(/\bcreateOllamaModel\(\)/g),
-      "createOllamaModel() must be called once",
+      text.match(
+        /^const selected = chooseModel\(\{\s*select:\s*selectModelFromEnv,\s*out:\s*console\.log,\s*err:\s*console\.error\s*\}\);$/gm,
+      ),
+      "one const selected = chooseModel({ select: selectModelFromEnv, out: console.log, err: console.error })",
     ).toHaveLength(1);
+    expect(text, "the agent gets the chosen model").toMatch(
+      /\bcreateGuardedAgent\(\{\s*model:\s*selected\.model,\s*store\s*\}\)/,
+    );
+    expect(
+      text.indexOf("chooseModel("),
+      "chooseModel( comes before createGuardedAgent(",
+    ).toBeLessThan(text.indexOf("createGuardedAgent("));
+    // The model and its connection come from model.ts only (spec 006, 4.3): nothing of ollama.ts is left.
+    expect(text, "no word of Ollama in the code").not.toMatch(/ollama/i);
     // The port is left out on purpose: chat-contract.test.ts (7.2) already fails any file under tests/ that
     // writes it, and this list must not repeat the literal there.
     for (const literal of ["localhost", "127.0.0.1", "createOpenAICompatible", ...ALLOWED_IDS]) {
@@ -172,10 +197,32 @@ describe("scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8)", { timeout: 
     }
   });
 
-  it("imports the model, the store, the agent, the terminal and the session by name (9.6)", () => {
+  it("builds no agent and sets exit code 1 when chooseModel gives null (spec 006, 3.4)", () => {
+    const text = code();
+    const branch = /^if \(selected === null\) \{\s*process\.exitCode = 1;\s*\} else \{$/m.exec(
+      text,
+    );
+    expect(branch, "if (selected === null) { process.exitCode = 1; } else {").not.toBeNull();
+    // The `else` block, matched brace by brace: the three calls are inside it and nowhere else, so no path
+    // with `null` reaches them.
+    const elseBlock = blockFrom(text, (branch?.index ?? -1) + (branch?.[0].length ?? 0) - 1);
+    expect(elseBlock, "the block for a model must be found").toBeDefined();
+    const outside =
+      text.slice(0, elseBlock?.start ?? 0) +
+      text.slice((elseBlock?.start ?? 0) + (elseBlock?.text.length ?? 0));
+    for (const call of ["createGuardedAgent(", "runAgentSession(", "createInterface("]) {
+      expect(elseBlock?.text, `${call} in the block for a model`).toContain(call);
+      expect(outside, `${call} outside the block for a model`).not.toContain(call);
+    }
+  });
+
+  it("imports the model choice, the store, the agent, the terminal and the session by name (9.6; spec 006, 4.2)", () => {
     const imports = namedImports(readText(SCRIPT_PATH));
-    expect(imports.get("../src/lib/ai/ollama.ts")).toEqual(
-      expect.arrayContaining(["createOllamaModel", "OLLAMA_MODEL_ID"]),
+    expect(imports.get("../src/lib/ai/model.ts")).toEqual(
+      expect.arrayContaining(["selectModelFromEnv"]),
+    );
+    expect(imports.get("./model-choice.ts")).toEqual(
+      expect.arrayContaining(["chooseModel", "connectionHelp"]),
     );
     expect(imports.get("../src/lib/ai/agent.ts")).toEqual(
       expect.arrayContaining(["createGuardedAgent"]),
@@ -187,6 +234,9 @@ describe("scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8)", { timeout: 
       expect.arrayContaining(["createInterface"]),
     );
     expect(imports.get("./agent-session.ts")).toEqual(expect.arrayContaining(["runAgentSession"]));
+    expect([...imports.keys()], "ollama.ts is not imported").not.toContain(
+      "../src/lib/ai/ollama.ts",
+    );
   });
 
   it("builds the agent once and runs runAgentSession once, its exit code to process.exitCode (9.5)", () => {
@@ -209,13 +259,20 @@ describe("scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8)", { timeout: 
     expect(text).toMatch(/\bcreateGuardedAgent\(\{[^}]*,\s*store\s*\}\)/);
   });
 
-  it("wires the terminal, the console and the pull command as the plan says (9.3, 9.4, 9.7)", () => {
+  it("wires the terminal, the console and the help of the chosen provider as the plan says (9.3, 9.4, 9.7; spec 006, 4.6, 4.7)", () => {
     const text = code();
     expect(text).toMatch(/\binteractive:\s*process\.stdin\.isTTY === true\b/);
     expect(text).toMatch(/\bterminal\.question\(/);
     expect(text).toMatch(/\bconsole\.log\(/);
     expect(text).toMatch(/\bconsole\.error\(/);
-    expect(text).toMatch(/\bpullCommand:\s*`ollama pull \$\{OLLAMA_MODEL_ID\}`/);
+    // The property is checked inside the object that runAgentSession gets, not anywhere in the file.
+    const session = blockFrom(text, text.indexOf("runAgentSession("));
+    expect(session, "the runAgentSession({ ... }) object must be found").toBeDefined();
+    expect(session?.text).toMatch(
+      /^\s*connectionHelp:\s*\(statusCode\)\s*=>\s*connectionHelp\(selected,\s*statusCode\),$/m,
+    );
+    expect(text.match(/\bconnectionHelp\(/g), "connectionHelp( is called once").toHaveLength(1);
+    expect(text).not.toContain("pullCommand");
     expect(text).toMatch(/\bterminal\.close\(\)/);
   });
 
@@ -249,7 +306,7 @@ describe("scripts/agent-session.ts loads nothing at run time (ADR-10)", { timeou
 
 // Child processes run mise and git (spec 001 convention).
 describe("the agent task and the script's wiring (9.9, 9.10)", { timeout: 120_000 }, () => {
-  it("runs one command, `node --conditions=react-server scripts/task-agent.ts` (9.9)", () => {
+  it("runs one command that reads .env.local, `node --env-file-if-exists=.env.local --conditions=react-server scripts/task-agent.ts` (9.9; spec 006, 4.4)", () => {
     const task = readMiseTasks().get("agent");
     expect(task, "mise.toml must define [tasks.agent]").toBeDefined();
     expect(task?.run).toEqual([AGENT_COMMAND]);

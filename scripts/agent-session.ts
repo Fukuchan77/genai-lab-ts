@@ -48,8 +48,12 @@ export interface AgentSessionDeps {
   readonly out: (line: string) => void;
   /** One line of the standard error. */
   readonly err: (line: string) => void;
-  /** The command that pulls the model, such as `ollama pull <id>`. Built by the caller from the allowlisted ID. */
-  readonly pullCommand: string;
+  /**
+   * The lines that help after a failed model call with this HTTP status (`undefined`: no response), for the
+   * provider that was chosen; none when there is nothing to say. The caller binds it to the chosen model with
+   * `connectionHelp` of `model-choice.ts` (spec 006, 4.6, 4.7).
+   */
+  readonly connectionHelp: (statusCode: number | undefined) => readonly string[];
 }
 
 /**
@@ -101,17 +105,14 @@ async function decide(
   return Object.fromEntries(decisions);
 }
 
-/** How to recover from a failed model call. Only the reason, the attempts and the fixed commands are printed (9.7, 9.8). */
+/**
+ * How to recover from a failed model call: the lines of `connectionHelp` for its status, or else the reason and
+ * the attempts. Nothing else of the failure is printed (9.7, 9.8; spec 006, 4.6, 4.7).
+ */
 function explainFailure(deps: AgentSessionDeps, failure: AgentFailure): void {
-  if (failure.statusCode === undefined) {
-    deps.err("Could not connect to Ollama.");
-    deps.err("Start it (open the Ollama app, or run `ollama serve`), then pull the model:");
-    deps.err(`  ${deps.pullCommand}`);
-    return;
-  }
-  if (failure.statusCode === 404) {
-    deps.err("Ollama is running, but the model is not pulled yet. Pull it:");
-    deps.err(`  ${deps.pullCommand}`);
+  const help = deps.connectionHelp(failure.statusCode);
+  if (help.length > 0) {
+    for (const line of help) deps.err(line);
     return;
   }
   deps.err(`The model call failed: ${failure.reason} after ${failure.attempts} attempt(s).`);
