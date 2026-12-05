@@ -78,16 +78,17 @@ run = [
 ]
 
 [tasks.hello]
-description = "Call the local Ollama model once and print the reply and token usage (needs Ollama; not part of verify)"
+description = "Call the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default) once and print the reply and token usage (not part of verify)"
 # Manual only: verify, security, the git hooks and CI never run it (spec 002, 5.9). The react-server
-# condition lets `server-only` load outside Next.js (research.md I-9).
-run = "node --conditions=react-server scripts/hello.ts"
+# condition lets `server-only` load outside Next.js (research.md I-9). `--env-file-if-exists` reads `.env.local`
+# and keeps a value that the shell already sets (spec 006, 4.4, ADR-7); Node prints one line when the file is missing.
+run = "node --env-file-if-exists=.env.local --conditions=react-server scripts/hello.ts"
 
 [tasks.extract]
-description = "Extract one task from a fixed sentence with the local Ollama model and print it (needs Ollama; not part of verify)"
+description = "Extract one task from a fixed sentence with the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default) and print it (not part of verify)"
 # Manual only: verify, security, the git hooks and CI never run it (spec 004, 6.9). The react-server
-# condition lets `server-only` load outside Next.js, as for `hello`.
-run = "node --conditions=react-server scripts/extract-task.ts"
+# condition lets `server-only` load outside Next.js, and `.env.local` is read as for `hello` (spec 006, 4.4, ADR-7).
+run = "node --env-file-if-exists=.env.local --conditions=react-server scripts/extract-task.ts"
 
 [tasks.agent]
 description = "Let the local Ollama model work on an in-memory task list, asking y/n before each write (needs Ollama; not part of verify)"

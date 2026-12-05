@@ -11,7 +11,9 @@ import {
   isIdentifier,
   isNumericLiteral,
   isObjectBindingPattern,
+  isObjectLiteralExpression,
   isPropertyAccessExpression,
+  isPropertyAssignment,
   isStringLiteral,
   isTypeOfExpression,
   isVariableDeclaration,
@@ -23,17 +25,69 @@ import { afterAll, describe, expect, it } from "vitest";
 import { expectGateSuccess, resolveTool, runCommand, taskRun } from "./helpers/sandbox";
 
 /**
- * Static checks of the `hello` task and `scripts/hello.ts` (spec 002, 5.3, 5.7, 5.8, 5.9). The script is
- * only read as text: it is never imported or run here, because it needs a local Ollama (6.8). Its
- * behavior is measured by hand and recorded in research.md R-5.
+ * Static checks of the `hello` task and `scripts/hello.ts` (spec 002, 5.3, 5.7, 5.8, 5.9; spec 006, 3.3, 4.2,
+ * 4.4 to 4.7). The script is only read as text or as a syntax tree: it is never imported or run here, because a
+ * call needs a model (6.8). What it does with an invalid setting is run as a child process in
+ * `model-choice.test.ts` (7.7), and its behavior with a model is measured by hand (research.md R-5).
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
-const HELLO_COMMAND = "node --conditions=react-server scripts/hello.ts";
+const HELLO_COMMAND =
+  "node --env-file-if-exists=.env.local --conditions=react-server scripts/hello.ts";
 const SETTINGS = ["system", "prompt", "temperature", "maxOutputTokens", "maxRetries"] as const;
 
 function readText(path: string): string {
   return readFileSync(join(REPO_ROOT, path), "utf8");
+}
+
+/** The source without comments, so that a word in a comment cannot satisfy or break a check. */
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+}
+
+/** The text from the first `{` at or after `marker` to its matching `}`, or undefined when there is none. */
+function blockAfter(text: string, marker: string): string | undefined {
+  const start = text.indexOf(marker);
+  if (start < 0) return undefined;
+  const open = text.indexOf("{", start);
+  if (open < 0) return undefined;
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    if (text[index] === "{") depth += 1;
+    if (text[index] === "}") depth -= 1;
+    if (depth === 0) return text.slice(open, index + 1);
+  }
+  return undefined;
+}
+
+/** The text from the first `(` after `marker` to its matching `)`, or undefined when there is none. */
+function argumentsAfter(text: string, marker: string): string | undefined {
+  const start = text.indexOf(marker);
+  if (start < 0) return undefined;
+  const open = text.indexOf("(", start);
+  if (open < 0) return undefined;
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    if (text[index] === "(") depth += 1;
+    if (text[index] === ")") depth -= 1;
+    if (depth === 0) return text.slice(open, index + 1);
+  }
+  return undefined;
+}
+
+/** `import { a, type b as c } from "m"` as `m` -> [a, b]. Only the named imports of the script are read. */
+function namedImports(text: string): Map<string, string[]> {
+  const imports = new Map<string, string[]>();
+  for (const match of text.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+"([^"]+)"/g)) {
+    const names = (match[1] ?? "")
+      .split(",")
+      .map((item) => item.trim().replace(/^type\s+/, ""))
+      .map((item) => item.split(/\s+as\s+/)[0] ?? "")
+      .filter((item) => item !== "");
+    const module = match[2] ?? "";
+    imports.set(module, [...(imports.get(module) ?? []), ...names]);
+  }
+  return imports;
 }
 
 /** The task a run entry refers to: `{ task = "x" }` or the text `mise run x`. */
@@ -152,14 +206,17 @@ const EXPLAIN_KINDS = new Set<SyntaxKind>([
   SyntaxKind.QuestionToken,
   SyntaxKind.ColonToken,
 ]);
-/** Names that explain() may read without declaring them: the error, the classes it asks about, and a fixed text. */
+/**
+ * Names that explain() may read without declaring them: the error, the classes it asks about, and the guidance of
+ * `connectionHelp`. The chosen model, `selected`, is not free: it may only be handed to `connectionHelp`.
+ */
 const EXPLAIN_FREE_NAMES = new Set([
   "error",
   "CallFailedError",
   "CallConfigError",
   "APICallError",
   "Error",
-  "PULL_COMMAND",
+  "connectionHelp",
   "undefined",
 ]);
 /** What may be read from an error: types, counts, the failing setting, and the HTTP status. */
@@ -235,6 +292,42 @@ function errorUseIsAllowed(identifier: Node): boolean {
   );
 }
 
+/** The HTTP status that `connectionHelp` is asked about: `error.cause.statusCode`, or the local `statusCode`. */
+function isStatusCode(node: Node): boolean {
+  if (isIdentifier(node)) return node.text === "statusCode";
+  const cause = isPropertyAccessExpression(node) ? node.expression : undefined;
+  return (
+    isPropertyAccessExpression(node) &&
+    node.name.text === "statusCode" &&
+    cause !== undefined &&
+    isPropertyAccessExpression(cause) &&
+    cause.name.text === "cause" &&
+    isIdentifier(cause.expression) &&
+    cause.expression.text === "error"
+  );
+}
+
+/** `connectionHelp(selected, <status>)`: the lines that help for the chosen provider. Nothing else may call it. */
+function isHelpLines(node: Node): boolean {
+  if (!isCallExpression(node)) return false;
+  if (!isIdentifier(node.expression) || node.expression.text !== "connectionHelp") return false;
+  const [chosen, status, ...rest] = node.arguments;
+  return (
+    rest.length === 0 &&
+    chosen !== undefined &&
+    isIdentifier(chosen) &&
+    chosen.text === "selected" &&
+    status !== undefined &&
+    isStatusCode(status)
+  );
+}
+
+/** `selected` may only be handed to `connectionHelp` as its first argument: the model object is never printed. */
+function selectedUseIsAllowed(identifier: Node): boolean {
+  const call = identifier.parent;
+  return isHelpLines(call) && isCallExpression(call) && sameNode(call.arguments[0], identifier);
+}
+
 /** Checks one node of explain(); `locals` are the names that explain() declares itself. */
 function checkExplainNode(node: Node, locals: ReadonlySet<string>, leaks: Set<string>): void {
   if (!EXPLAIN_KINDS.has(node.kind)) leaks.add(kindReason(node.kind));
@@ -255,12 +348,13 @@ function checkExplainNode(node: Node, locals: ReadonlySet<string>, leaks: Set<st
   }
   if (isCallExpression(node)) {
     const callee = node.expression;
+    // `[...].join(text)` over string pieces, or `connectionHelp(selected, status)` and `.join(text)` over its lines.
     const isJoin =
       isPropertyAccessExpression(callee) &&
       callee.name.text === "join" &&
-      isArrayLiteralExpression(callee.expression) &&
+      (isArrayLiteralExpression(callee.expression) || isHelpLines(callee.expression)) &&
       node.arguments.every((argument) => isStringLiteral(argument));
-    if (!isJoin) leaks.add("call not allowed");
+    if (!isJoin && !isHelpLines(node)) leaks.add("call not allowed");
   }
   if (isIdentifier(node)) {
     const parent = node.parent;
@@ -270,6 +364,8 @@ function checkExplainNode(node: Node, locals: ReadonlySet<string>, leaks: Set<st
     if (isBindingElement(parent)) return;
     if (node.text === "error") {
       if (!errorUseIsAllowed(node)) leaks.add("error used as a value");
+    } else if (node.text === "selected") {
+      if (!selectedUseIsAllowed(node)) leaks.add("selected used as a value");
     } else if (!EXPLAIN_FREE_NAMES.has(node.text) && !locals.has(node.text)) {
       leaks.add(`name not allowed: ${node.text}`);
     }
@@ -286,7 +382,8 @@ function isNamePosition(node: Node): boolean {
   );
 }
 
-// What `console.log` may print (spec 002, 5.1): the model ID, the reply, and the two token counts.
+// What `console.log` may print (spec 002, 5.1): the reply and the two token counts. The provider and the model ID
+// are printed by `chooseModel` before the call (spec 006, 4.5).
 const LOG_KINDS = new Set<SyntaxKind>([
   SyntaxKind.TemplateExpression,
   SyntaxKind.TemplateHead,
@@ -300,7 +397,7 @@ const LOG_KINDS = new Set<SyntaxKind>([
   SyntaxKind.BinaryExpression,
   SyntaxKind.QuestionQuestionToken,
 ]);
-const LOG_NAMES = new Set(["MODEL_ID", "result"]);
+const LOG_NAMES = new Set(["result"]);
 const LOG_PROPERTIES = new Set(["text", "usage", "inputTokens", "outputTokens"]);
 /** Ways to reach an output or run text that this check cannot follow: they are refused, not analyzed. */
 const ESCAPE_NAMES = new Set(["globalThis", "eval", "Function", "require", "fetch", "Buffer"]);
@@ -328,22 +425,52 @@ function isInsideExplain(node: Node): boolean {
   return false;
 }
 
-/** The caught error may only be handed to `explain(error)`: Node prints an error that escapes, message and cause too. */
+/** The caught error may only be handed to `explain(error, selected)`: Node prints an error that escapes, message and cause too. */
 function errorEscapes(node: Node): boolean {
   const call = node.parent;
   const handedToExplain =
     isCallExpression(call) &&
     isIdentifier(call.expression) &&
     call.expression.text === "explain" &&
-    call.arguments.length === 1 &&
+    call.arguments.length === 2 &&
     sameNode(call.arguments[0], node);
   return !handedToExplain && !isInsideExplain(node);
 }
 
 /**
- * Every way the script can print or end: `console` only as `console.log(...)` or `console.error(explain(error))`
- * in a statement, `process` only as `process.exitCode = n`, no `throw` (Node prints an uncaught error with its
- * message), no dynamic `import()`, and none of the names in ESCAPE_NAMES.
+ * `out: console.log` or `err: console.error` in the one object that `chooseModel` receives. It hands each line of
+ * the chosen model, or the fixed message of a settings error, to the console: no other value reaches it.
+ */
+function isChooseModelSink(access: Node): boolean {
+  if (!isPropertyAccessExpression(access) || access.questionDotToken !== undefined) return false;
+  const assignment = access.parent;
+  if (!isPropertyAssignment(assignment) || !sameNode(assignment.initializer, access)) return false;
+  const key = isIdentifier(assignment.name) ? assignment.name.text : "";
+  if (
+    !(
+      (key === "out" && access.name.text === "log") ||
+      (key === "err" && access.name.text === "error")
+    )
+  ) {
+    return false;
+  }
+  const object = assignment.parent;
+  const call = object.parent;
+  return (
+    isObjectLiteralExpression(object) &&
+    isCallExpression(call) &&
+    isIdentifier(call.expression) &&
+    call.expression.text === "chooseModel" &&
+    call.arguments.length === 1 &&
+    sameNode(call.arguments[0], object)
+  );
+}
+
+/**
+ * Every way the script can print or end: `console` only as `console.log(...)` or `console.error(explain(error,
+ * selected))` in a statement, or as the two lines of `chooseModel`; `process` only as `process.exitCode = n`, no
+ * `throw` (Node prints an uncaught error with its message), no dynamic `import()`, and none of the names in
+ * ESCAPE_NAMES.
  */
 function outputLeaks(file: SourceFile, leaks: Set<string>): void {
   let errorCalls = 0;
@@ -372,6 +499,7 @@ function outputLeaks(file: SourceFile, leaks: Set<string>): void {
 
     if (node.text !== "console") continue;
     const access = node.parent;
+    if (isChooseModelSink(access)) continue;
     const call = access.parent;
     if (
       !(
@@ -391,71 +519,33 @@ function outputLeaks(file: SourceFile, leaks: Set<string>): void {
     if (access.name.text === "error") {
       errorCalls += 1;
       const argument = call.arguments[0];
+      const [first, second] =
+        argument !== undefined && isCallExpression(argument) ? argument.arguments : [];
       const printsOnlyExplain =
         call.arguments.length === 1 &&
         argument !== undefined &&
         isCallExpression(argument) &&
         isIdentifier(argument.expression) &&
         argument.expression.text === "explain" &&
-        argument.arguments.length === 1 &&
-        argument.arguments.every((item) => isIdentifier(item) && item.text === "error");
-      if (!printsOnlyExplain) leaks.add("console.error prints more than explain(error)");
+        argument.arguments.length === 2 &&
+        first !== undefined &&
+        isIdentifier(first) &&
+        first.text === "error" &&
+        second !== undefined &&
+        isIdentifier(second) &&
+        second.text === "selected";
+      if (!printsOnlyExplain) leaks.add("console.error prints more than explain(error, selected)");
     } else {
       for (const argument of call.arguments) {
         for (const part of walk(argument)) {
           if (!logPartIsAllowed(part)) {
-            leaks.add(
-              "console.log prints something other than the model, the reply, and the usage",
-            );
+            leaks.add("console.log prints something other than the reply and the usage");
           }
         }
       }
     }
   }
   if (errorCalls !== 1) leaks.add("expected exactly one console.error");
-}
-
-// Module-level constants that explain() reads by name. Each is checked where it is defined, so that a value
-// cannot be hidden behind a name that explain() is allowed to use.
-const CONSTANT_KINDS = new Set<SyntaxKind>([
-  SyntaxKind.TemplateExpression,
-  SyntaxKind.TemplateHead,
-  SyntaxKind.TemplateMiddle,
-  SyntaxKind.TemplateTail,
-  SyntaxKind.TemplateSpan,
-  SyntaxKind.NoSubstitutionTemplateLiteral,
-  SyntaxKind.StringLiteral,
-  SyntaxKind.NumericLiteral,
-  SyntaxKind.Identifier,
-  SyntaxKind.PropertyAccessExpression,
-  SyntaxKind.ElementAccessExpression,
-]);
-const SAFE_CONSTANTS: Readonly<Record<string, readonly string[]>> = {
-  PULL_COMMAND: ["MODEL_ID"],
-  // The model ID comes from ollama.ts (spec 003, 7.2) or, in the stage-2 form, from the allowlist directly.
-  MODEL_ID: ["MODEL_ALLOWLIST", "OLLAMA_MODEL_ID"],
-};
-
-function constantLeaks(file: SourceFile, leaks: Set<string>): void {
-  for (const [name, allowed] of Object.entries(SAFE_CONSTANTS)) {
-    const declarations = file.statements
-      .filter(isVariableStatement)
-      .flatMap((statement) => [...statement.declarationList.declarations])
-      .filter((declaration) => isIdentifier(declaration.name) && declaration.name.text === name);
-    const initializer = declarations[0]?.initializer;
-    if (declarations.length !== 1 || initializer === undefined) {
-      leaks.add(`constant not found: ${name}`);
-      continue;
-    }
-    for (const part of walk(initializer)) {
-      const badKind = !CONSTANT_KINDS.has(part.kind);
-      const badName =
-        isIdentifier(part) &&
-        !(isPropertyAccessExpression(part.parent) && sameNode(part.parent.name, part)) &&
-        !allowed.includes(part.text);
-      if (badKind || badName) leaks.add(`constant not safe: ${name}`);
-    }
-  }
 }
 
 /**
@@ -500,7 +590,6 @@ function explainLeaks(source: string): string[] {
     }
 
     outputLeaks(file, leaks);
-    constantLeaks(file, leaks);
 
     const explain = file.statements.find(
       (statement): statement is FunctionDeclaration =>
@@ -510,11 +599,11 @@ function explainLeaks(source: string): string[] {
       leaks.add("explain() not found");
       return [...leaks];
     }
-    const parameter = explain.parameters[0];
-    const parameterName =
-      parameter !== undefined && isIdentifier(parameter.name) ? parameter.name.text : undefined;
-    if (explain.parameters.length !== 1 || parameterName !== "error") {
-      leaks.add("explain() must take exactly one parameter named error");
+    const parameterNames = explain.parameters.map((parameter) =>
+      isIdentifier(parameter.name) ? parameter.name.text : undefined,
+    );
+    if (parameterNames.join() !== "error,selected") {
+      leaks.add("explain() must take exactly two parameters named error and selected");
     }
 
     const locals = new Set<string>();
@@ -535,8 +624,22 @@ function explainLeaks(source: string): string[] {
 
 // Child processes run mise and git (spec 001 convention).
 describe("hello task", { timeout: 120_000 }, () => {
-  it("is one command, `node --conditions=react-server scripts/hello.ts` (5.8)", () => {
+  it("is one command that reads .env.local, then runs scripts/hello.ts (5.8, 006: 4.4)", () => {
     expect(taskRun("hello")).toEqual([HELLO_COMMAND]);
+  });
+
+  it("describes the model chosen by AI_PROVIDER and AI_MODEL (5.8, 006: 4.4)", () => {
+    const result = runCommand([resolveTool("mise"), "tasks", "ls", "--json"]);
+    expectGateSuccess(result);
+    const tasks: unknown = JSON.parse(result.stdout);
+    if (!Array.isArray(tasks)) throw new Error("mise tasks ls --json: expected an array");
+    const hello = tasks.find(
+      (task): task is { description?: unknown } =>
+        typeof task === "object" && task !== null && "name" in task && task.name === "hello",
+    );
+    const description = typeof hello?.description === "string" ? hello.description : "";
+    expect(description, "the description of the hello task").toContain("AI_PROVIDER");
+    expect(description, "the description of the hello task").toContain("AI_MODEL");
   });
 
   it("has a description (5.8)", () => {
@@ -577,10 +680,7 @@ describe("hello task", { timeout: 120_000 }, () => {
 
 describe("scripts/hello.ts, read as text only (5.3, 5.7, 6.8)", () => {
   /** The source without comments, so that a word in a comment cannot satisfy or break a check. */
-  const code = () =>
-    readText("scripts/hello.ts")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+  const code = () => stripComments(readText("scripts/hello.ts"));
 
   it("does not read environment variables (5.7)", () => {
     expect(code()).not.toContain("process.env");
@@ -592,19 +692,8 @@ describe("scripts/hello.ts, read as text only (5.3, 5.7, 6.8)", () => {
     const calls = [...text.matchAll(/\bcallModel\(/g)];
     expect(calls, "callModel( must appear once, outside comments").toHaveLength(1);
 
-    // The argument list: from the opening parenthesis to its matching closing parenthesis.
-    const open = (calls[0]?.index ?? 0) + "callModel".length;
-    let depth = 0;
-    let end = open;
-    for (let index = open; index < text.length; index += 1) {
-      if (text[index] === "(") depth += 1;
-      if (text[index] === ")") depth -= 1;
-      if (depth === 0) {
-        end = index;
-        break;
-      }
-    }
-    const args = text.slice(open, end + 1);
+    const args = argumentsAfter(text, "callModel(");
+    expect(args, "the callModel( arguments must be found").toBeDefined();
     for (const setting of SETTINGS) {
       expect(args, `the callModel( arguments must name ${setting}`).toMatch(
         new RegExp(`\\b${setting}\\b`),
@@ -621,36 +710,106 @@ describe("scripts/hello.ts, read as text only (5.3, 5.7, 6.8)", () => {
   });
 });
 
-// The real script takes the model ID from `ollama.ts` (spec 003, 7.2); where that ID comes from is checked in
-// chat-contract.test.ts. The older form, taken from the allowlist directly (docs/stages/2-llm-call-basics.md,
-// "プロバイダを変える方法"), stays allowed: the two controls near the end of this file cover both.
-const STANDARD_CONSTANTS = [
-  "const MODEL_ID = OLLAMA_MODEL_ID;",
-  "const PULL_COMMAND = `ollama pull #{MODEL_ID}`;",
-].join("\n");
+describe("scripts/hello.ts takes its model from chooseModel (006: 3.3, 3.4, 4.2, 4.5, 4.6, 4.7)", {
+  timeout: 1000,
+}, () => {
+  const code = () => stripComments(readText("scripts/hello.ts"));
+
+  it("imports selectModelFromEnv, chooseModel and connectionHelp by name", () => {
+    const imports = namedImports(readText("scripts/hello.ts"));
+    expect(imports.get("../src/lib/ai/model.ts")).toEqual(
+      expect.arrayContaining(["selectModelFromEnv"]),
+    );
+    expect(imports.get("./model-choice.ts")?.slice().sort()).toEqual([
+      "chooseModel",
+      "connectionHelp",
+    ]);
+  });
+
+  it("does not use ollama.ts, and names no Ollama model, command or guidance (4.2, 4.6)", () => {
+    // The model comes from model.ts, and the guidance from connectionHelp: the script itself says nothing about Ollama.
+    expect(code()).not.toMatch(/ollama/i);
+    expect(code()).not.toContain("PULL_COMMAND");
+    expect(code()).not.toContain("MODEL_ID");
+  });
+
+  it("calls chooseModel once, with selectModelFromEnv and the console, before the model is called (3.3, 4.5)", () => {
+    const text = code();
+    expect(text.match(/\bchooseModel\(/g), "chooseModel( must appear once").toHaveLength(1);
+    const args = argumentsAfter(text, "chooseModel(");
+    expect(args, "the chooseModel( arguments must be found").toBeDefined();
+    expect(args).toMatch(/\bselect:\s*selectModelFromEnv\b/);
+    expect(args).toMatch(/\bout:\s*console\.log\b/);
+    expect(args).toMatch(/\berr:\s*console\.error\b/);
+    expect(text.indexOf("chooseModel("), "chooseModel( comes before callModel(").toBeLessThan(
+      text.indexOf("callModel("),
+    );
+  });
+
+  it("gives the chosen model to callModel, and only when a model was chosen (3.4, 4.2)", () => {
+    const text = code();
+    expect(text).toMatch(/\bcallModel\(\s*selected\.model\b/);
+
+    const marker = "if (selected === null)";
+    const start = text.indexOf(marker);
+    expect(start, `${marker} must be found`).toBeGreaterThanOrEqual(0);
+    const nullBranch = blockAfter(text, marker);
+    expect(nullBranch, "the branch for no model must be found").toBeDefined();
+    expect(nullBranch).toMatch(/process\.exitCode = 1;/);
+    expect(nullBranch).not.toContain("callModel");
+    // The call is in the `else` after that branch, so no path with `null` reaches it.
+    const branchEnd = text.indexOf(nullBranch ?? "", start) + (nullBranch ?? "").length;
+    expect(text.slice(branchEnd).trimStart(), "what follows the branch for no model").toMatch(
+      /^else\s*\{/,
+    );
+    expect(
+      text.indexOf("callModel("),
+      "callModel( comes after the branch for no model",
+    ).toBeGreaterThan(branchEnd);
+  });
+
+  it("takes the guidance for a failed call from connectionHelp, for the chosen provider (4.6, 4.7)", () => {
+    const text = code();
+    expect(text).toMatch(/\bconnectionHelp\(\s*selected\s*,/);
+    expect(blockAfter(text, "function explain(")).toContain("connectionHelp(");
+    expect(text).toMatch(/console\.error\(explain\(error, selected\)\);/);
+  });
+
+  it("prints the reply and the two token counts after the call, and the exit code is set only on a failure", () => {
+    const text = code();
+    const labels = [...text.matchAll(/console\.log\(`(\w+): /g)].map((match) => match[1]);
+    expect(labels).toEqual(["reply", "inputTokens", "outputTokens"]);
+    // Once for no model and once in the catch of the call.
+    expect(text.match(/process\.exitCode = 1;/g)).toHaveLength(2);
+    expect(text).not.toMatch(/\bprocess\.exit\(/);
+  });
+});
+
+// The shape of the real script after the declarations: the model is chosen first, then called, and a failure is
+// explained for the chosen provider. The snippets below put their own tails and bodies into this scaffold.
 const STANDARD_TAIL = [
-  "try {",
-  "  const result = await callModel(model, { prompt: PROMPT });",
-  "  console.log(`model: #{MODEL_ID}`);",
-  "  console.log(`reply: #{result.text}`);",
-  '  console.log(`inputTokens: #{result.usage.inputTokens ?? "unknown"}`);',
-  "} catch (error) {",
-  "  console.error(explain(error));",
+  "const selected = chooseModel({ select: selectModelFromEnv, out: console.log, err: console.error });",
+  "if (selected === null) {",
   "  process.exitCode = 1;",
+  "} else {",
+  "  try {",
+  "    const result = await callModel(selected.model, { prompt: PROMPT });",
+  "    console.log(`reply: #{result.text}`);",
+  '    console.log(`inputTokens: #{result.usage.inputTokens ?? "unknown"}`);',
+  "  } catch (error) {",
+  "    console.error(explain(error, selected));",
+  "    process.exitCode = 1;",
+  "  }",
   "}",
 ].join("\n");
 
 /** A script around `body`. The snippets write `#{` for a template placeholder, so the linter sees no `${`. */
-function explainSource(
-  body: string,
-  parts: { header?: string; constants?: string; tail?: string } = {},
-): string {
+function explainSource(body: string, parts: { header?: string; tail?: string } = {}): string {
   return [
     parts.header ?? "",
     'const PROMPT = "Say hello in one short sentence.";',
     'const SYSTEM = "You are a concise assistant.";',
-    parts.constants ?? STANDARD_CONSTANTS,
-    "function explain(error: unknown): string {",
+    "function explain(error: unknown, selected: SelectedModel): string {",
     body,
     "}",
     parts.tail ?? STANDARD_TAIL,
@@ -798,40 +957,6 @@ describe("the explain() check refuses leaks (5.7, 6.7)", () => {
 
   it.each([
     [
-      "PULL_COMMAND built from PROMPT (round 4)",
-      {
-        constants:
-          'const MODEL_ID = MODEL_ALLOWLIST.ollama[0];\nconst PULL_COMMAND = "ollama pull " + PROMPT;',
-      },
-      "constant not safe: PULL_COMMAND",
-    ],
-    [
-      "PULL_COMMAND built from SYSTEM in a template",
-      {
-        constants:
-          "const MODEL_ID = MODEL_ALLOWLIST.ollama[0];\nconst PULL_COMMAND = `x #{SYSTEM}`;",
-      },
-      "constant not safe: PULL_COMMAND",
-    ],
-    [
-      "PULL_COMMAND built by a call",
-      {
-        constants:
-          "const MODEL_ID = MODEL_ALLOWLIST.ollama[0];\nconst PULL_COMMAND = String(PROMPT);",
-      },
-      "constant not safe: PULL_COMMAND",
-    ],
-    [
-      "MODEL_ID taken from PROMPT",
-      { constants: "const MODEL_ID = PROMPT;\nconst PULL_COMMAND = `ollama pull #{MODEL_ID}`;" },
-      "constant not safe: MODEL_ID",
-    ],
-    [
-      "PULL_COMMAND missing",
-      { constants: "const MODEL_ID = MODEL_ALLOWLIST.ollama[0];" },
-      "constant not found: PULL_COMMAND",
-    ],
-    [
       "optional-chained console.error with the cause (round 4)",
       { tail: "try {} catch (error) { console?.error(error.cause); }" },
       "console used in a form the check cannot read",
@@ -844,66 +969,80 @@ describe("the explain() check refuses leaks (5.7, 6.7)", () => {
     [
       "the error handed to Promise.reject (round 7)",
       {
-        tail: "try {} catch (error) { console.error(explain(error)); await Promise.reject(error); }",
+        tail: "try {} catch (error) { console.error(explain(error, selected)); await Promise.reject(error); }",
       },
       "error used outside explain(error)",
     ],
     [
       "the error stored for later",
-      { tail: "try {} catch (error) { console.error(explain(error)); const kept = error; }" },
+      {
+        tail: "try {} catch (error) { console.error(explain(error, selected)); const kept = error; }",
+      },
       "error used outside explain(error)",
     ],
     [
       "the cause read outside explain",
-      { tail: "try {} catch (error) { console.error(explain(error)); const c = error.cause; }" },
+      {
+        tail: "try {} catch (error) { console.error(explain(error, selected)); const c = error.cause; }",
+      },
       "error used outside explain(error)",
     ],
     [
       "console.debug with the prompt (round 7)",
-      { tail: "console.debug(PROMPT);\ntry {} catch (error) { console.error(explain(error)); }" },
+      {
+        tail: "console.debug(PROMPT);\ntry {} catch (error) { console.error(explain(error, selected)); }",
+      },
       "console used in a form the check cannot read",
     ],
     [
       "console.warn with the error",
-      { tail: "try {} catch (error) { console.warn(error); console.error(explain(error)); }" },
+      {
+        tail: "try {} catch (error) { console.warn(error); console.error(explain(error, selected)); }",
+      },
       "console used in a form the check cannot read",
     ],
     [
       "console.error with the cause",
       { tail: "try {} catch (error) { console.error(error.cause); }" },
-      "console.error prints more than explain(error)",
+      "console.error prints more than explain(error, selected)",
     ],
     [
       "console.error with the prompt added",
-      { tail: "try {} catch (error) { console.error(explain(error), PROMPT); }" },
-      "console.error prints more than explain(error)",
+      { tail: "try {} catch (error) { console.error(explain(error, selected), PROMPT); }" },
+      "console.error prints more than explain(error, selected)",
     ],
     [
       "console.log with the prompt",
-      { tail: "console.log(PROMPT);\ntry {} catch (error) { console.error(explain(error)); }" },
-      "console.log prints something other than the model, the reply, and the usage",
+      {
+        tail: "console.log(PROMPT);\ntry {} catch (error) { console.error(explain(error, selected)); }",
+      },
+      "console.log prints something other than the reply and the usage",
     ],
     [
       "console.log with the error",
-      { tail: "console.log(error);\ntry {} catch (error) { console.error(explain(error)); }" },
-      "console.log prints something other than the model, the reply, and the usage",
+      {
+        tail: "console.log(error);\ntry {} catch (error) { console.error(explain(error, selected)); }",
+      },
+      "console.log prints something other than the reply and the usage",
     ],
     [
       "console.log through a call",
       {
-        tail: "console.log(String(PROMPT));\ntry {} catch (error) { console.error(explain(error)); }",
+        tail: "console.log(String(PROMPT));\ntry {} catch (error) { console.error(explain(error, selected)); }",
       },
-      "console.log prints something other than the model, the reply, and the usage",
+      "console.log prints something other than the reply and the usage",
     ],
     [
       "console passed around as a value",
-      { tail: "const c = console;\ntry {} catch (error) { console.error(explain(error)); }" },
+      {
+        tail: "const c = console;\ntry {} catch (error) { console.error(explain(error, selected)); }",
+      },
       "console used in a form the check cannot read",
     ],
     [
       "console.error called twice",
       {
-        tail: "try {} catch (error) { console.error(explain(error)); console.error(explain(error)); }",
+        tail: "try {} catch (error) { console.error(explain(error, selected)); console.error(explain(error, selected)); }",
       },
       "expected exactly one console.error",
     ],
@@ -915,33 +1054,83 @@ describe("the explain() check refuses leaks (5.7, 6.7)", () => {
     [
       "process.stderr.write with the cause",
       {
-        tail: "try {} catch (error) { console.error(explain(error)); process.stderr.write(String(error.cause)); }",
+        tail: "try {} catch (error) { console.error(explain(error, selected)); process.stderr.write(String(error.cause)); }",
       },
       "process used other than process.exitCode = n",
     ],
     [
       "process.exitCode set from a value",
       {
-        tail: "try {} catch (error) { console.error(explain(error)); process.exitCode = error.cause; }",
+        tail: "try {} catch (error) { console.error(explain(error, selected)); process.exitCode = error.cause; }",
       },
       "process used other than process.exitCode = n",
     ],
     [
       "a rethrow",
-      { tail: "try {} catch (error) { console.error(explain(error)); throw error; }" },
+      { tail: "try {} catch (error) { console.error(explain(error, selected)); throw error; }" },
       "throw in the script",
     ],
     [
       "a dynamic import",
-      { tail: "try {} catch (error) { console.error(explain(error)); import('node:fs'); }" },
+      {
+        tail: "try {} catch (error) { console.error(explain(error, selected)); import('node:fs'); }",
+      },
       "dynamic import",
     ],
     [
       "globalThis",
       {
-        tail: "try {} catch (error) { console.error(explain(error)); globalThis.console.log(error); }",
+        tail: "try {} catch (error) { console.error(explain(error, selected)); globalThis.console.log(error); }",
       },
       "global escape hatch: globalThis",
+    ],
+    // How the model gets from `chooseModel` to the console and to `callModel` (spec 006, 3.3, 4.5).
+    [
+      "chooseModel with its lines swapped",
+      {
+        tail: "const selected = chooseModel({ select: selectModelFromEnv, out: console.error, err: console.log });",
+      },
+      "console used in a form the check cannot read",
+    ],
+    [
+      "a third property that holds the console",
+      {
+        tail: "const selected = chooseModel({ select: selectModelFromEnv, out: console.log, err: console.error, spare: console.log });",
+      },
+      "console used in a form the check cannot read",
+    ],
+    [
+      "console.log handed to another function",
+      {
+        tail: "const selected = other({ select: selectModelFromEnv, out: console.log, err: console.error });",
+      },
+      "console used in a form the check cannot read",
+    ],
+    [
+      "the console kept in a variable",
+      { tail: "const write = console.log;" },
+      "console used in a form the check cannot read",
+    ],
+    [
+      "the chosen model printed",
+      {
+        tail: "const selected = chooseModel({ select: selectModelFromEnv, out: console.log, err: console.error });\nconsole.log(selected);",
+      },
+      "console.log prints something other than the reply and the usage",
+    ],
+    [
+      "the chosen model printed with the error",
+      {
+        tail: "try {} catch (error) { console.error(explain(error, selected), selected); }",
+      },
+      "console.error prints more than explain(error, selected)",
+    ],
+    [
+      "the error handed to explain with something else",
+      {
+        tail: "try {} catch (error) { console.error(explain(error, error)); }",
+      },
+      "console.error prints more than explain(error, selected)",
     ],
   ])("refuses a script-level leak: %s", (_name, parts, reason) => {
     const leaks = explainLeaks(explainSource("return error.name;", parts));
@@ -959,44 +1148,88 @@ describe("the explain() check refuses leaks (5.7, 6.7)", () => {
     const leaks = explainLeaks("const x = 1;");
     expect(leaks).toContain("PROMPT and SYSTEM constants not found");
     expect(leaks).toContain("explain() not found");
-    expect(leaks).toContain("constant not found: PULL_COMMAND");
     expect(leaks).toContain("expected exactly one console.error");
     expect(
       explainLeaks(explainSource("return error.name;").replace("(error:", "(problem:")),
-    ).toContain("explain() must take exactly one parameter named error");
+    ).toContain("explain() must take exactly two parameters named error and selected");
+    expect(
+      explainLeaks(explainSource("return error.name;").replace(", selected: ", ", other: ")),
+    ).toContain("explain() must take exactly two parameters named error and selected");
   });
 
+  // The chosen model is the one value that reaches explain() besides the error: it may only be handed to
+  // connectionHelp (spec 006, 4.6, 5.5). The model object holds the provider's connection, so it is never printed.
   it.each([
-    ["the model ID that ollama.ts exports", "OLLAMA_MODEL_ID"],
-    ["an entry of the allowlist", "MODEL_ALLOWLIST.ollama[0]"],
-  ])("accepts a MODEL_ID taken from %s (control)", (_name, initializer) => {
-    const constants = `const MODEL_ID = ${initializer};\nconst PULL_COMMAND = \`ollama pull #{MODEL_ID}\`;`;
-    expect(explainLeaks(explainSource("return error.name;", { constants }))).toEqual([]);
-  });
-
-  it.each([
-    ["the model ID plus the prompt", "OLLAMA_MODEL_ID + PROMPT"],
-    ["a call on the model ID", "String(OLLAMA_MODEL_ID)"],
-    ["a name that is not allowed", "SYSTEM"],
-  ])("refuses a MODEL_ID built from %s", (_name, initializer) => {
-    const constants = `const MODEL_ID = ${initializer};\nconst PULL_COMMAND = \`ollama pull #{MODEL_ID}\`;`;
-    expect(explainLeaks(explainSource("return error.name;", { constants }))).toContain(
-      "constant not safe: MODEL_ID",
-    );
+    ["the chosen model in a template", "return `#{selected}`;", "selected used as a value"],
+    ["the chosen model returned", "return selected;", "selected used as a value"],
+    [
+      "the chosen model kept in a local",
+      "const kept = selected; return error.name;",
+      "selected used as a value",
+    ],
+    ["the model object of the choice", "return selected.model;", "selected used as a value"],
+    [
+      "the provider of the choice, printed",
+      "return selected.provider;",
+      "selected used as a value",
+    ],
+    [
+      "the chosen model as the second argument",
+      'return connectionHelp(error, selected).join("\\n");',
+      "selected used as a value",
+    ],
+    [
+      "connectionHelp without a status",
+      'return connectionHelp(selected).join("\\n");',
+      "call not allowed",
+    ],
+    [
+      "connectionHelp with the error as its status",
+      'return connectionHelp(selected, error).join("\\n");',
+      "call not allowed",
+    ],
+    [
+      "connectionHelp with the message of the cause as its status",
+      'return connectionHelp(selected, error.cause.message).join("\\n");',
+      "property not allowed: message",
+    ],
+    [
+      "the lines of connectionHelp joined with something that is not a string",
+      "return connectionHelp(selected, error.cause.statusCode).join(error.name);",
+      "call not allowed",
+    ],
+    [
+      "a join over the lines of another call",
+      'return other(selected, error.cause.statusCode).join("\\n");',
+      "call not allowed",
+    ],
+  ])("refuses an explain() body that uses the choice: %s", (_name, body, reason) => {
+    const leaks = explainLeaks(explainSource(body));
+    expect(leaks, `leaks found: ${JSON.stringify(leaks)}`).toContain(reason);
   });
 
   it("accepts the shape of the real function, and a rename of its locals (control)", () => {
-    const safe = (detail: string) =>
+    const safe = (detail: string, help: string) =>
       [
         "if (error instanceof CallFailedError && error.cause instanceof APICallError) {",
-        "  const { statusCode } = error.cause;",
-        "  if (statusCode === undefined) return `Could not connect.\\n  #{PULL_COMMAND}`;",
-        '  if (statusCode === 404) return ["Pull it:", `  #{PULL_COMMAND}`].join("\\n");',
+        `  const ${help} = connectionHelp(selected, error.cause.statusCode).join("\\n");`,
+        `  if (${help} !== "") return ${help};`,
         "}",
         `const ${detail} = error.cause instanceof Error ? error.cause.name : typeof error.cause;`,
         `return \`The call failed (#{error.reason} after #{error.attempts} attempt(s)): #{${detail}}\`;`,
       ].join("\n");
-    expect(explainLeaks(explainSource(safe("detail")))).toEqual([]);
-    expect(explainLeaks(explainSource(safe("summary")))).toEqual([]);
+    expect(explainLeaks(explainSource(safe("detail", "help")))).toEqual([]);
+    expect(explainLeaks(explainSource(safe("summary", "lines")))).toEqual([]);
+  });
+
+  it("accepts the status taken from the cause in a local, and the real tail (control)", () => {
+    const body = [
+      "if (error instanceof CallFailedError && error.cause instanceof APICallError) {",
+      "  const { statusCode } = error.cause;",
+      '  return connectionHelp(selected, statusCode).join("\\n");',
+      "}",
+      "return error.name;",
+    ].join("\n");
+    expect(explainLeaks(explainSource(body))).toEqual([]);
   });
 });

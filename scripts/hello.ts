@@ -1,41 +1,24 @@
-// Stage 2 hello: call the local Ollama model once through callModel and print the reply and the usage.
-// Run it with `mise run hello`. Ollama must be running. It is not part of `mise run verify`.
+// Stage 2 hello, switched to the chosen model in stage 6: call the model that AI_PROVIDER / AI_MODEL choose
+// (Ollama by default) once through callModel and print the reply and the usage.
+// Run it with `mise run hello`. With the default provider, Ollama must be running. It is not part of `mise run verify`.
 //
-// The script is read top to bottom: constants, the model, the call, then what to print.
+// The script is read top to bottom: constants, how a failure is explained, the model, the call, then what to print.
 // Only erasable syntax and `import type`, because Node runs this file with its type stripping.
 import { APICallError } from "ai";
 import { CallConfigError, CallFailedError, callModel } from "../src/lib/ai/basics.ts";
-import { createOllamaModel, OLLAMA_MODEL_ID } from "../src/lib/ai/ollama.ts";
-
-// The model ID comes from the allowlist through ollama.ts, so a model ID is never typed here.
-const MODEL_ID = OLLAMA_MODEL_ID;
+import type { SelectedModel } from "../src/lib/ai/model.ts";
+import { selectModelFromEnv } from "../src/lib/ai/model.ts";
+import { chooseModel, connectionHelp } from "./model-choice.ts";
 
 const SYSTEM = "You are a concise assistant.";
 const PROMPT = "Say hello in one short sentence.";
 
-// To use another provider, replace this line and its import (see docs/stages/2-llm-call-basics.md).
-const model = createOllamaModel();
-
-/** The model ID is allowlisted, so it is safe to print in the commands below. */
-const PULL_COMMAND = `ollama pull ${MODEL_ID}`;
-
 /** Describes a failure for a person. It never prints the prompt, the system text, or an error object. */
-function explain(error: unknown): string {
+function explain(error: unknown, selected: SelectedModel): string {
   if (error instanceof CallFailedError && error.cause instanceof APICallError) {
-    const { statusCode } = error.cause;
-    if (statusCode === undefined) {
-      return [
-        "Could not connect to Ollama.",
-        "Start it (open the Ollama app, or run `ollama serve`), then pull the model:",
-        `  ${PULL_COMMAND}`,
-      ].join("\n");
-    }
-    if (statusCode === 404) {
-      return [
-        "Ollama is running, but the model is not pulled yet. Pull it:",
-        `  ${PULL_COMMAND}`,
-      ].join("\n");
-    }
+    // The lines that help for the chosen provider. Nothing to say for this status means an empty text.
+    const help = connectionHelp(selected, error.cause.statusCode).join("\n");
+    if (help !== "") return help;
   }
   if (error instanceof CallFailedError) {
     const causeName = error.cause instanceof Error ? error.cause.name : typeof error.cause;
@@ -49,21 +32,29 @@ function explain(error: unknown): string {
   return `Unexpected error: ${error instanceof Error ? error.name : typeof error}`;
 }
 
-try {
-  const result = await callModel(model, {
-    system: SYSTEM,
-    prompt: PROMPT,
-    temperature: 0.2,
-    maxOutputTokens: 256,
-    // The default, written out so that it can be changed here. Retrying a refused connection takes
-    // about 6 seconds before the message below appears.
-    maxRetries: 2,
-  });
-  console.log(`model: ${MODEL_ID}`);
-  console.log(`reply: ${result.text}`);
-  console.log(`inputTokens: ${result.usage.inputTokens ?? "unknown"}`);
-  console.log(`outputTokens: ${result.usage.outputTokens ?? "unknown"}`);
-} catch (error) {
-  console.error(explain(error));
+// The model comes from AI_PROVIDER and AI_MODEL (Ollama when they are empty). chooseModel prints the provider and
+// the model ID before anything is called. Invalid settings print a fixed message instead and give null, so the
+// script ends here without a call. To use another provider, set the two variables (see docs/stages/6-provider-abstraction.md).
+const selected = chooseModel({ select: selectModelFromEnv, out: console.log, err: console.error });
+
+if (selected === null) {
   process.exitCode = 1;
+} else {
+  try {
+    const result = await callModel(selected.model, {
+      system: SYSTEM,
+      prompt: PROMPT,
+      temperature: 0.2,
+      maxOutputTokens: 256,
+      // The default, written out so that it can be changed here. Retrying a refused connection takes
+      // about 6 seconds before the message above appears.
+      maxRetries: 2,
+    });
+    console.log(`reply: ${result.text}`);
+    console.log(`inputTokens: ${result.usage.inputTokens ?? "unknown"}`);
+    console.log(`outputTokens: ${result.usage.outputTokens ?? "unknown"}`);
+  } catch (error) {
+    console.error(explain(error, selected));
+    process.exitCode = 1;
+  }
 }

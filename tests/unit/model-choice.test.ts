@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type ModelEnvName, type SelectedModel, selectModel } from "@/lib/ai/model";
 import { MODEL_ALLOWLIST, PROVIDERS, type Provider } from "@/lib/ai/model-allowlist";
 import { chooseModel, connectionHelp } from "../../scripts/model-choice.ts";
+import { isolatedEnv, runCommand, taskArgv } from "./helpers/sandbox";
 
 /**
  * Behavior of `scripts/model-choice.ts` (spec 006, 3.4, 3.5, 4.5, 4.6, 4.7, 5.5, 7.5): what the three manual
@@ -13,6 +14,10 @@ import { chooseModel, connectionHelp } from "../../scripts/model-choice.ts";
  * reads or writes its own environment (6.3). The API key is the obviously fake `changeme` (5.7). Model IDs come
  * from MODEL_ALLOWLIST, never typed here (9.3). The expected lines are written out from the requirements and
  * from the stage 2 to 5 guidance, not computed from the implementation.
+ *
+ * The last part runs `scripts/hello.ts` in a child process with an invalid `AI_PROVIDER` (7.7): the script must end
+ * before any model call. The child runs the very command of `mise run hello`, in a controlled environment that
+ * names all five variables, so that neither the developer's shell nor a `.env.local` can change the result (ADR-8).
  *
  * Threat scope (tasks.md, "Scope of the threat"): the leak checks stop an ordinary change from printing a value
  * that was set or a key in a display. They do not try to stop a rewrite written to evade them.
@@ -271,5 +276,97 @@ describe("connectionHelp (4.6, 4.7)", { timeout: 1000 }, () => {
     const lines = STATUSES.map((status) => connectionHelp(selected, status));
 
     expect(everythingIn(lines), "the help lines").not.toContain(FAKE_KEY);
+  });
+});
+
+/**
+ * The message that `selectModel` gives for an unknown provider, written out from model.test.ts ("the error text",
+ * 3.5): the fixed first and last lines around the one line that names the variable and what it accepts.
+ */
+const UNKNOWN_PROVIDER_MESSAGE = [
+  "Invalid model settings (the values you set are not shown):",
+  "- AI_PROVIDER: must be one of openai, anthropic, google, ollama",
+  "See .env.example and docs/stages/6-provider-abstraction.md.",
+].join("\n");
+
+/** What the script prints once it has called the model, or when it explains a failed call (stages 2 and 6). */
+const CALLED_THE_MODEL = [
+  /^provider:/m,
+  /^model:/m,
+  /^reply:/m,
+  /^inputTokens:/m,
+  /Could not connect/,
+  /ollama pull/,
+  /ollama serve/,
+  /The call failed/,
+  /Unexpected error/,
+];
+
+// A child process starts the script, so this part uses the longer timeout of the tests that run tools (NFR).
+describe("scripts/hello.ts with an invalid AI_PROVIDER, run as a child process (3.3, 3.4, 3.5, 7.7)", {
+  timeout: 120_000,
+}, () => {
+  /** All five names are given, so that a `.env.local` or the shell cannot fill in a name that is left out. */
+  const CHILD_ENV = {
+    AI_PROVIDER: PROVIDER_MARKER,
+    AI_MODEL: MODEL_MARKER,
+    OPENAI_API_KEY: FAKE_KEY,
+    ANTHROPIC_API_KEY: "",
+    GOOGLE_GENERATIVE_AI_API_KEY: "",
+  };
+
+  function runHello() {
+    // The command of `mise run hello`, read from mise.toml, so that the child is what a learner starts.
+    const argv = taskArgv("hello");
+    const started = performance.now();
+    const result = runCommand(argv, { env: { ...isolatedEnv(), ...CHILD_ENV }, timeoutMs: 30_000 });
+    return { result, seconds: (performance.now() - started) / 1000 };
+  }
+
+  it("is started by the command of the hello task, which reads .env.local first (4.4)", () => {
+    expect(taskArgv("hello").slice(1), "the arguments that node gets from the task").toEqual([
+      "--env-file-if-exists=.env.local",
+      "--conditions=react-server",
+      "scripts/hello.ts",
+    ]);
+  });
+
+  it("ends with exit code 1 and the fixed message, without calling the model", () => {
+    const { result } = runHello();
+
+    expect(result.spawnError, "spawn error").toBeNull();
+    expect(result.signal, "the script was not killed").toBeNull();
+    expect(
+      { status: result.status, stderr: result.stderr },
+      "exit code and standard error",
+    ).toEqual({
+      status: 1,
+      stderr: expect.stringContaining(UNKNOWN_PROVIDER_MESSAGE),
+    });
+    expect(result.stdout, "the standard output").toBe("");
+    for (const pattern of CALLED_THE_MODEL) {
+      expect(`${result.stdout}${result.stderr}`, `the output matches ${pattern}`).not.toMatch(
+        pattern,
+      );
+    }
+  });
+
+  it("shows no value that was passed and no key", () => {
+    const { result } = runHello();
+
+    // The run really ended at the settings error, or the empty checks below would prove nothing.
+    expect(result.status, "exit code").toBe(1);
+    expect(result.stderr, "the standard error names the variable").toContain("AI_PROVIDER");
+    const shown = `${result.stdout}\n${result.stderr}`;
+    expect(shown, "standard output and standard error").not.toContain(PROVIDER_MARKER);
+    expect(shown, "standard output and standard error").not.toContain(MODEL_MARKER);
+    expect(shown, "standard output and standard error").not.toContain(FAKE_KEY);
+  });
+
+  it("ends within 5 seconds (NFR)", () => {
+    const { result, seconds } = runHello();
+
+    expect(result.status, "exit code").toBe(1);
+    expect(seconds, "seconds from the start of the child to its end").toBeLessThan(5);
   });
 });
