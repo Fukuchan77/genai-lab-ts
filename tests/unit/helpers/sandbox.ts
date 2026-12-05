@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
@@ -265,6 +265,145 @@ export function runCommand(
     stderr: result.stderr ?? "",
     spawnError: result.error ? ((result.error as NodeJS.ErrnoException).code ?? "UNKNOWN") : null,
   };
+}
+
+/** What `startCommand` reports when the process has ended. */
+export interface FinishedCommand extends CommandResult {
+  /** Milliseconds from the start of the process to its `exit` event, not to the last byte of output. */
+  readonly durationMs: number;
+}
+
+/** A process that `startCommand` started and that may still be running. */
+export interface RunningCommand {
+  readonly argv: readonly string[];
+  /** The output collected so far. */
+  output(): { readonly stdout: string; readonly stderr: string };
+  /** Settles when the process has ended and its output is complete. Never rejects. */
+  readonly finished: Promise<FinishedCommand>;
+  /** Ends the standard input of a process that was started with `stdin: "pipe"`. */
+  endInput(): void;
+  /**
+   * Ends the process and every process it started: SIGTERM to the whole process group, SIGKILL for what is
+   * left after a grace period. Safe to call again and after the process has ended.
+   */
+  stop(): Promise<FinishedCommand>;
+}
+
+/** How long `stop` waits after SIGTERM, and how long it waits for the group to be empty after the leader ends. */
+const STOP_GRACE_MS = 3000;
+/** How long `finished` waits for the output pipes to close after the process itself has ended. */
+const OUTPUT_DRAIN_MS = 500;
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function errorCode(error: unknown): string {
+  return error instanceof Error && "code" in error && typeof error.code === "string"
+    ? error.code
+    : "UNKNOWN";
+}
+
+/**
+ * Starts a command without a shell and returns at once, while `runCommand` waits for the end. The process is
+ * the leader of a new process group, so that `stop` also ends what it starts (`next dev` forks its server).
+ * The process is stopped when the test that started it finishes, whether the test passed or failed, so no
+ * process outlives its test. Call it inside a test. The default environment is `isolatedEnv()`.
+ */
+export function startCommand(
+  argv: readonly string[],
+  options: {
+    readonly cwd?: string;
+    readonly env?: Record<string, string> | "inherit";
+    readonly stdin?: "ignore" | "pipe";
+  } = {},
+): RunningCommand {
+  const [command, ...args] = argv;
+  if (command === undefined) throw new Error("startCommand: empty argv");
+  const startedAt = performance.now();
+  const child = spawn(command, args, {
+    cwd: options.cwd ?? REPO_ROOT,
+    env: childEnv(options.env),
+    stdio: [options.stdin ?? "ignore", "pipe", "pipe"],
+    detached: true,
+  });
+  let stdout = "";
+  let stderr = "";
+  child.stdout?.setEncoding("utf8");
+  child.stderr?.setEncoding("utf8");
+  child.stdout?.on("data", (chunk: string) => {
+    stdout += chunk;
+  });
+  child.stderr?.on("data", (chunk: string) => {
+    stderr += chunk;
+  });
+
+  let status: number | null = null;
+  let signal: string | null = null;
+  let durationMs = 0;
+  let spawnError: string | null = null;
+  const finished = new Promise<FinishedCommand>((resolve) => {
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      resolve({ argv, status, signal, stdout, stderr, spawnError, durationMs });
+    };
+    child.once("error", (error) => {
+      spawnError = errorCode(error);
+      durationMs = performance.now() - startedAt;
+      settle();
+    });
+    child.once("exit", (code, signalName) => {
+      status = code;
+      signal = signalName;
+      durationMs = performance.now() - startedAt;
+      // A grandchild that holds the pipes open must not keep `finished` waiting for ever.
+      setTimeout(settle, OUTPUT_DRAIN_MS).unref();
+    });
+    child.once("close", settle);
+  });
+
+  const pid = child.pid;
+  /** Sends `name` to the process group, or says that the group is empty (ESRCH). */
+  const signalGroup = (name: NodeJS.Signals | 0): boolean => {
+    if (pid === undefined) return false;
+    try {
+      process.kill(-pid, name);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const stop = async (): Promise<FinishedCommand> => {
+    signalGroup("SIGTERM");
+    const ended = await Promise.race([
+      finished.then(() => true),
+      delay(STOP_GRACE_MS).then(() => false),
+    ]);
+    if (!ended) signalGroup("SIGKILL");
+    const result = await finished;
+    // The leader has ended; what is left in its group gets a moment to end by itself, then is killed.
+    const deadline = performance.now() + STOP_GRACE_MS;
+    while (signalGroup(0) && performance.now() < deadline) await delay(50);
+    signalGroup("SIGKILL");
+    return result;
+  };
+
+  const running: RunningCommand = {
+    argv,
+    output: () => ({ stdout, stderr }),
+    finished,
+    endInput: () => {
+      child.stdin?.end();
+    },
+    stop,
+  };
+  onTestFinished(async () => {
+    await running.stop();
+  });
+  return running;
 }
 
 /**

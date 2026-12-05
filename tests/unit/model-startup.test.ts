@@ -5,6 +5,7 @@ import type { SourceFile } from "typescript/ast";
 import { isImportDeclaration, isStringLiteral } from "typescript/ast/is";
 import { API } from "typescript/sync";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import {
   ModelConfigError,
   type ModelEnvName,
@@ -12,7 +13,7 @@ import {
   selectModelFromEnv,
 } from "@/lib/ai/model";
 import { checkModelEnvAtStartup, type StartupDeps } from "@/lib/ai/model-startup";
-import { isolatedEnv, resolveTool, runCommand } from "./helpers/sandbox";
+import { isolatedEnv, resolveTool, runCommand, startCommand } from "./helpers/sandbox";
 
 // Keeps the real implementation and records the calls, so that the default `select` of the startup check can
 // be seen without reading the process environment (6.3): a test replaces one call with `mockImplementationOnce`.
@@ -26,7 +27,10 @@ vi.mock("@/lib/ai/model", { spy: true });
  * environment nor ends the test process: the error that the fake `select` throws is the real
  * `ModelConfigError` that `selectModel` builds from a fake `read` that holds marker values (the pattern
  * leak-check-inspects-the-whole-error). The second part loads `model-startup.ts` in a child Node process to
- * see its `server-only` mark, in the form of `chat-contract.test.ts`.
+ * see its `server-only` mark, in the form of `chat-contract.test.ts`. The third part starts the real Web
+ * server (`next dev`) with an invalid `AI_PROVIDER` in a child process and watches it from outside (3.1, 3.2,
+ * 3.5, 7.6, ADR-9); the helpers that it stands on (`startCommand` and `loopback-probe.mjs`) have tests of
+ * their own just before it.
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
@@ -316,5 +320,289 @@ describe("server-only mark of model-startup.ts (5.1)", { timeout: 120_000 }, () 
 
     expect(result.spawnError).toBeNull();
     expect(result.status, `react-server: status (stderr: ${result.stderr.slice(0, 500)})`).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The helpers of the Web server test: `startCommand` (sandbox.ts) and `loopback-probe.mjs`.
+// ---------------------------------------------------------------------------------------------
+
+const PROBE_PATH = join(REPO_ROOT, "tests", "unit", "helpers", "loopback-probe.mjs");
+
+const ProbeResult = z.object({
+  port: z.number().int(),
+  attempts: z.number().int(),
+  successes: z.number().int(),
+  failures: z.number().int(),
+  statuses: z.record(z.string(), z.number().int()),
+  stoppedBy: z.enum(["stdin", "deadline"]),
+});
+
+/** A free loopback port from the probe's own mode: the test process opens no socket and holds no fixed number. */
+function freeLoopbackPort(): number {
+  const result = runCommand([resolveTool("node"), PROBE_PATH, "free-port"]);
+  expect(result.spawnError).toBeNull();
+  expect(result.status, `free-port: status (stderr: ${result.stderr.slice(0, 500)})`).toBe(0);
+  return z.object({ port: z.number().int().min(1).max(65535) }).parse(JSON.parse(result.stdout))
+    .port;
+}
+
+/** Whether a process with this pid exists. Signal 0 only checks; it sends nothing. */
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Waits until `read()` returns a value, or fails after `limitMs`. */
+async function waitFor<T>(what: string, read: () => T | undefined, limitMs = 10_000): Promise<T> {
+  const deadline = performance.now() + limitMs;
+  for (;;) {
+    const value = read();
+    if (value !== undefined) return value;
+    if (performance.now() > deadline) throw new Error(`timed out after ${limitMs} ms: ${what}`);
+    await sleep(25);
+  }
+}
+
+describe("startCommand starts a process and always stops it (ADR-9)", { timeout: 30_000 }, () => {
+  it("collects the output and the exit status of a process that ends by itself", async () => {
+    const running = startCommand([
+      resolveTool("node"),
+      "--eval",
+      'process.stdout.write("out-text"); process.stderr.write("err-text"); process.exitCode = 3;',
+    ]);
+
+    const result = await running.finished;
+
+    expect(result.spawnError).toBeNull();
+    expect(result.status, "exit status").toBe(3);
+    expect(result.stdout, "stdout").toBe("out-text");
+    expect(result.stderr, "stderr").toBe("err-text");
+    expect(result.durationMs, "duration").toBeGreaterThan(0);
+  });
+
+  it("reports a command that cannot start by its error code", async () => {
+    const running = startCommand(["/nonexistent/genai-lab-test-command"]);
+
+    const result = await running.finished;
+
+    expect(result.spawnError, "spawn error").toBe("ENOENT");
+    expect(result.status, "exit status").toBeNull();
+  });
+
+  it("ends the process and the processes it started, when stop is called", async () => {
+    // The leader starts a child of its own and prints its pid; both then wait for ever.
+    const running = startCommand([
+      resolveTool("node"),
+      "--input-type=module",
+      "--eval",
+      [
+        'import { spawn } from "node:child_process";',
+        'const child = spawn(process.execPath, ["--eval", "setInterval(() => {}, 1000)"], { stdio: "ignore" });',
+        "console.log(child.pid);",
+        "setInterval(() => {}, 1000);",
+      ].join("\n"),
+    ]);
+    const grandchild = Number(
+      await waitFor("the pid of the grandchild", () => /^\d+\n/.exec(running.output().stdout)?.[0]),
+    );
+    try {
+      expect(Number.isInteger(grandchild) && grandchild > 0, "grandchild pid").toBe(true);
+      expect(isAlive(grandchild), "the grandchild runs before stop").toBe(true);
+
+      const result = await running.stop();
+
+      expect(result.signal, "the leader ended by SIGTERM").toBe("SIGTERM");
+      expect(isAlive(grandchild), "the grandchild must be gone after stop").toBe(false);
+    } finally {
+      // A failed test must not leave the grandchild behind either.
+      if (isAlive(grandchild)) process.kill(grandchild, "SIGKILL");
+    }
+  });
+
+  it("stop is safe after the process has ended, and more than once", async () => {
+    const running = startCommand([resolveTool("node"), "--eval", "process.exitCode = 0;"]);
+    await running.finished;
+
+    const first = await running.stop();
+    const second = await running.stop();
+
+    expect(first.status).toBe(0);
+    expect(second.status).toBe(0);
+  });
+});
+
+describe("loopback-probe.mjs (ADR-9)", { timeout: 30_000 }, () => {
+  /** Runs the probe against `port` for about `ms`, then ends its standard input and reads its result. */
+  async function probeFor(port: number, ms: number) {
+    const probe = startCommand([resolveTool("node"), PROBE_PATH, "probe", String(port), "60"], {
+      stdin: "pipe",
+    });
+    await sleep(ms);
+    probe.endInput();
+    const result = await probe.finished;
+    expect(result.status, `probe: status (stderr: ${result.stderr.slice(0, 500)})`).toBe(0);
+    return ProbeResult.parse(JSON.parse(result.stdout));
+  }
+
+  it("gives a free TCP port on its own, in the range of user ports", () => {
+    const port = freeLoopbackPort();
+
+    expect(port).toBeGreaterThanOrEqual(1024);
+    expect(port).toBeLessThanOrEqual(65535);
+  });
+
+  it("sees no success while nothing listens, and stops when its input ends", async () => {
+    const result = await probeFor(freeLoopbackPort(), 1500);
+
+    expect(result.stoppedBy, "stopped by").toBe("stdin");
+    expect(
+      result.attempts,
+      "attempts in 1.5 s, one every 0.25 s from the first at once",
+    ).toBeGreaterThanOrEqual(3);
+    expect(result.successes, "successes").toBe(0);
+    expect(result.failures, "failures").toBe(result.attempts);
+  });
+
+  it("sees a success when a server answers GET /", async () => {
+    // A child process serves on a free loopback port; the test process opens no socket.
+    const server = startCommand([
+      resolveTool("node"),
+      "--input-type=module",
+      "--eval",
+      [
+        'import { createServer } from "node:http";',
+        'const server = createServer((_request, response) => response.end("ok"));',
+        'server.listen(0, "127.0.0.1", () => console.log(server.address().port));',
+      ].join("\n"),
+    ]);
+    const port = Number(
+      await waitFor("the port of the server", () => /^\d+\n/.exec(server.output().stdout)?.[0]),
+    );
+
+    const result = await probeFor(port, 1500);
+
+    expect(
+      result.successes,
+      `successes (statuses ${JSON.stringify(result.statuses)})`,
+    ).toBeGreaterThanOrEqual(2);
+    expect(result.statuses["200"], "status 200").toBe(result.successes);
+    expect(result.failures, "failures").toBe(0);
+  });
+
+  it("refuses arguments that are not a port on its own host", async () => {
+    for (const argv of [
+      ["probe"],
+      ["probe", "0", "5"],
+      ["probe", "70000", "5"],
+      ["probe", "http://example.invalid:80", "5"],
+      ["probe", "8080", "0"],
+      ["probe", "8080"],
+      ["unknown"],
+      [],
+    ]) {
+      const result = await startCommand([resolveTool("node"), PROBE_PATH, ...argv]).finished;
+      expect(result.status, `${argv.join(" ")}: status`).toBe(2);
+      expect(result.stdout, `${argv.join(" ")}: stdout`).toBe("");
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The Web server (3.1, 3.2, 3.5, 7.6; ADR-9): the real `next dev` with an invalid AI_PROVIDER.
+// ---------------------------------------------------------------------------------------------
+
+const NEXT_BIN = join(REPO_ROOT, "node_modules", "next", "dist", "bin", "next");
+/** Non-functional requirement: an invalid value ends the Web server within 30 s of its start. */
+const START_LIMIT_MS = 30_000;
+const DOUBLE_START_SENTENCE = "Another next dev server is already running";
+
+describe("an invalid AI_PROVIDER ends next dev before it takes a request (3.1, 3.2, 3.5, 7.6)", {
+  timeout: 120_000,
+}, () => {
+  it("exits non-zero within 30 s with the sentence and the name, without the value, and answers no GET /", async ({
+    annotate,
+  }) => {
+    const expectedSentence = configError({ AI_PROVIDER: PROVIDER_MARKER }).message;
+    const port = freeLoopbackPort();
+    // Only AI_PROVIDER is invalid; all five names are given, so that nothing of the developer's shell or
+    // `.env.local` reaches the server (ADR-8). `nested` drops NODE_ENV=test and colour settings.
+    const serverEnv = {
+      ...isolatedEnv({ nested: true }),
+      ...EMPTY_MODEL_ENV,
+      AI_PROVIDER: PROVIDER_MARKER,
+      NEXT_TELEMETRY_DISABLED: "1",
+    };
+    // The prober starts first and runs until the server has ended; it keeps its own clock (60 s deadline).
+    const prober = startCommand([resolveTool("node"), PROBE_PATH, "probe", String(port), "60"], {
+      stdin: "pipe",
+    });
+    const server = startCommand(
+      [resolveTool("node"), NEXT_BIN, "dev", "--hostname", "127.0.0.1", "--port", String(port)],
+      { cwd: REPO_ROOT, env: serverEnv },
+    );
+
+    const outcome = await Promise.race([
+      server.finished.then((result) => ({ ended: true as const, result })),
+      sleep(START_LIMIT_MS).then(() => ({ ended: false as const })),
+    ]);
+    // `stop` is a no-op for a server that has ended; for one that has not, it ends it and gives its output.
+    const result = outcome.ended ? outcome.result : await server.stop();
+    prober.endInput();
+    const probeRun = await prober.finished;
+    expect(probeRun.status, `probe: status (stderr: ${probeRun.stderr.slice(0, 500)})`).toBe(0);
+    const probed = ProbeResult.parse(JSON.parse(probeRun.stdout));
+    const output = `${result.stdout}${result.stderr}`;
+
+    // A server that was already running, or a port that was taken, makes everything below meaningless:
+    // name the cause and stop (ADR-9, research I-6).
+    expect(
+      output,
+      "another `next dev` already runs in this directory (a `mise run dev`, or a Playwright server): stop it and run this test again",
+    ).not.toContain(DOUBLE_START_SENTENCE);
+    expect(
+      output,
+      `port ${port} was taken between the probe's free-port answer and the start of next dev`,
+    ).not.toMatch(/EADDRINUSE|address already in use/i);
+    expect(result.spawnError, "next dev must start").toBeNull();
+    // The probe must have watched for the whole life of the server, or (f) would pass for nothing.
+    expect(probed.stoppedBy, "the probe ran until its input ended").toBe("stdin");
+    expect(probed.attempts, "the probe made attempts").toBeGreaterThanOrEqual(1);
+
+    // The measured time goes to the record of the run (the task notes keep it, spec 006 non-functional requirements).
+    await annotate(
+      `next dev ${outcome.ended ? "ended" : "was stopped"} after ${Math.round(result.durationMs)} ms; the probe made ${probed.attempts} attempts and saw ${JSON.stringify(probed.statuses)}`,
+    );
+
+    // (a) a non-zero exit code
+    expect.soft(result.status, "(a) exit code of next dev").not.toBeNull();
+    expect.soft(result.status, "(a) exit code of next dev").not.toBe(0);
+    // (b) the fixed sentence, with the name of the variable
+    expect.soft(output, "(b) the fixed sentence in the output").toContain(expectedSentence);
+    expect.soft(output, "(b) the name of the variable in the output").toContain("AI_PROVIDER");
+    // (c) the value that was set
+    expect.soft(output, "(c) the value must not be in the output").not.toContain(PROVIDER_MARKER);
+    // (e) within 30 s of the start
+    expect
+      .soft(
+        outcome.ended && result.durationMs <= START_LIMIT_MS,
+        `(e) next dev must end within ${START_LIMIT_MS} ms (it ${outcome.ended ? `ended after ${Math.round(result.durationMs)} ms` : "was still running"})`,
+      )
+      .toBe(true);
+    // (f) no success while it lived
+    expect
+      .soft(
+        probed.successes,
+        `(f) GET / must never succeed before the end (statuses ${JSON.stringify(probed.statuses)}, ${probed.attempts} attempts)`,
+      )
+      .toBe(0);
   });
 });
