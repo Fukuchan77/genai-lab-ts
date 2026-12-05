@@ -214,7 +214,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.1
   使う（allowlist の `ollama` は 1 件なので生き残る。ADR-6「allowlist に 2 件目が足されても `AI_MODEL` が効く」を添えて等価と記録する）; `server-only` →
   `model.ts` の `import "server-only"` を消すと (1) が赤; モデル ID の文字列 → `model.ts` に `MODEL_ALLOWLIST.anthropic` の
   1 つ目の値を文字列で書くと (2) が赤; スキーマ 1 つ → `model.ts` に 2 つ目の `z.object(` を足すと (3) が赤
-- [ ] 2.2 (P) クラウドの要求の送り先を公式の URL に固定し、環境の `*_BASE_URL` を読ませない
+- [x] 2.2 (P) クラウドの要求の送り先を公式の URL に固定し、環境の `*_BASE_URL` を読ませない
   - 決定（plan C1・C7、ADR-1、review R2-1）: `PROVIDER_BASE_URLS`（`{ readonly [P in CloudProvider]: string }`。値はパッケージの
     既定と同じ「OpenAI `https://api.openai.com/v1`、Anthropic `https://api.anthropic.com/v1`、Google
     `https://generativelanguage.googleapis.com/v1beta`」）を公開し、3 つの `create*` に
@@ -237,7 +237,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.1
   _Prove:_ `PROVIDER_BASE_URLS[provider]` へ向かう → google の分岐に `PROVIDER_BASE_URLS.openai` を渡すと (a) が赤;
   `OPENAI_BASE_URL` を無視する → openai の分岐から `baseURL` を外すと (b) の OpenAI が赤; `ANTHROPIC_BASE_URL` を無視する →
   anthropic の分岐から `baseURL` を外すと (b) の Anthropic が赤
-- [ ] 2.3 (P) 環境の読み取りとプロバイダの生成の走査を、fixture の対照つきで書く
+- [x] 2.3 (P) 環境の読み取りとプロバイダの生成の走査を、fixture の対照つきで書く
   - 決定（plan「走査の規則」、C7）: `model-contract.test.ts` に足す（(1)〜(3) はタスク 2.1 が書いた）。
     (4) 5.3: `createOpenAI(`・`createAnthropic(`・`createGoogleGenerativeAI(` と 3 つのモジュール指定子が `src/`・`scripts/`・
     `tests/` で `model.ts` だけに現れる（走査テスト自身と `tests/fixtures/` は除く。`@ai-sdk/openai-compatible` は別の文字列）。
@@ -287,7 +287,7 @@ _Depends:_ 2.1
 _Requirements:_ 3.1, 3.2, 3.5, 3.6, 5.1, 5.5, 7.5, 7.6
 _Traces:_ REQ-003, REQ-005, REQ-007, DES-3.3, DES-3.7
 
-- [ ] 3.1 (P) 起動時の検査 `checkModelEnvAtStartup` を、偽の依存のテストを先に書いて作る
+- [x] 3.1 (P) 起動時の検査 `checkModelEnvAtStartup` を、偽の依存のテストを先に書いて作る
   - 決定（plan C3、「Interfaces / Contracts」、ADR-4）: `model-startup.ts` は `import "server-only"` を持ち、
     `StartupDeps`（`select: () => unknown`、`err: (text: string) => void`、`exit: (code: number) => void`）と
     `checkModelEnvAtStartup(deps?: Partial<StartupDeps>): void` を公開する。既定は `selectModelFromEnv`・`console.error`・
@@ -356,7 +356,7 @@ _Depends:_ 2.1
 _Requirements:_ 3.3, 3.4, 3.5, 4.1, 4.2, 4.4, 4.5, 4.6, 4.7, 4.8, 5.4, 5.5, 7.5, 7.7
 _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.4, DES-3.5, DES-3.7
 
-- [ ] 4.1 (P) チャットのルートが `model.ts` からモデルを得るようにし、ルートの形の検査を先に変える
+- [x] 4.1 (P) チャットのルートが `model.ts` からモデルを得るようにし、ルートの形の検査を先に変える
   - 決定（plan C4、ADR-5）: `route.ts` の本体は `return handleChatRequest(request, selectModelFromEnv().model);` の 1 文。import は
     `@/lib/ai/chat` の `handleChatRequest` と `@/lib/ai/model` の `selectModelFromEnv` だけ。要求ごとに呼び、記憶しない。本文の
     検証（段 3 の `parseChatRequest`。strict で未知のキーは 400）は変えない（4.8）。
@@ -374,7 +374,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.4, DES-3.5, DES-3.7
   _Prove:_ 1 文だけ → ルートで `selectModelFromEnv()` の結果を変数に入れてから渡すと形の検査が赤; `ollama.ts` を import しない →
   ルートに `createOllamaModel` の import を足すと import の検査が赤; 未知のキーは 400 → `parseChatRequest` のスキーマの `strict` を
   外すと `chat-request.test.ts` が赤; Ollama の唯一の定義 → ルートに Ollama のポート番号を書くと `chat-contract.test.ts` の走査が赤
-- [ ] 4.2 (P) スクリプト共通のモデルの選択と表示（`chooseModel`）と失敗の案内（`connectionHelp`）を、偽の依存のテストを先に書いて作る
+- [x] 4.2 (P) スクリプト共通のモデルの選択と表示（`chooseModel`）と失敗の案内（`connectionHelp`）を、偽の依存のテストを先に書いて作る
   - 決定（plan C5、「Interfaces / Contracts」）: `scripts/model-choice.ts`（消せる構文、`import type`、`.ts` の拡張子）。
     `ChooseModelDeps`（`select: () => SelectedModel`、`out`、`err`）と `chooseModel(deps): SelectedModel | null`: `select()` を呼び、
     `ModelConfigError` なら `err(error.message)` して `null`、通ったら `out("provider: <p>")` と `out("model: <id>")` を出して返す。

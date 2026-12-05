@@ -33,3 +33,48 @@
 - Learning: `vi.mock(path, { spy: true })` keeps the real module and records calls; it also catches the relative `./ollama.ts` import because Vitest matches the resolved file
 - Commit: 9d5cd5e `feat(ai): choose the provider and model from validated settings in model.ts`
 - Ship (wave 2): GO. Validation — task 2.1 `[x]`; boundary clean (risk triggers: only `test-modified: tests/unit/model-contract.test.ts`, the planned append); count delta 1137 → 1198 (+61 = `model.test.ts` 54 + `model-contract.test.ts` 7 new); coverage N/A (no coverage provider is declared in the project; the 24-mutation record stands in). Codex ship review (`.sdd/reviews/006-provider-abstraction-ship-wave2-codex.md`): two LOW findings on traceability wording (4.3 and 7.8 claimed too early), both fixed in the record. Final `mise run gate` exit 0: 33 files / 1198 tests, `model.test.ts` 54 and `model-contract.test.ts` 9 listed, E2E @smoke 2 passed
+
+## Wave 3 (fleet, 2026-12-05)
+
+Base 0405d10; five worktrees, `--max-parallel 3` (batch A 2.2, 2.3, 4.1; batch B 3.1, 4.2 as slots freed). Task 4.1 was the E2E owner; the others ran `check`, `typecheck`, `check:model-ids`, `check:secrets`, `test`.
+
+### Task 2.2 — クラウドの送り先を公式の URL に固定
+- Commit: 9709bf4 `feat(ai): pin cloud requests to the official base URLs and ignore *_BASE_URL` (merged via 8316a1b)
+- RED: with `PROVIDER_BASE_URLS` declared but not passed, 2 failed: "the URL of the request (http://127.0.0.1:9/hostile/responses) must start with https://api.openai.com/v1/" and the same for `/hostile/messages` and Anthropic. (a) was green at RED (no `*_BASE_URL` in the test process; package default equals the constant), made non-vacuous by M1
+- GREEN: `model.test.ts` 60 passed; slowest mock test 1 ms, child probe 374–468 ms (OpenAI), 182 ms (Anthropic)
+- PROVE: google gets `PROVIDER_BASE_URLS.openai` → (a) red; openai without `baseURL` → (b) OpenAI red; anthropic without `baseURL` → (b) Anthropic red; extra M4 (google host changed in the constant) → official-origin test red. No survivors
+- Gate (worker): five steps green, unit 33 files / 1204 tests
+
+### Task 2.3 — 環境の読み取りとプロバイダの生成の走査
+- Commit: 50f92e9 `test(ai): scan provider creation and environment reads outside model.ts` (merged via 823b73b)
+- RED: fixture without the contrast forms and a stub `scanSource`: "expected [] to deeply equal [ { …(3) } × 11 ]" (A), "× 8" (B), "× 7" (C); expected arrays written from the fixture text
+- GREEN: `model-contract.test.ts` 9 → 59 tests; slowest repository scan 89 ms (`{ timeout: 5000 }`, parses about 76 files like `agent-scans`), fixture checks 1.6 ms
+- PROVE: 35 mutations, all red — `_Prove:_` items: `createOpenAI(` in `route.ts` → (4) red at `route.ts:11`; `process.env.HOME` in `scripts/hello.ts` → (5) red; `const { AI_MODEL } = process.env` in `model.test.ts` → (6) red; destructuring dropped → 7 red; object-literal keys counted → B fixture red; `instrumentation.ts` item deferred to 5.2 (10 synthetic controls on the `NEXT_RUNTIME` rule meanwhile). Four extra mutations first survived (parser always `ts`, `.tsx` as `.ts`, fixtures scanned, sort removed) and were closed with sharper tests
+- Deviation (for ship review): scan (4) is syntactic (factory calls and specifiers in import / export-from / `import()` / `require` / import-equals), not textual, because `tests/unit/repo-policy.test.ts:143` (c1ee2b0) writes the three package names as dependency-list strings. A `vi.mock("@ai-sdk/openai")` call is not counted
+- Gate (worker): five steps green, unit 33 files / 1248 tests
+
+### Task 3.1 — 起動時の検査 `checkModelEnvAtStartup`
+- Commit: 2a70018 `feat(ai): check the model settings once at startup in model-startup.ts` (merged via 0da6ad9)
+- RED: exports-only skeleton, 20 of 22 failed by assertion ("err calls: expected \"vi.fn()\" to be called 1 times, but got 0 times", "the error must be thrown again: expected false to be true", "default conditions: status: expected +0 not to be +0"); the leak test first passed on empty output and was tightened with a call-count precondition
+- GREEN: `model-startup.test.ts` 22 passed; slowest mock 3 ms, child process 308 ms
+- PROVE: 11 mutations, all red — the five `_Prove:_` items (no `err`; `exit(0)`; swallow other errors; `err("ok")` on success; `import "server-only"` removed) plus exit-before-err, default `console.log`, default select bypassed, select twice, stack in the message, and a value leak in `model.ts` (temporary)
+- Gate (worker): five steps green, unit 34 files / 1220 tests
+
+### Task 4.1 — チャットのルートが `model.ts` からモデルを得る
+- Commit: 406247f `feat(chat): take the chat route's model from selectModelFromEnv` (merged via 4c2c8c8)
+- RED: 3 of 149 in `chat-contract.test.ts` failed: imports "[createOllamaModel …; handleChatRequest …] instead of [handleChatRequest …; selectModelFromEnv …]", "expected [ '@/lib/ai/ollama' ] to deeply equal []", and the one-statement body check
+- GREEN: `chat-contract` 149 + `chat-request` 63 passed
+- PROVE: variable before passing → body red; `createOllamaModel` import → import checks red; Ollama port / `createOpenAICompatible(` in the route → single-definition scan red; `process.env` argument → 7.3 red. Survivor: `chatRequestSchema` without `strict` (63/63 green) — double defense: `structureError` refuses unknown keys first (`chat-request.ts` comment "2 to 4. the structure (`structureError`); 5. the values, by the strict schema"); removing that check is red (M3b), both together give "expected 200 to be 400" (M3c)
+- Deviation / follow-up: the hello check accepts both the stage 2–5 form (`ollama.ts`) and the stage 6 form (`model.ts`), because `scripts/hello.ts` changes in 4.3 and 4.3's boundary does not include `chat-contract.test.ts`. The `stage2to5` branch of `helloModelProblems` must be removed after 4.3; it needs an owner
+- Gate (worker, E2E owner): `mise run verify` exit 0, 33 files / 1215 tests, E2E @smoke 2 passed
+
+### Task 4.2 — `chooseModel` と `connectionHelp`
+- Commit: ad56db6 `feat(scripts): add chooseModel and connectionHelp for the manual scripts` (merged via 27996c4)
+- RED: exports-only stub, 27 of 45 failed by assertion ("the standard output lines, in order: expected [] to deeply equal ['provider: …', …(1)]", "expected [] to deeply equal ['Could not connect to openai.']")
+- GREEN: `model-choice.test.ts` 45 passed; slowest 2 ms (`{ timeout: 1000 }`)
+- PROVE: 11 mutations, all red (line order, no `err`, all errors to `null`, 404 pull line dropped, cloud gets Ollama help, key name fixed to `OPENAI_API_KEY`, `JSON.stringify(selected)` appended, plus name-instead-of-instanceof, 403 without help, `provider:` dropped). The leak mutation first survived only through the table rows (double defense, plan Data Model: the key does not appear in enumerable properties); the leak test was then made non-vacuous with a selection carrying the key in an enumerable property. Equivalent: hard-coded `MODEL_ALLOWLIST.ollama[0]` (one Ollama ID, ADR-6)
+- Gate (worker): five steps green, unit 34 files / 1243 tests
+
+### Integration (wave 3)
+- Five `--no-ff` merges in dependency order, no conflicts
+- Post-merge `mise run verify`: exit 0 — check 92 files, model-ids 90 files / 0 findings, no leaks, unit 35 files / 1338 tests, E2E @smoke 2 passed
