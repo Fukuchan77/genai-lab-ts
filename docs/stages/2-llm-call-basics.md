@@ -45,16 +45,20 @@ SDK の仕事で、`callModel` は SDK が投げた例外を `CallFailedError` �
 
 ## 動かす
 
-Ollama を使うので、API キーも課金も要らない。ローカルのモデルを 1 回呼んで、応答と usage を表示する。
+既定では Ollama を使うので、API キーも課金も要らない。ローカルのモデルを 1 回呼んで、応答と usage を表示する。
+モデルは `AI_PROVIDER` と `AI_MODEL` で選ばれ、何も書かなければ Ollama になる（切り替え方は
+[段 6 の解説](6-provider-abstraction.md)）。
 
 1. [Ollama](https://ollama.com/) を導入して起動する。アプリを開くか、`ollama serve` を実行する。
 2. モデルを取得する。`ollama pull` に渡すモデル ID は [src/lib/ai/model-allowlist.ts](../../src/lib/ai/model-allowlist.ts) の
    `ollama` の項目を見る。未取得のまま次の手順を実行すると、正確な `ollama pull` のコマンドが表示される。
 3. `mise run hello` を実行する。
 
-成功すると、次の 4 行が表示されて終了コード 0 で終わる。
+成功すると、次の 5 行が表示されて終了コード 0 で終わる。先頭の 2 行は、モデルを呼ぶ前に表示される（`provider:` の行は段 6 で
+加わった）。
 
 ```text
+provider: <使ったプロバイダ>
 model: <使ったモデル ID>
 reply: <応答のテキスト>
 inputTokens: <入力のトークン数>
@@ -63,7 +67,7 @@ outputTokens: <出力のトークン数>
 
 モデルがトークン数を報告しなかった項目は、数ではなく `unknown` と表示される（`0` ではない）。
 
-Ollama が起動していないときは、起動方法と `ollama pull` のコマンドを標準エラーに表示して、終了コード 1 で止まる。
+プロバイダが Ollama（既定）で、Ollama が起動していないときは、起動方法と `ollama pull` のコマンドを標準エラーに表示して、終了コード 1 で止まる。
 再試行を 2 回してから案内するので、数秒かかる。モデルが未取得のときは `ollama pull` のコマンドだけを表示する。
 
 `node scripts/hello.ts` と直接実行してはいけない。`basics.ts` が `server-only` を読み込み、Node の既定の条件では
@@ -105,32 +109,31 @@ mise run test      # 単体テストだけ
 mise run verify    # lint、型、モデル ID、秘密値、単体テスト、E2E smoke を順に実行
 ```
 
-`hello` スクリプト自体は Ollama が要るため、自動テストを持たない。動作は上の「動かす」で自分で確かめる。
+`hello` スクリプトの実モデルの呼び出し（既定は Ollama）は、自動テストを持たない。動作は上の「動かす」で自分で確かめる。
 
 ## プロバイダを変える方法
 
-`scripts/hello.ts` の「モデル生成の 1 行」と、その import を差し替えれば、Ollama 以外のモデルを呼べる。
-`callModel` は変えない（モデルを引数で受け取るため）。
+`callModel` は変えずに、Ollama 以外のモデルを呼べる。`callModel` はモデルを引数で受け取るので、渡すモデルだけが変わる。
+段 2 の時点では、クラウドのプロバイダのパッケージは入っておらず、スクリプトを手で書き換える必要があった。段 6 で、3 つの
+パッケージを入れ、環境変数 `AI_PROVIDER` で切り替えられるようにした。いまは、`scripts/hello.ts` を書き換えずに、
+[src/lib/ai/model.ts](../../src/lib/ai/model.ts) がモデルを作って渡す。
 
-| プロバイダ | 入れるパッケージ | import とモデル生成の 1 行 | API キーの環境変数 |
+`model.ts` がクラウドのモデルを作る書き方は、次のとおり。いずれも `create*` にキーと送り先を渡す。環境変数を読むのは
+`model.ts` だけで、`hello.ts` は読まない。
+
+| プロバイダ | 入れるパッケージ | モデル生成の書き方 | API キーの環境変数 |
 | --- | --- | --- | --- |
-| Anthropic | `@ai-sdk/anthropic` | `import { anthropic } from "@ai-sdk/anthropic";` と `const model = anthropic(MODEL_ID);` | `ANTHROPIC_API_KEY` |
-| OpenAI | `@ai-sdk/openai` | `import { openai } from "@ai-sdk/openai";` と `const model = openai(MODEL_ID);` | `OPENAI_API_KEY` |
-| Google | `@ai-sdk/google` | `import { google } from "@ai-sdk/google";` と `const model = google(MODEL_ID);` | `GOOGLE_GENERATIVE_AI_API_KEY` |
+| Anthropic | `@ai-sdk/anthropic` | `createAnthropic({ apiKey, baseURL })(modelId)` | `ANTHROPIC_API_KEY` |
+| OpenAI | `@ai-sdk/openai` | `createOpenAI({ apiKey, baseURL })(modelId)` | `OPENAI_API_KEY` |
+| Google | `@ai-sdk/google` | `createGoogleGenerativeAI({ apiKey, baseURL })(modelId)` | `GOOGLE_GENERATIVE_AI_API_KEY` |
 
-手順は次のとおり。
+`modelId` は、[src/lib/ai/model-allowlist.ts](../../src/lib/ai/model-allowlist.ts) の該当プロバイダの項目だけから取る。ファイルに
+直接書くと `mise run check:model-ids` が失敗する。`.env.example` には変数名しか置かない。API キーは自分の環境（`.env.local`）に
+書き、リポジトリにも会話にも貼らない。
 
-1. **先に plan を改正する**: パッケージを入れる前に、`specs/002-llm-call-basics/plan.md` か新しい spec に依存を宣言する
-   （憲章 原則 10）。そのうえで exact 版を入れる（公開から 24 時間以上たった版）。
-2. **差し替える**: 上の表の import と 1 行に置き換える。`MODEL_ID` は
-   `MODEL_ALLOWLIST.<provider>[0]` のように、allowlist から取る。`.env.example` には変数名しか置かない。API キーは
-   自分の環境で設定し、リポジトリにも会話にも書かない。
-3. **モデル ID は allowlist のものに限る**: [src/lib/ai/model-allowlist.ts](../../src/lib/ai/model-allowlist.ts) の
-   該当プロバイダの項目だけを使う。ファイルに直接書くと `mise run check:model-ids` が失敗する。
-
-段 2 の時点では、この 3 つのパッケージは入っていない。この手順は、そのままでは実行できない。上の手順 1 で
-パッケージを入れてから初めて動く。環境変数による切り替え（`AI_PROVIDER`、`OLLAMA_BASE_URL` を含む）は段 6 で扱う。
-段 2 では、スクリプトを手で書き換える。
+切り替えの手順（`.env.local` に何を書くか）、モデルの選び方、不正な値を書いたときの拒否は、
+[段 6 の解説](6-provider-abstraction.md)を見る。Ollama の接続先は、段 3 から固定のままである（段 3 の 7.3）。環境変数からは
+読まない。
 
 ## この段で扱わないこと
 
