@@ -10,6 +10,7 @@ Experimental Generative AI app lab built with Next.js, React, TypeScript, Vercel
 続いて [段 3: ストリーミング UI](docs/stages/3-streaming-ui.md)。
 続いて [段 4: 構造化出力](docs/stages/4-structured-output.md)。
 続いて [段 5: ツールと承認](docs/stages/5-tools-and-approval.md)。
+続いて [段 6: プロバイダ抽象化](docs/stages/6-provider-abstraction.md)。
 
 ## セットアップ
 

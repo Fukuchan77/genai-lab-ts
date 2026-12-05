@@ -14,7 +14,7 @@
 
 読むのは `src/lib/ai/basics.ts` の 1 ファイルと、それを呼ぶ `scripts/hello.ts`。モデルは `callModel` の第 1 引数で
 受け取る。関数の中でモデルを作らないので、テストでは `ai/test` のモックモデルに差し替えられる
-（本物のモデルを呼ぶのは `scripts/hello.ts` だけ）。この関数の振る舞いを確かめるテストは
+（この段で本物のモデルを呼ぶのは `scripts/hello.ts` だけ。段 3 以降はチャットのルートと `extract`・`agent` も呼ぶ）。この関数の振る舞いを確かめるテストは
 [tests/unit/llm-call-basics.test.ts](../../tests/unit/llm-call-basics.test.ts) にある。
 
 | 学ぶこと | どこを読むか | 要点 |

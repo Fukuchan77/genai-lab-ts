@@ -35,7 +35,7 @@ Ollama）の切り替え、モデル allowlist、環境変数を Zod で 1 回�
                                        SelectedModel { provider, modelId, model } ──▶ callModel / streamChat / extractTask / createGuardedAgent
 入口は 4 つ:
   チャットのルート（route.ts）   要求ごとに selectModelFromEnv() を呼ぶ。起動時には instrumentation.ts の register が 1 回検証する
-  手動スクリプト 3 本            chooseModel が selectModelFromEnv() を呼ぶ（hello.ts、extract-task.ts、task-agent.ts）
+  手動スクリプト 3 本            selectModelFromEnv を chooseModel の select に渡す（hello.ts、extract-task.ts、task-agent.ts）
 環境変数の出どころ: シェルと .env.local（サーバー側だけ。両方にあればシェルの値が勝つ）
 ```
 
@@ -122,7 +122,7 @@ Ollama の接続先は、段 3 から変わらず `ollama.ts` の固定値であ
   要求を受け付ける（`node_modules/next/dist/docs/app/guides/instrumentation.md`）。`register` は、Node.js のランタイムのときだけ
   `model-startup.ts` を読み込み、`checkModelEnvAtStartup` が `selectModelFromEnv()` を呼ぶ。`ModelConfigError` なら、変数の名前と
   受け付ける値だけの固定の文を標準エラーに出して、終了コード 1 で終わる。値が正しければ何も出さない。
-- **手動スクリプト**: `chooseModel` が、モデルを呼ぶ前に `selectModelFromEnv()` を呼ぶ。`ModelConfigError` なら同じ文を標準エラーに
+- **手動スクリプト**: 各スクリプトが `selectModelFromEnv` を `chooseModel` の `select` に渡し、`chooseModel` がモデルを呼ぶ前にそれを呼ぶ。`ModelConfigError` なら同じ文を標準エラーに
   出して `null` を返し、スクリプトは終了コード 1 で終わる。通れば `provider:` と `model:` の 2 行を表示してから、段 2・4・5 の関数に
   モデルを渡す。
 - **チャットのルートは、要求ごとに `selectModelFromEnv()` を呼ぶ**。モデルを記憶しない。起動時の検査が 1 回だけなのは、サーバーの
@@ -278,9 +278,9 @@ Ollama はキーを要らず、読みもしない。
 | 不正な値を Zod で拒否する | 同上（`rejections`、`the error text`、`the error carries no value it was given`） | 同上 | 大文字・小文字の違い、前後の空白、別のプロバイダのモデル、空のキーが `ModelConfigError` になる。2 つ以上が不正なときの変数の並び。エラーのメッセージ、原因、列挙できるすべてのプロパティに、渡した値もキーも無い。`CallFailedError` と見分けられる |
 | 不正な値で、Web サーバーが起動時に止まる | [tests/unit/model-startup.test.ts](../../tests/unit/model-startup.test.ts) | `pnpm exec vitest run tests/unit/model-startup.test.ts` | `checkModelEnvAtStartup` が、偽の依存で、設定エラーを固定の文と終了コード 1 にし、それ以外のエラーはそのまま投げ、正しい値では何も出さない。実際に `next dev` を子プロセスで、不正な `AI_PROVIDER` で起動すると、30 秒以内に 0 でない終了コードで終わり、文に変数の名前があり、値は無く、その間に `GET /` が一度も成功しない。実行中は `mise run dev` を止めておく |
 | 不正な値で、手動スクリプトがモデルを呼ばずに止まる | [tests/unit/model-choice.test.ts](../../tests/unit/model-choice.test.ts) | `pnpm exec vitest run tests/unit/model-choice.test.ts` | `chooseModel` が、偽の依存で、正しい値ではプロバイダとモデル ID を表示し（キーは表示しない）、不正な値では固定の文だけを出して `null` を返す。`connectionHelp` が、Ollama には起動と `ollama pull` の案内を出し、クラウドには出さない。`hello.ts` を子プロセスで不正な値のまま起動すると、5 秒以内に終了コード 1 で終わる |
-| プロバイダの選択が 1 か所にある、キーがサーバー側だけにある | [tests/unit/model-contract.test.ts](../../tests/unit/model-contract.test.ts) | `pnpm exec vitest run tests/unit/model-contract.test.ts` | `model.ts` が `server-only` を読み、モデル ID の文字列を持たず、スキーマが 1 つ。5 つの変数の読み取りと、プロバイダのモデルの生成が `model.ts` の外に無い。4 つの入口が `selectModelFromEnv` から得る。3 つのプロバイダのパッケージが exact の版で宣言されている。`.env.example` が 5 つの名前だけを持つ |
+| プロバイダの選択が 1 か所にある、キーがサーバー側だけにある | [tests/unit/model-contract.test.ts](../../tests/unit/model-contract.test.ts) | `pnpm exec vitest run tests/unit/model-contract.test.ts` | `model.ts` が `server-only` を読み、モデル ID の文字列を持たず、スキーマが 1 つ。5 つの変数の読み取りと、プロバイダのモデルの生成が `model.ts` の外に無い。4 つの入口が `selectModelFromEnv` を import し、`ollama.ts` を読み込まない。3 つのプロバイダのパッケージが exact の版で宣言されている。`.env.example` が 5 つの名前だけを持つ |
 | チャットのルート | [tests/unit/chat-contract.test.ts](../../tests/unit/chat-contract.test.ts) | `pnpm exec vitest run tests/unit/chat-contract.test.ts` | ルートが `handleChatRequest` と `selectModelFromEnv` だけを import し、本体が 1 文で、環境変数を読まない（要求の本文からプロバイダやモデルを受け取らない）。Ollama の接続先の定義は `ollama.ts` だけにある |
-| `mise run verify` が学習者の環境に左右されない | [tests/unit/repo-policy.test.ts](../../tests/unit/repo-policy.test.ts) | `pnpm exec vitest run tests/unit/repo-policy.test.ts` | E2E の Web サーバーが、5 つの変数を空の文字列にして起動する。学習者のシェルや `.env.local` に何があっても、既定の状態で起動する |
+| `mise run verify` が学習者の環境に左右されない | [tests/unit/repo-policy.test.ts](../../tests/unit/repo-policy.test.ts) | `pnpm exec vitest run tests/unit/repo-policy.test.ts` | `playwright.config.ts` の `webServer.env` が 5 つの変数を空の文字列にしていることを、設定を読んで確かめる（子プロセスは動かさない） |
 
 モデル ID が `model-allowlist.ts` のほかに無いことは、`mise run check:model-ids` が調べる。この解説にもモデル ID は書けない。
 このコマンドは `docs/` も読む。

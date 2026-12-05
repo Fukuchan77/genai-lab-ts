@@ -21,7 +21,7 @@
 | [src/app/api/chat/route.ts](../../src/app/api/chat/route.ts) | `POST /api/chat`。要求とモデルを `handleChatRequest` に渡すだけの薄い層 |
 | [src/lib/ai/chat.ts](../../src/lib/ai/chat.ts) | `handleChatRequest`（要求を検証して、400 か応答を返す）と `streamChat`（`streamText` を呼んで UI message stream を返す） |
 | [src/lib/ai/chat-request.ts](../../src/lib/ai/chat-request.ts) | `parseChatRequest`。要求の本文を境界で 1 回だけ strict に検証する |
-| [src/lib/ai/ollama.ts](../../src/lib/ai/ollama.ts) | Ollama の接続先と、モデルを作る `createOllamaModel`。モデル ID は allowlist の `ollama` の先頭のエントリを使う。段 6 からは、`model.ts` が呼ぶ |
+| [src/lib/ai/ollama.ts](../../src/lib/ai/ollama.ts) | Ollama の接続先と、モデルを作る `createOllamaModel`。モデル ID の既定は allowlist の `ollama` の先頭のエントリ。段 6 からは、`model.ts` が選んだ allowlist の中の ID を渡して呼ぶ |
 
 `src/app/page.tsx` は React Server Component のままで、`<Chat />` を置くだけ。AI の呼び出しも環境変数の読み取りもしない。
 
