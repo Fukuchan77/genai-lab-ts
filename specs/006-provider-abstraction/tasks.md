@@ -496,7 +496,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.6, DES-3.7
   既定の状態で起動する
   _Prove:_ 5 つの名前を空の文字列で → `GOOGLE_GENERATIVE_AI_API_KEY` の行を消すと設定の検査が赤; 不正な値があっても既定で起動する
   → deferred to 8.3
-- [ ] 5.2 `.env.example` を実物に合わせ、入口と起動時の検査の唯一の定義を走査で閉じる
+- [x] 5.2 `.env.example` を実物に合わせ、入口と起動時の検査の唯一の定義を走査で閉じる
   - 決定（plan C6・C7、「走査の規則」）: `.env.example` は 5 つの名前と説明だけを持ち、値を持たず、`OLLAMA_BASE_URL` の行を持たない。
     `AI_PROVIDER` の説明は「空なら `ollama`」、`AI_MODEL` の説明は「選んだプロバイダの allowlist（`src/lib/ai/model-allowlist.ts`）の
     値。空なら既定」（5.6）。`model-contract.test.ts` に足す: (7) `.env.example` の代入の行の名前の集合が 5 つちょうどで、どの行も
@@ -525,6 +525,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.6, DES-3.7
 ### Implementation Notes
 
 - 5.1（1455982）: `repo-policy.test.ts` に既存の `playwright.config.ts` の検査は無かったので、設定のオブジェクトを import して `webServer.env` の実際の値を調べる形にした（子プロセスなし、型アサーションなし）。5 つの名前は配列の文字列リテラルだけに書く。
+- 5.2: 4 つの入口のうち 3 つのスクリプトは、`agent-script.test.ts` の 10.13（ほかの unit テストにスクリプト名を書かない）に触れないよう、`hello`・`extract`・`agent` のタスクの `run` 行から `taskArgv` で導く（タスクは走らせない）。Codex の VDD レビューの LOW 2 件を受け、`.env.example` の検査は既定の文言（`Empty means ollama`、`chosen provider`、`Empty means the default`）と `=` の無い行も見る。
 
 ---
 
