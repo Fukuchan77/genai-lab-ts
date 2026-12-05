@@ -424,8 +424,8 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.4, DES-3.5, DES-3.7
   - 継ぎ目: 3 時間を超えそうなら、`hello`（と 7.7）と `extract` の間で分ける。
   _Boundary:_ `scripts/hello.ts`, `scripts/extract-task.ts`, `mise.toml`, `tests/unit/hello-task.test.ts`, `tests/unit/extract-task-script.test.ts`, `tests/unit/model-choice.test.ts`, `tests/unit/chat-contract.test.ts`
   _Depends:_ 4.2
-  _Requirements:_ 3.3, 3.4, 3.5, 4.2, 4.4, 4.5, 4.6, 4.7, 7.7
-  _Traces:_ REQ-003, REQ-004, REQ-007, DES-3.5, DES-3.7
+  _Requirements:_ 3.3, 3.4, 3.5, 4.2, 4.4, 4.5, 4.6, 4.7, 5.5, 7.7
+  _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.5, DES-3.7
   _Done when:_ `hello` と `extract` のタスクが `.env.local` を読むコマンドで、2 本のスクリプトがモデルを `chooseModel` から得て
   呼び出しより前に表示し、失敗の案内を `connectionHelp` から出し、不正な値の `hello` は終了コード 1 で固定の文を出し、値を出さず、
   モデルを呼ばずに 5 秒以内に終わる。`chat-contract.test.ts` の hello の検査は段 6 の形だけを受け付ける
