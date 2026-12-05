@@ -21,6 +21,16 @@ export default defineConfig({
     url: ORIGIN,
     // Always start our own server, so the tests never run against a stale or foreign one.
     reuseExistingServer: false,
-    env: { NEXT_TELEMETRY_DISABLED: "1" },
+    env: {
+      NEXT_TELEMETRY_DISABLED: "1",
+      // The server starts in the default state (Ollama), whatever the learner's shell or `.env.local`
+      // holds: Next.js does not overwrite a variable that is already set, even to an empty string
+      // (spec 006, ADR-8).
+      AI_PROVIDER: "",
+      AI_MODEL: "",
+      OPENAI_API_KEY: "",
+      ANTHROPIC_API_KEY: "",
+      GOOGLE_GENERATIVE_AI_API_KEY: "",
+    },
   },
 });
