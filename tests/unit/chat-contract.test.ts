@@ -35,10 +35,10 @@ import { expectGateSuccess, resolveTool, runCommand, taskRun } from "./helpers/s
  * 1.1, 1.7, 3.8, 7.1, 7.2, 7.3): the Ollama connection is defined in one file, its model ID comes from the
  * allowlist and nowhere else, it reads no environment variable, and it carries the `server-only` mark;
  * `chat.ts` creates no provider and no model; `chat.ts` and `chat-request.ts` carry the `server-only`
- * mark; the chat route only hands the request and the Ollama model to `handleChatRequest`; and no file
- * under `src/` but the chat screen has the `"use client"` directive. The checks read the source as text or
- * as a syntax tree, or load a module in a child Node process. Nothing here imports one of these modules
- * into the test process or calls a model.
+ * mark; the chat route only hands the request and the model that `model.ts` selects to `handleChatRequest`
+ * (spec 006, 4.1, 4.8, 5.4); and no file under `src/` but the chat screen has the `"use client"` directive.
+ * The checks read the source as text or as a syntax tree, or load a module in a child Node process. Nothing
+ * here imports one of these modules into the test process or calls a model.
  *
  * It also checks the two mise tasks of stage 3, `dev` and `e2e:all`, and where they are and are not
  * reachable from (7.6, 7.7, 8.5, 8.6). The CI step that runs `e2e:all` is checked in
@@ -47,6 +47,7 @@ import { expectGateSuccess, resolveTool, runCommand, taskRun } from "./helpers/s
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 const OLLAMA_PATH = "src/lib/ai/ollama.ts";
+const MODEL_PATH = "src/lib/ai/model.ts";
 const HELLO_PATH = "scripts/hello.ts";
 const SELF_PATH = "tests/unit/chat-contract.test.ts";
 
@@ -136,6 +137,29 @@ function scannedFiles(): string[] {
   );
 }
 
+/**
+ * Why `source` does not take its model from model.ts. The stage 6 form imports `selectModelFromEnv` from model.ts
+ * and loads nothing from ollama.ts. The stage 2 to 5 form (`createOllamaModel` and `OLLAMA_MODEL_ID` from
+ * ollama.ts, nothing from model.ts) is still allowed, because `scripts/hello.ts` changes in the later hello task
+ * (006 task 4.3), which does not own this file.
+ */
+function helloModelProblems(source: string): string[] {
+  return withSourceFile(source, (file) => {
+    const fromModel = namedImports(file, "../src/lib/ai/model.ts");
+    const fromOllama = namedImports(file, "../src/lib/ai/ollama.ts");
+    const loadsOllama = moduleSpecifiers(file).some((name) => /(^|\/)ollama(\.ts)?$/.test(name));
+    const stage6 = fromModel.length === 1 && fromModel[0] === "selectModelFromEnv" && !loadsOllama;
+    const stage2to5 =
+      fromModel.length === 0 &&
+      fromOllama.length === 2 &&
+      fromOllama.includes("createOllamaModel") &&
+      fromOllama.includes("OLLAMA_MODEL_ID");
+    return stage6 || stage2to5
+      ? []
+      : ["does not import selectModelFromEnv from model.ts (and nothing from ollama.ts)"];
+  });
+}
+
 describe("the Ollama definition is in one file (7.2)", () => {
   it("keeps the address and the model factory out of every other file in src, scripts and tests", () => {
     const files = scannedFiles();
@@ -164,11 +188,43 @@ describe("the Ollama definition is in one file (7.2)", () => {
     expect(marksIn("export const model = createOllamaModel();")).toEqual([]);
   });
 
-  it("is used by the hello script, which takes the model and its ID from ollama.ts", () => {
-    const names = withSourceFile(readText(HELLO_PATH), (file) =>
-      namedImports(file, "../src/lib/ai/ollama.ts"),
-    );
-    expect(names).toEqual(expect.arrayContaining(["createOllamaModel", "OLLAMA_MODEL_ID"]));
+  it("is used by the hello script, which takes its model from model.ts (006: 4.1, 5.4)", () => {
+    expect(helloModelProblems(readText(HELLO_PATH))).toEqual([]);
+  });
+
+  describe("controls: the hello check accepts each form it allows and refuses the rest", {
+    timeout: 1000,
+  }, () => {
+    const FROM_MODEL = 'import { selectModelFromEnv } from "../src/lib/ai/model.ts";';
+    const FROM_OLLAMA =
+      'import { createOllamaModel, OLLAMA_MODEL_ID } from "../src/lib/ai/ollama.ts";';
+
+    it.each([
+      ["the stage 6 form, the model from model.ts", FROM_MODEL],
+      ["the stage 2 to 5 form, until the hello task switches the script", FROM_OLLAMA],
+    ])("accepts %s", (_name, source) => {
+      expect(helloModelProblems(source)).toEqual([]);
+    });
+
+    it.each([
+      ["no model import at all", "const model = undefined;"],
+      [
+        "only the model factory of ollama.ts",
+        'import { createOllamaModel } from "../src/lib/ai/ollama.ts";',
+      ],
+      ["both modules", `${FROM_MODEL}\n${FROM_OLLAMA}`],
+      [
+        "a stage 6 import beside a namespace import of ollama.ts",
+        `${FROM_MODEL}\nimport * as ollama from "../src/lib/ai/ollama.ts";`,
+      ],
+      [
+        "a type-only import of the selector",
+        'import type { selectModelFromEnv } from "../src/lib/ai/model.ts";',
+      ],
+      ["another name from model.ts", 'import { selectModel } from "../src/lib/ai/model.ts";'],
+    ])("refuses %s", (_name, source) => {
+      expect(helloModelProblems(source)).not.toEqual([]);
+    });
   });
 });
 
@@ -503,18 +559,20 @@ describe.each([
 });
 
 // ---------------------------------------------------------------------------------------------
-// The chat route (requirements 2.1, 4.4, 7.1, 7.3). `src/app/api/chat/route.ts` is a thin layer: it hands the
-// request and the Ollama model to `handleChatRequest` and does nothing else. Validation, generation and
-// logging live in `chat.ts`; `handleChatRequest` passes `request.signal` on, which is what satisfies 2.1 and
-// 4.4. The checks read the route as a syntax tree: it is never imported into this process.
+// The chat route (requirements 2.1, 4.4, 7.1, 7.3; spec 006, 4.1, 4.8, 5.4). `src/app/api/chat/route.ts` is a
+// thin layer: it hands the request and the model that `selectModelFromEnv()` selects to `handleChatRequest` and
+// does nothing else. Validation, generation and logging live in `chat.ts`; `handleChatRequest` passes
+// `request.signal` on, which is what satisfies 2.1 and 4.4. The route reads no environment variable itself:
+// `selectModelFromEnv` in `model.ts` is the one place that does. It names no provider and no `ollama.ts`
+// export. The checks read the route as a syntax tree: it is never imported into this process.
 // ---------------------------------------------------------------------------------------------
 
 const ROUTE_PATH = "src/app/api/chat/route.ts";
 const ROUTE_DIRECTORY = posix.dirname(ROUTE_PATH);
 /** The only bindings the route imports, as `importedBindings` writes them (sorted). */
 const ROUTE_IMPORTS = [
-  `createOllamaModel from ${OLLAMA_PATH}`,
   `handleChatRequest from ${CHAT_PATH}`,
+  `selectModelFromEnv from ${MODEL_PATH}`,
 ];
 const ALLOWLISTED_MODEL_IDS: readonly string[] = PROVIDERS.flatMap((provider) => [
   ...MODEL_ALLOWLIST[provider],
@@ -563,7 +621,7 @@ function importedBindings(file: SourceFile, fromDirectory: string): string[] {
   return bindings;
 }
 
-/** Why `source` does not import exactly `handleChatRequest` from chat.ts and `createOllamaModel` from ollama.ts. */
+/** Why `source` does not import exactly `handleChatRequest` from chat.ts and `selectModelFromEnv` from model.ts. */
 function routeImportProblems(source: string): string[] {
   return withSourceFile(source, (file) => {
     const problems: string[] = [];
@@ -635,9 +693,12 @@ function plainCall(node: Node | undefined, callee: string): CallExpression | und
     : undefined;
 }
 
+const NOT_THE_HAND_OFF =
+  "the body is not the single statement `return handleChatRequest(request, selectModelFromEnv().model);`";
+
 /**
  * Why `source` is not a file of imports and `export async function POST(request: Request): Promise<Response>`
- * whose body is the single statement `return handleChatRequest(request, createOllamaModel());`.
+ * whose body is the single statement `return handleChatRequest(request, selectModelFromEnv().model);`.
  */
 function routeShapeProblems(source: string): string[] {
   return withSourceFile(source, (file) => {
@@ -695,18 +756,23 @@ function routeShapeProblems(source: string): string[] {
         ? plainCall(only.expression, "handleChatRequest")
         : undefined;
     const [first, second] = call?.arguments ?? [];
+    // The second argument is `selectModelFromEnv().model`: the `model` property of a plain call without
+    // arguments, so that the selection is neither kept in a variable nor passed whole.
+    const selectedModel =
+      second !== undefined &&
+      isPropertyAccessExpression(second) &&
+      second.questionDotToken === undefined &&
+      isIdentifier(second.name) &&
+      second.name.text === "model" &&
+      plainCall(second.expression, "selectModelFromEnv")?.arguments.length === 0;
     const handsOff =
       call !== undefined &&
       call.arguments.length === 2 &&
       first !== undefined &&
       isIdentifier(first) &&
       first.text === "request" &&
-      plainCall(second, "createOllamaModel")?.arguments.length === 0;
-    if (!handsOff) {
-      problems.push(
-        "the body is not the single statement `return handleChatRequest(request, createOllamaModel());`",
-      );
-    }
+      selectedModel;
+    if (!handsOff) problems.push(NOT_THE_HAND_OFF);
     return problems;
   });
 }
@@ -736,10 +802,10 @@ function modelIdStrings(source: string): string[] {
 
 const GOOD_ROUTE = [
   'import { handleChatRequest } from "@/lib/ai/chat";',
-  'import { createOllamaModel } from "@/lib/ai/ollama";',
+  'import { selectModelFromEnv } from "@/lib/ai/model";',
   "",
   "export async function POST(request: Request): Promise<Response> {",
-  "  return handleChatRequest(request, createOllamaModel());",
+  "  return handleChatRequest(request, selectModelFromEnv().model);",
   "}",
   "",
 ].join("\n");
@@ -750,16 +816,20 @@ function mutated(from: string, to: string): string {
   return GOOD_ROUTE.replace(from, to);
 }
 
-describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3)", () => {
+describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3; 006: 4.1, 4.8, 5.4)", () => {
   it("exports POST and nothing else", () => {
     expect(exportedNames(readSource(ROUTE_PATH))).toEqual(["POST"]);
   });
 
-  it("imports handleChatRequest from chat.ts and createOllamaModel from ollama.ts, and nothing else", () => {
+  it("imports handleChatRequest from chat.ts and selectModelFromEnv from model.ts, and nothing else", () => {
     expect(withSourceFile(readSource(ROUTE_PATH), (file) => moduleSpecifiers(file))).not.toEqual(
       [],
     );
     expect(routeImportProblems(readSource(ROUTE_PATH))).toEqual([]);
+  });
+
+  it("imports no provider package and not ollama.ts (006: 4.1, 5.4)", () => {
+    expect(modelCreationImports(readSource(ROUTE_PATH))).toEqual([]);
   });
 
   it("is `export async function POST(request: Request): Promise<Response>` with the one-statement body", () => {
@@ -786,7 +856,7 @@ describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3)", () => {
     it("accepts the other ways to write the same two imports (relative path, `.ts` extension)", () => {
       const source = [
         'import { handleChatRequest } from "../../../lib/ai/chat.ts";',
-        'import { createOllamaModel } from "../../../lib/ai/ollama";',
+        'import { selectModelFromEnv } from "../../../lib/ai/model";',
       ].join("\n");
       expect(routeImportProblems(source)).toEqual([]);
     });
@@ -826,9 +896,19 @@ describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3)", () => {
         "handleChatRequest from src/app/api/chat/chat.ts",
       ],
       [
-        "the model from another module",
-        mutated('"@/lib/ai/ollama"', '"@/lib/ai/model"'),
-        "createOllamaModel from src/lib/ai/model.ts",
+        "the selection from another module",
+        mutated('"@/lib/ai/model"', '"@/lib/ai/ollama"'),
+        "selectModelFromEnv from src/lib/ai/ollama.ts",
+      ],
+      [
+        "an extra import of the Ollama factory",
+        `import { createOllamaModel } from "@/lib/ai/ollama";\n${GOOD_ROUTE}`,
+        "createOllamaModel from src/lib/ai/ollama.ts",
+      ],
+      [
+        "an extra binding from model.ts",
+        mutated("{ selectModelFromEnv }", "{ selectModel, selectModelFromEnv }"),
+        "selectModel from src/lib/ai/model.ts",
       ],
       [
         "a type-only import",
@@ -868,12 +948,12 @@ describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3)", () => {
       [
         "a missing import",
         GOOD_ROUTE.replace('import { handleChatRequest } from "@/lib/ai/chat";\n', ""),
-        "imports [createOllamaModel from src/lib/ai/ollama.ts]",
+        "imports [selectModelFromEnv from src/lib/ai/model.ts]",
       ],
       [
         "an import of the same module twice",
         `import { handleChatRequest } from "@/lib/ai/chat";\n${GOOD_ROUTE}`,
-        "imports [createOllamaModel from src/lib/ai/ollama.ts; handleChatRequest from src/lib/ai/chat.ts; handleChatRequest from src/lib/ai/chat.ts]",
+        "imports [handleChatRequest from src/lib/ai/chat.ts; handleChatRequest from src/lib/ai/chat.ts; selectModelFromEnv from src/lib/ai/model.ts]",
       ],
     ])("refuses %s", (_name, source, reason) => {
       expect(source).not.toBe(GOOD_ROUTE);
@@ -884,7 +964,7 @@ describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3)", () => {
       ["a re-export", `${GOOD_ROUTE}export { x } from "./other";`],
       [
         "a dynamic import",
-        mutated("createOllamaModel());", 'createOllamaModel(await import("./x")));'),
+        mutated("selectModelFromEnv().model);", 'selectModelFromEnv(await import("./x")).model);'),
       ],
       ["a require call", `${GOOD_ROUTE}const x = require("./other");`],
     ])("refuses a module loaded by %s", (_name, source) => {
@@ -960,8 +1040,6 @@ describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3)", () => {
       expect(routeShapeProblems(source)).toContain(reason);
     });
 
-    const NOT_THE_HAND_OFF =
-      "the body is not the single statement `return handleChatRequest(request, createOllamaModel());`";
     it.each([
       [
         "a statement before the return",
@@ -973,27 +1051,63 @@ describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3)", () => {
       [
         "the model in a variable",
         mutated(
-          "  return handleChatRequest(request, createOllamaModel());",
-          "  const model = createOllamaModel();\n  return handleChatRequest(request, model);",
+          "  return handleChatRequest(request, selectModelFromEnv().model);",
+          "  const { model } = selectModelFromEnv();\n  return handleChatRequest(request, model);",
         ),
+      ],
+      [
+        "the selection in a variable",
+        mutated(
+          "  return handleChatRequest(request, selectModelFromEnv().model);",
+          "  const selected = selectModelFromEnv();\n  return handleChatRequest(request, selected.model);",
+        ),
+      ],
+      [
+        "the whole selection passed, not its model",
+        mutated("selectModelFromEnv().model)", "selectModelFromEnv())"),
+      ],
+      [
+        "another property of the selection",
+        mutated("selectModelFromEnv().model", "selectModelFromEnv().modelId"),
+      ],
+      [
+        "an optional chain on the model",
+        mutated("selectModelFromEnv().model", "selectModelFromEnv()?.model"),
+      ],
+      [
+        "an element access on the selection",
+        mutated("selectModelFromEnv().model", 'selectModelFromEnv()["model"]'),
+      ],
+      [
+        "the Ollama factory instead of the selection",
+        mutated("selectModelFromEnv().model", "createOllamaModel()"),
       ],
       ["an awaited call", mutated("return handleChatRequest", "return await handleChatRequest")],
       ["no return", mutated("return handleChatRequest", "handleChatRequest")],
-      ["an empty body", mutated("  return handleChatRequest(request, createOllamaModel());\n", "")],
+      [
+        "an empty body",
+        mutated("  return handleChatRequest(request, selectModelFromEnv().model);\n", ""),
+      ],
       ["another callee", mutated("return handleChatRequest(", "return streamChat(")],
       [
         "a copied request",
         mutated("handleChatRequest(request,", "handleChatRequest(request.clone(),"),
       ],
-      ["the factory passed, not called", mutated("createOllamaModel());", "createOllamaModel);")],
       [
-        "the factory called with an argument",
-        mutated("createOllamaModel()", "createOllamaModel(request)"),
+        "the selector passed, not called",
+        mutated("selectModelFromEnv().model", "selectModelFromEnv.model"),
       ],
-      ["a third argument", mutated("createOllamaModel());", "createOllamaModel(), 1);")],
+      [
+        "the selector called with an argument",
+        mutated("selectModelFromEnv()", "selectModelFromEnv(request)"),
+      ],
+      [
+        "a third argument",
+        mutated("selectModelFromEnv().model);", "selectModelFromEnv().model, 1);"),
+      ],
       [
         "swapped arguments",
-        mutated("(request, createOllamaModel())", "(createOllamaModel(), request)"),
+        mutated("(request, selectModelFromEnv().model)", "(selectModelFromEnv().model, request)"),
       ],
     ])("refuses %s", (_name, source) => {
       expect(source).not.toBe(GOOD_ROUTE);
@@ -1024,8 +1138,8 @@ describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3)", () => {
       expect(
         modelIdStrings(["const model = `$", "{prefix}", id, "$", "{suffix}`;"].join("")),
       ).toEqual([id]);
-      expect(modelIdStrings(`// ${id}\nconst model = createOllamaModel();`)).toEqual([]);
-      expect(modelIdStrings('import { createOllamaModel } from "@/lib/ai/ollama";')).toEqual([]);
+      expect(modelIdStrings(`// ${id}\nconst model = selectModelFromEnv().model;`)).toEqual([]);
+      expect(modelIdStrings('import { selectModelFromEnv } from "@/lib/ai/model";')).toEqual([]);
     });
 
     it("knows the allowlist it looks for, so that an empty result is not an empty list (control)", () => {
@@ -1035,7 +1149,9 @@ describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3)", () => {
 
     it("finds the environment read in a route that has one", () => {
       expect(
-        environmentReads(mutated("createOllamaModel());", "createOllamaModel(process.env.X));")),
+        environmentReads(
+          mutated("selectModelFromEnv().model);", "selectModelFromEnv(process.env.X).model);"),
+        ),
       ).toContain("process");
     });
   });
