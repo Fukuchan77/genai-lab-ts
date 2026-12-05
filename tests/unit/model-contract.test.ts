@@ -16,6 +16,7 @@ import {
   isExternalModuleReference,
   isIdentifier,
   isImportDeclaration,
+  isNamedImports,
   isNoSubstitutionTemplateLiteral,
   isObjectBindingPattern,
   isPropertyAccessExpression,
@@ -25,7 +26,7 @@ import { API } from "typescript/sync";
 import { afterAll, describe, expect, it } from "vitest";
 import { MODEL_ALLOWLIST, PROVIDERS } from "@/lib/ai/model-allowlist";
 import { describeFindings, type Finding, scannedFiles } from "./helpers/repo-scan.ts";
-import { resolveTool, runCommand } from "./helpers/sandbox";
+import { resolveTool, runCommand, taskArgv } from "./helpers/sandbox";
 
 /**
  * Contract of the model selection that a behavior test cannot show (spec 006). This part checks the
@@ -660,7 +661,7 @@ function reachNames(path: string, source: string): string[] {
 describe("instrumentation.ts may read process.env.NEXT_RUNTIME and nothing else (5.2)", {
   timeout: 1000,
 }, () => {
-  // src/instrumentation.ts does not exist yet, so these run on text as if it were that file.
+  // These run on text as if it were that file, so that each form is checked whatever the file holds today.
   it.each([
     ["the dot form", 'if (process.env.NEXT_RUNTIME === "nodejs") { start(); }'],
     ["the index form", 'if (process.env["NEXT_RUNTIME"] === "nodejs") { start(); }'],
@@ -691,6 +692,21 @@ describe("instrumentation.ts may read process.env.NEXT_RUNTIME and nothing else 
 
   it("reports nothing in model.ts, which reads the environment", () => {
     expect(reachNames(MODEL_PATH, "const all = process.env;")).toEqual([]);
+  });
+
+  it("scans the real instrumentation.ts, whose one reach is process.env.NEXT_RUNTIME (control)", () => {
+    // Without this, the empty repository list of scan A would prove nothing about the exception it grants.
+    expect(
+      existsSync(join(REPO_ROOT, INSTRUMENTATION_PATH)),
+      `${INSTRUMENTATION_PATH} must exist`,
+    ).toBe(true);
+    expect(reachFiles()).toContain(INSTRUMENTATION_PATH);
+    expect(
+      scanFile(INSTRUMENTATION_PATH).reaches.map(({ name, nextRuntime }) => ({
+        name,
+        nextRuntime,
+      })),
+    ).toEqual([{ name: "process.env", nextRuntime: true }]);
   });
 });
 
@@ -759,5 +775,334 @@ describe("the syntax scans read code and nothing else (5.2)", { timeout: 1000 },
       { line: 2, name: "AI_MODEL" },
       { line: 3, name: "AI_PROVIDER" },
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------
+// The variable list that learners copy (5.6), and the one place each entry gets its model from (4.1, 4.2,
+// 4.3). `.env.example` is read as text, line by line; the code is read as a syntax tree like the scans above.
+// ---------------------------------------------------------------------------------------------------
+
+const ENV_EXAMPLE_PATH = ".env.example";
+const ALLOWLIST_PATH = "src/lib/ai/model-allowlist.ts";
+
+/** One assignment line of `.env.example`, with the comment lines right above it as its description. */
+interface EnvExampleEntry {
+  readonly name: string;
+  /** Whether the line has the `=` of an assignment; a bare name is not one. */
+  readonly assigns: boolean;
+  readonly value: string;
+  readonly description: string;
+}
+
+/**
+ * The assignments of an env file, in order. A comment line (`#`) belongs to the next assignment when no
+ * blank line comes between them; a blank line ends a description.
+ */
+function envExampleEntries(text: string): EnvExampleEntry[] {
+  const entries: EnvExampleEntry[] = [];
+  let comments: string[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (line === "") {
+      comments = [];
+    } else if (line.startsWith("#")) {
+      comments.push(line.slice(1).trim());
+    } else {
+      const equals = line.indexOf("=");
+      const name = equals === -1 ? line : line.slice(0, equals).trim();
+      const value = equals === -1 ? "" : line.slice(equals + 1).trim();
+      entries.push({ name, assigns: equals !== -1, value, description: comments.join(" ") });
+      comments = [];
+    }
+  }
+  return entries;
+}
+
+/** What 5.6 asks of `.env.example`, as a list of problems; an empty list is a pass. */
+function envExampleProblems(text: string): string[] {
+  const entries = envExampleEntries(text);
+  const problems: string[] = [];
+  const names = entries.map(({ name }) => name).sort();
+  const expected = [...ENVIRONMENT_VARIABLES].sort();
+  if (JSON.stringify(names) !== JSON.stringify(expected)) {
+    problems.push(`names: expected exactly ${expected.join(", ")}, found ${names.join(", ")}`);
+  }
+  for (const { name, assigns, value } of entries) {
+    if (!assigns) problems.push(`${name}: not an assignment; write NAME=`);
+    if (value !== "") problems.push(`${name}: has a value; write the name only`);
+  }
+  if (entries.some(({ name }) => name === "OLLAMA_BASE_URL")) {
+    problems.push(
+      "OLLAMA_BASE_URL: the Ollama address is fixed in ollama.ts and read from no variable",
+    );
+  }
+  // The defaults of 1.2 and 1.3, in the words a learner reads: an empty provider is ollama, and an empty
+  // model is the default of the chosen provider.
+  const provider = entries.find(({ name }) => name === "AI_PROVIDER");
+  if (provider !== undefined && !/\bempty means ollama\b/i.test(provider.description)) {
+    problems.push('AI_PROVIDER: the description must say "Empty means ollama"');
+  }
+  const model = entries.find(({ name }) => name === "AI_MODEL");
+  if (model !== undefined && !model.description.includes(ALLOWLIST_PATH)) {
+    problems.push(`AI_MODEL: the description must point to ${ALLOWLIST_PATH}`);
+  }
+  if (model !== undefined && !/\bchosen provider\b/i.test(model.description)) {
+    problems.push(
+      'AI_MODEL: the description must say the allowlist is that of the "chosen provider"',
+    );
+  }
+  if (model !== undefined && !/\bempty means the default\b/i.test(model.description)) {
+    problems.push('AI_MODEL: the description must say "Empty means the default"');
+  }
+  return problems;
+}
+
+describe(".env.example lists the five variables by name only (5.6)", { timeout: 1000 }, () => {
+  it("holds the five names with no value, no OLLAMA_BASE_URL, and an AI_MODEL description that points to the allowlist", () => {
+    expect(envExampleProblems(readFileSync(join(REPO_ROOT, ENV_EXAMPLE_PATH), "utf8"))).toEqual([]);
+  });
+
+  const valid = [
+    "# AI_PROVIDER: openai | anthropic | google | ollama. Empty means ollama.",
+    "AI_PROVIDER=",
+    `# A value of the allowlist of the chosen provider (${ALLOWLIST_PATH}). Empty means the default.`,
+    "AI_MODEL=",
+    "",
+    "OPENAI_API_KEY=",
+    "ANTHROPIC_API_KEY=",
+    "GOOGLE_GENERATIVE_AI_API_KEY=",
+  ];
+
+  it("passes a file that meets 5.6 (control)", () => {
+    expect(envExampleProblems(valid.join("\n"))).toEqual([]);
+  });
+
+  it.each([
+    [
+      "an extra OLLAMA_BASE_URL line",
+      [...valid, "OLLAMA_BASE_URL="],
+      ["names:", "OLLAMA_BASE_URL:"],
+    ],
+    ["a missing key line", valid.filter((line) => !line.startsWith("GOOGLE_")), ["names:"]],
+    [
+      "a bare name with no =",
+      valid.map((line) => (line === "AI_PROVIDER=" ? "AI_PROVIDER" : line)),
+      ["AI_PROVIDER: not an assignment"],
+    ],
+    [
+      "an AI_PROVIDER description without the ollama default",
+      valid.map((line) => line.replace(" Empty means ollama.", "")),
+      ["AI_PROVIDER: the description"],
+    ],
+    [
+      "an AI_MODEL description without the chosen provider",
+      valid.map((line) => line.replace("of the chosen provider", "")),
+      ["AI_MODEL: the description must say the allowlist"],
+    ],
+    [
+      "an AI_MODEL description without the default",
+      valid.map((line) => line.replace(" Empty means the default.", "")),
+      ['AI_MODEL: the description must say "Empty'],
+    ],
+    [
+      "a value",
+      valid.map((line) => (line === "AI_PROVIDER=" ? "AI_PROVIDER=ollama" : line)),
+      ["AI_PROVIDER: has a value"],
+    ],
+    [
+      "an AI_MODEL description without the path",
+      valid.map((line) => line.replace(` (${ALLOWLIST_PATH})`, "")),
+      ["AI_MODEL:"],
+    ],
+    [
+      "the path only in a description cut off by a blank line",
+      valid.flatMap((line) => (line === "AI_MODEL=" ? ["", line] : [line])),
+      [
+        "AI_MODEL: the description must point",
+        "AI_MODEL: the description must say",
+        "AI_MODEL: the description must say",
+      ],
+    ],
+  ])("rejects %s (control)", (_name, lines, prefixes) => {
+    const problems = envExampleProblems(lines.join("\n"));
+    expect(
+      problems.map((problem) => prefixes.some((prefix) => problem.startsWith(prefix))),
+    ).toEqual(problems.map(() => true));
+    expect(problems.length).toBe(prefixes.length);
+  });
+});
+
+const OLLAMA_PATH = "src/lib/ai/ollama.ts";
+const OLLAMA_FACTORY = "createOllamaModel";
+
+/** Scan D: the lines that call `createOllamaModel`, as `f(x)` or `object.f(x)`. Comments, imports and references do not count. */
+function ollamaModelCalls(source: string, extension: string): Hit[] {
+  return withSourceFile(
+    source,
+    (file) => {
+      const hits: Hit[] = [];
+      for (const node of walk(file)) {
+        if (isCallExpression(node) && calledName(node) === OLLAMA_FACTORY) {
+          const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
+          hits.push({ line, name: `${OLLAMA_FACTORY}(` });
+        }
+      }
+      return hits.sort((a, b) => a.line - b.line);
+    },
+    extension,
+  );
+}
+
+/** Scan D over `files`: nothing for `model.ts`, which builds the Ollama model, and `ollama.ts`, which defines it. */
+function findOllamaModelCalls(files: readonly string[]): Finding[] {
+  return files.flatMap((path) =>
+    path === MODEL_PATH || path === OLLAMA_PATH
+      ? []
+      : toFindings(
+          path,
+          ollamaModelCalls(readFileSync(join(REPO_ROOT, path), "utf8"), parserExtension(path)),
+        ),
+  );
+}
+
+describe("createOllamaModel is called in model.ts only (4.3)", { timeout: 5000 }, () => {
+  it("finds each call in the fixture by line, and leaves the import and the reference alone", () => {
+    expect(findOllamaModelCalls([FIXTURE_PATH])).toEqual([
+      { path: FIXTURE_PATH, line: 42, name: "createOllamaModel(" },
+      { path: FIXTURE_PATH, line: 43, name: "createOllamaModel(" },
+    ]);
+  });
+
+  it("calls createOllamaModel nowhere in src or scripts but model.ts", () => {
+    const findings = findOllamaModelCalls(reachFiles());
+    expect(
+      findings,
+      describeFindings(
+        "createOllamaModel is called outside src/lib/ai/model.ts (get the model from selectModelFromEnv):",
+        findings,
+      ),
+    ).toEqual([]);
+  });
+
+  it("finds the call in model.ts, so that its exception is what keeps the list empty (control)", () => {
+    expect(ollamaModelCalls(readModel(), "ts")).not.toEqual([]);
+  });
+});
+
+const ROUTE_PATH = "src/app/api/chat/route.ts";
+/** The mise tasks of the three manual scripts that call a model (4.2). */
+const MANUAL_MODEL_TASKS = ["hello", "extract", "agent"] as const;
+
+/**
+ * The four entries that call a model (4.1, 4.2): the chat route, and the script that each manual task runs.
+ * The scripts come from the `run` line of each task (`mise tasks ls --json`), so that the check follows what a
+ * learner starts; nothing here runs a task (spec 005, 10.13).
+ */
+function entryPaths(): string[] {
+  const scripts = MANUAL_MODEL_TASKS.map((name) => {
+    const script = taskArgv(name).at(-1);
+    if (script === undefined) throw new Error(`mise task "${name}" names no script`);
+    return script;
+  });
+  return [ROUTE_PATH, ...scripts];
+}
+
+/** A module specifier of `model.ts`: the `@/` alias or a relative path, with or without `.ts`. */
+const MODEL_MODULE = /(?:^@\/|\/)lib\/ai\/model(?:\.ts)?$/;
+/** A module specifier of `ollama.ts`, written the same ways. */
+const OLLAMA_MODULE = /(?:^@\/|\/|^\.\/)(?:lib\/ai\/)?ollama(?:\.ts)?$/;
+
+/** How an entry gets its model: whether it imports `selectModelFromEnv` as a value from `model.ts`, and the `ollama.ts` specifiers it loads in any form. */
+function entryImports(source: string): {
+  selectsFromEnv: boolean;
+  ollamaLoads: string[];
+} {
+  return withSourceFile(source, (file) => {
+    let selectsFromEnv = false;
+    const ollamaLoads: string[] = [];
+    for (const node of walk(file)) {
+      if (
+        isImportDeclaration(node) &&
+        isStringLiteral(node.moduleSpecifier) &&
+        MODEL_MODULE.test(node.moduleSpecifier.text) &&
+        node.importClause !== undefined &&
+        node.importClause.phaseModifier === undefined &&
+        node.importClause.namedBindings !== undefined &&
+        isNamedImports(node.importClause.namedBindings) &&
+        node.importClause.namedBindings.elements.some(
+          (element) => !element.isTypeOnly && element.name.text === "selectModelFromEnv",
+        )
+      ) {
+        selectsFromEnv = true;
+      }
+      const loaded = loadedModule(node);
+      const specifier = loaded === undefined ? undefined : literalText(loaded);
+      if (specifier !== undefined && OLLAMA_MODULE.test(specifier)) ollamaLoads.push(specifier);
+    }
+    return { selectsFromEnv, ollamaLoads };
+  });
+}
+
+// Reading the three tasks starts `mise tasks ls` three times (well under a second each).
+describe("the four entries get their model from selectModelFromEnv (4.1, 4.2)", {
+  timeout: 10_000,
+}, () => {
+  it("finds four distinct entries: the route, and three scripts under scripts/ that exist", () => {
+    const paths = entryPaths();
+    expect(new Set(paths).size).toBe(4);
+    for (const path of paths.slice(1)) {
+      expect(path, "a manual task runs a script under scripts/").toMatch(/^scripts\/[^/]+\.ts$/);
+    }
+    expect(paths.filter((path) => !existsSync(join(REPO_ROOT, path)))).toEqual([]);
+  });
+
+  it("each entry imports selectModelFromEnv from model.ts and does not load ollama.ts", () => {
+    const paths = entryPaths();
+    const found = Object.fromEntries(
+      paths.map((path) => [path, entryImports(readFileSync(join(REPO_ROOT, path), "utf8"))]),
+    );
+    expect(found).toEqual(
+      Object.fromEntries(paths.map((path) => [path, { selectsFromEnv: true, ollamaLoads: [] }])),
+    );
+  });
+
+  it.each([
+    ["the alias form", 'import { selectModelFromEnv } from "@/lib/ai/model";'],
+    [
+      "the relative form of a script",
+      'import { selectModelFromEnv } from "../src/lib/ai/model.ts";',
+    ],
+  ])("accepts %s (control)", (_name, source) => {
+    expect(entryImports(source)).toEqual({ selectsFromEnv: true, ollamaLoads: [] });
+  });
+
+  it.each([
+    ["a type-only import", 'import type { selectModelFromEnv } from "@/lib/ai/model";'],
+    ["a type-only element", 'import { type selectModelFromEnv } from "@/lib/ai/model";'],
+    ["another module", 'import { selectModelFromEnv } from "@/lib/ai/model-startup";'],
+    ["another name", 'import { selectModel } from "../src/lib/ai/model.ts";'],
+  ])("does not count %s as the selection (control)", (_name, source) => {
+    expect(entryImports(source).selectsFromEnv).toBe(false);
+  });
+
+  it.each([
+    ["the alias form", 'import { createOllamaModel } from "@/lib/ai/ollama";', "@/lib/ai/ollama"],
+    [
+      "the relative form of a script",
+      'import { OLLAMA_MODEL_ID } from "../src/lib/ai/ollama.ts";',
+      "../src/lib/ai/ollama.ts",
+    ],
+    ["a dynamic import", 'const m = await import("./ollama.ts");', "./ollama.ts"],
+  ])("reports %s of ollama.ts (control)", (_name, source, specifier) => {
+    expect(entryImports(source).ollamaLoads).toEqual([specifier]);
+  });
+
+  it("does not count the OpenAI-compatible package or a word in a comment as ollama.ts (control)", () => {
+    const source = [
+      'import { createOpenAICompatible } from "@ai-sdk/openai-compatible";',
+      '// import { createOllamaModel } from "@/lib/ai/ollama";',
+    ].join("\n");
+    expect(entryImports(source).ollamaLoads).toEqual([]);
   });
 });

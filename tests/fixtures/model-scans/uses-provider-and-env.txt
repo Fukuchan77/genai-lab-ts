@@ -1,4 +1,4 @@
-// Input for the scans in tests/unit/model-contract.test.ts (spec 006, 5.2, 5.3). It is TypeScript text in a .txt file, so that Biome and tsc skip it.
+// Input for the scans in tests/unit/model-contract.test.ts (spec 006, 4.3, 5.2, 5.3). It is TypeScript text in a .txt file, so that Biome and tsc skip it.
 // The test fixes the findings it expects by line number: change a line only together with that list.
 
 // Forms that the scans must find (lines 5 to 23).
@@ -37,3 +37,9 @@ const aside = 1; // createOpenAI( in a trailing comment is not a call
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 const compatible = createOpenAICompatible({ baseURL: "http://localhost:1/v1" });
+
+// Calls that scan D must find (lines 42 and 43), and forms it must leave alone (lines 44 and 45).
+const local = createOllamaModel(OLLAMA_MODEL_ID);
+const viaObject = ollama.createOllamaModel("local-model");
+import { createOllamaModel } from "../src/lib/ai/ollama.ts";
+const factory = createOllamaModel; // createOllamaModel() in a trailing comment is not a call
