@@ -1,0 +1,30 @@
+# 006-provider-abstraction — Traceability
+
+`/sdd-tasks` が骨格を生成し、`/sdd-ship` がテストとコミットの列を埋める。1 つの要件に 1 行。Task 列が空の行は網羅の欠落である。
+
+ID の規約（`~/.claude/sdd/rules/analysis.md`）: `REQ-###` は spec.md の Requirement 番号、`T-#.#` は tasks.md のタスク番号（サブタスクを
+持たない major タスクは `T-1` のように番号だけ）。`DES-3.n` は plan.md「Components」の C`n`（DES-3.1 = C1 ModelSelection、DES-3.2 = C2
+OllamaFactory、DES-3.3 = C3 StartupCheck、DES-3.4 = C4 ChatRoute、DES-3.5 = C5 ManualScripts、DES-3.6 = C6 EnvIsolation、DES-3.7 = C7
+AcceptanceTests、DES-3.8 = C8 StageGuide、DES-3.9 = C9 GovernanceSync）。
+
+**Design 列の正本は tasks.md の `_Traces:_`**（spec 001〜005 と同じ決定）: その要件を持つタスクが触れる設計の和集合を本表が再掲する。
+受け入れ基準（1.1 など）ごとの対応は tasks.md の `_Requirements:_`、検証方法は plan.md の「Requirements Traceability」にある。
+
+| Requirement | Design | Task | Test | Commit |
+|-------------|--------|------|------|--------|
+| REQ-001 | DES-3.1, DES-3.2, DES-3.7 | T-2.1, T-2.2 | | |
+| REQ-002 | DES-3.1, DES-3.2, DES-3.7 | T-2.1 | | |
+| REQ-003 | DES-3.1, DES-3.2, DES-3.3, DES-3.5, DES-3.6, DES-3.7 | T-2.1, T-3.1, T-3.2, T-4.2, T-4.3, T-4.4, T-5.1, T-8.1 | | |
+| REQ-004 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.7 | T-2.1, T-4.1, T-4.2, T-4.3, T-4.4, T-5.2, T-8.1 | | |
+| REQ-005 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.6, DES-3.7 | T-2.1, T-2.2, T-2.3, T-3.1, T-4.1, T-4.2, T-5.2, T-8.3 | | |
+| REQ-006 | DES-3.1, DES-3.2, DES-3.3, DES-3.5, DES-3.6, DES-3.7 | T-2.1, T-2.2, T-2.3, T-5.1, T-8.1, T-8.3 | | |
+| REQ-007 | DES-3.1, DES-3.2, DES-3.3, DES-3.5, DES-3.6, DES-3.7, DES-3.9 | T-2.1, T-2.2, T-2.3, T-3.1, T-3.2, T-4.2, T-4.3, T-5.2, T-8.2, T-8.3 | | |
+| REQ-008 | DES-3.8 | T-6 | | |
+| REQ-009 | DES-3.6, DES-3.7, DES-3.8, DES-3.9 | T-1, T-6, T-7.1, T-7.2, T-8.2, T-8.3 | | |
+
+## Gaps
+
+- 要件のないタスク: なし（すべてのリーフタスクが `_Requirements:_` を持つ）。
+- タスクのない要件: なし（受け入れ基準 63 件すべてがいずれかのタスクの `_Requirements:_` に現れる）。
+- Test と Commit: 未記入（`/sdd-ship` が波ごとに埋める）。T-6・T-7.1・T-7.2 の散文の主張は Test が「レビュー」になる見込み、T-8.1 は
+  手動の確認（research.md R-1）、T-8.2・T-8.3 は research.md の記録（R-2〜R-4）。
