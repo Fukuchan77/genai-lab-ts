@@ -310,7 +310,7 @@ _Traces:_ REQ-003, REQ-005, REQ-007, DES-3.3, DES-3.7
   _Prove:_ 文を 1 回出す → `err` の呼び出しを消すと `err` の検査が赤; 終了コード 1 → `exit(0)` にすると `exit` の検査が赤;
   投げ直す → `ModelConfigError` 以外も捕まえて黙ると投げ直しの検査が赤; 成功では何も出さない → 成功のときに `err("ok")` を呼ぶと
   成功の検査が赤; `server-only` → `model-startup.ts` の `import "server-only"` を消すと `server-only` の検査が赤
-- [ ] 3.2 (P) `register` から起動時の検査を呼び、不正な値の `next dev` が要求を受け付けずに終わることを子プロセスで確かめる
+- [x] 3.2 (P) `register` から起動時の検査を呼び、不正な値の `next dev` が要求を受け付けずに終わることを子プロセスで確かめる
   - 決定（plan C3・C7、ADR-4・ADR-9、I-5・I-6）: `src/instrumentation.ts` の `register(): Promise<void>` は
     `process.env.NEXT_RUNTIME === "nodejs"` のときだけ `./lib/ai/model-startup` を動的に import して `checkModelEnvAtStartup()` を
     呼ぶ。読む環境変数は `NEXT_RUNTIME` だけで、`process.exit` を書かない。
@@ -346,6 +346,7 @@ _Traces:_ REQ-003, REQ-005, REQ-007, DES-3.3, DES-3.7
 ### Implementation Notes
 
 - タスク 3.1（波 3）: `model-startup.ts` の `server-only` は子プロセスだけでは確かめられない（`model.ts` が自分で `server-only` を持つため、読み込みの失敗はどちらからでも起きる）。構文木で単独の `import "server-only"` 文を見る検査を足した。漏えいの検査は空の出力で空虚に通るので、`err`・`exit` が 1 回ずつ呼ばれたことを先に確かめる。
+- タスク 3.2（波 4）: `next dev` の子プロセスのテストは `mise run dev` や Playwright の Web サーバーと同じ worktree では同時に走れないので、二重起動は「Another next dev server is already running」を名指しして赤にする。`startCommand` は `detached: true` で新しいプロセスグループを作り、`stop()` はグループへ SIGTERM、猶予のあと SIGKILL を送る。統合 gate で、殺した孫が launchd に回収されるまで `kill(pid, 0)` に応えるため、一度だけの生死の確認が負荷のもとで赤になった。2 秒まで待つ形に直した（2ac7cba）。
 
 ---
 
@@ -400,7 +401,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.4, DES-3.5, DES-3.7
   Ollama の案内を返すとクラウドの表が赤; キーの変数の名前 → 401 の行の名前を `OPENAI_API_KEY` に固定すると anthropic の表が赤;
   キーの値を含まない → 401 の行に `selected` の列挙できる値を足すと漏えいの検査が赤（`SelectedModel` はキーを持たないので
   生き残るなら、`SelectedModel` の「キーを持たない」（plan Data Model）を添えて二重の防御と記録する）
-- [ ] 4.3 (P) `hello` と `extract` を `chooseModel` に切り替え、不正な値の `hello.ts` がモデルを呼ばずに終わることを子プロセスで確かめる
+- [x] 4.3 (P) `hello` と `extract` を `chooseModel` に切り替え、不正な値の `hello.ts` がモデルを呼ばずに終わることを子プロセスで確かめる
   - 決定（plan C5、「mise タスク」、ADR-7）: `hello.ts` と `extract-task.ts` は最初に `chooseModel({ select: selectModelFromEnv,
     out: console.log, err: console.error })` を呼び、`null` なら `process.exitCode = 1` にしてモデルを呼ばずに終わる。通ったら
     `selected.model` を段 2・4 の関数に渡し、失敗の案内は `connectionHelp(selected, statusCode)` に任せる（Ollama の固定の案内と
@@ -467,6 +468,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.4, DES-3.5, DES-3.7
 
 - タスク 4.1（波 3）: `scripts/hello.ts` は波 4（タスク 4.3）まで `ollama.ts` を使うので、hello の検査は移行のため段 2〜5 の形も受け付けた。分岐を消すのはタスク 4.3（境界に `chat-contract.test.ts` を足した。波 3 の ship で決定）。`chatRequestSchema` の `strict` を外す変異は、`structureError` が未知のキーを先に拒否するので生き残る（二重の防御）。
 - タスク 4.2（波 3）: `SelectedModel` はキーを列挙できるプロパティに持たないので、漏えいの検査はキーを列挙できるプロパティに持つ選択で非空虚にした。
+- タスク 4.3（波 4）: 子プロセスの検査は `mise.toml` の実際のコマンドを 5 つの名前を明示した環境で走らせる。`--env-file-if-exists` は `""` を含めて定義済みの変数を上書きせず、`.env.local` が無いと標準エラーの先頭に Node の 1 行が付くので、固定の文は `toContain` で見る。手元で Ollama が動いていると旧スクリプトの RED が実モデルを呼ぶので、`fetch` と 11434 を塞ぐ preload 越しに走らせた。
 
 ---
 
