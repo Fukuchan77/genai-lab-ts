@@ -111,7 +111,7 @@
 
 ## 1. 依存の追加
 
-- [ ] 1 (P) クラウドのプロバイダのパッケージ 3 つを、宣言の検査を先に書いて exact で足す
+- [x] 1 (P) クラウドのプロバイダのパッケージ 3 つを、宣言の検査を先に書いて exact で足す
   - 決定（plan C9、research.md External dependencies、ADR-1）: `@ai-sdk/openai` 4.0.128・`@ai-sdk/anthropic` 4.0.113・
     `@ai-sdk/google` 4.0.130 を `dependencies` に exact で（版は採用時点の値）。足す前に `pnpm view` で 24 時間ルールの下で入ること
     と、3 つの `dependencies` の `@ai-sdk/provider-utils` が、いま入っている `ai` のものと同じ版であることを確かめ直す（違えば
@@ -134,7 +134,8 @@
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- 波 1（0665e05）: 3 つとも `@ai-sdk/provider-utils` 5.0.87 に依存し、`ai` 7.0.188 と同じ版なので重複は入らない。版は plan のとおり（openai 4.0.128・anthropic 4.0.113・google 4.0.130）。`model-contract.test.ts` の exact の正規表現は pre-release も拒む。
+- tasks に無かった更新: 段 3 の `repo-policy.test.ts`「宣言する依存の名前の集合」（10.2）が 3 つの追加で赤になった。統合のツリーで期待の集合に 3 つを足して直した（c1ee2b0。等式のままで、`@ai-sdk/google` を消すと赤になることを確かめた）。
 
 ---
 
@@ -470,7 +471,7 @@ _Depends:_ 2.3, 3.2, 4.1, 4.4
 _Requirements:_ 3.6, 4.1, 4.2, 4.3, 5.2, 5.6, 6.1, 6.2, 7.8
 _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.6, DES-3.7
 
-- [ ] 5.1 (P) E2E の Web サーバーを、学習者の 5 つの変数に左右されない既定の状態で起動させる
+- [x] 5.1 (P) E2E の Web サーバーを、学習者の 5 つの変数に左右されない既定の状態で起動させる
   - 決定（plan C6、ADR-8）: `playwright.config.ts` の `webServer.env` に `AI_PROVIDER`・`AI_MODEL`・`OPENAI_API_KEY`・
     `ANTHROPIC_API_KEY`・`GOOGLE_GENERATIVE_AI_API_KEY` を `""` で置く（オブジェクトリテラルのキー）。既存の
     `NEXT_TELEMETRY_DISABLED: "1"` は残す。
@@ -514,7 +515,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.6, DES-3.7
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- 5.1（1455982）: `repo-policy.test.ts` に既存の `playwright.config.ts` の検査は無かったので、設定のオブジェクトを import して `webServer.env` の実際の値を調べる形にした（子プロセスなし、型アサーションなし）。5 つの名前は配列の文字列リテラルだけに書く。
 
 ---
 
