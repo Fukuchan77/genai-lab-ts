@@ -138,23 +138,16 @@ function scannedFiles(): string[] {
 }
 
 /**
- * Why `source` does not take its model from model.ts. The stage 6 form imports `selectModelFromEnv` from model.ts
+ * Why `source` does not take its model from model.ts: the stage 6 form imports `selectModelFromEnv` from model.ts
  * and loads nothing from ollama.ts. The stage 2 to 5 form (`createOllamaModel` and `OLLAMA_MODEL_ID` from
- * ollama.ts, nothing from model.ts) is allowed only until `scripts/hello.ts` changes: 006 task 4.3 owns this file
- * as well and removes the `stage2to5` branch.
+ * ollama.ts) is refused since the hello task switched the script (006 task 4.3, requirements 4.2, 4.3).
  */
 function helloModelProblems(source: string): string[] {
   return withSourceFile(source, (file) => {
     const fromModel = namedImports(file, "../src/lib/ai/model.ts");
-    const fromOllama = namedImports(file, "../src/lib/ai/ollama.ts");
     const loadsOllama = moduleSpecifiers(file).some((name) => /(^|\/)ollama(\.ts)?$/.test(name));
     const stage6 = fromModel.length === 1 && fromModel[0] === "selectModelFromEnv" && !loadsOllama;
-    const stage2to5 =
-      fromModel.length === 0 &&
-      fromOllama.length === 2 &&
-      fromOllama.includes("createOllamaModel") &&
-      fromOllama.includes("OLLAMA_MODEL_ID");
-    return stage6 || stage2to5
+    return stage6
       ? []
       : ["does not import selectModelFromEnv from model.ts (and nothing from ollama.ts)"];
   });
@@ -199,15 +192,17 @@ describe("the Ollama definition is in one file (7.2)", () => {
     const FROM_OLLAMA =
       'import { createOllamaModel, OLLAMA_MODEL_ID } from "../src/lib/ai/ollama.ts";';
 
-    it.each([
-      ["the stage 6 form, the model from model.ts", FROM_MODEL],
-      ["the stage 2 to 5 form, until the hello task switches the script", FROM_OLLAMA],
-    ])("accepts %s", (_name, source) => {
-      expect(helloModelProblems(source)).toEqual([]);
+    it("accepts the stage 6 form, the model from model.ts", () => {
+      expect(helloModelProblems(FROM_MODEL)).toEqual([]);
     });
 
     it.each([
       ["no model import at all", "const model = undefined;"],
+      ["the stage 2 to 5 form, the model from ollama.ts", FROM_OLLAMA],
+      [
+        "the stage 2 to 5 form, spread over two import statements",
+        'import { createOllamaModel } from "../src/lib/ai/ollama.ts";\nimport { OLLAMA_MODEL_ID } from "../src/lib/ai/ollama.ts";',
+      ],
       [
         "only the model factory of ollama.ts",
         'import { createOllamaModel } from "../src/lib/ai/ollama.ts";',
