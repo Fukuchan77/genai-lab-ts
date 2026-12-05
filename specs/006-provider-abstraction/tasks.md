@@ -531,7 +531,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.6, DES-3.7
 
 ## 6. 解説
 
-- [ ] 6 (P) 段 6 の解説を 4 節で書き、段 2〜5 の解説の段 6 への言及とモデルの得方を直す
+- [x] 6 (P) 段 6 の解説を 4 節で書き、段 2〜5 の解説の段 6 への言及とモデルの得方を直す
   - 決定（plan C8、spec 8.1〜8.7）: `docs/stages/6-provider-abstraction.md` は「読む」「動かす」「改造する」「テストで合格を確かめる」の
     4 節をこの順で持つ。「読む」は、モデルを引数で注入しているので段 2〜5 の関数を変えずにプロバイダを替えられること、allowlist で
     選べるモデルを限る理由、境界で一度だけ Zod で検証する理由、API キーをサーバー側だけで読む理由を、それぞれ `model.ts` の場所
@@ -565,7 +565,8 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, DES-3.6, DES-3.7
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- 6（17ccc6e）: RED は既存の `docs-structure.test.ts` だけで取れた（見出しだけの解説は「names no tests/ path」で赤）。テストは変えていない。段 2〜5 の解説は 3 つの型のほかに、出力の例（`provider:` の行）、Ollama の案内が `ollama` のときだけであること、`chat-contract`・`extract-task-script`・`agent-script` のテストの説明も実物に合わせた。
+- 6: 解説は `check:model-ids` の型に当たる文字列を書けない。`node_modules/ai/docs/` の対応表は実在のモデル ID を並べるので、パスと節の名前だけを引く。
 
 ---
 
@@ -576,7 +577,7 @@ _Depends:_ 2.2, 5.1, 5.2
 _Requirements:_ 9.3, 9.4, 9.5
 _Traces:_ REQ-009, DES-3.9
 
-- [ ] 7.1 (P) `AGENTS.md` と `README.md` を段 6 の実物に合わせる
+- [x] 7.1 (P) `AGENTS.md` と `README.md` を段 6 の実物に合わせる
   - 決定（plan C9、spec 9.4）: `AGENTS.md` の "Current state" に段 6 の段落（`model.ts` の `selectModel`・`selectModelFromEnv`・
     `ModelConfigError`・`PROVIDER_BASE_URLS`、起動時の検査 `instrumentation.ts` → `model-startup.ts`、入口 4 つの切り替え、
     `.env.local` を読む 3 つのタスク、3 つの依存、E2E の `webServer.env`）を足す。マージの PR 番号とコミットは `/sdd-reflect` の PR が
@@ -598,7 +599,7 @@ _Traces:_ REQ-009, DES-3.9
   _Prove:_ 実物と一致する → none（散文。敵対的レビューがファイルの実物と並べて確かめる）; モデル ID の文字列を含まない →
   `README.md` に `MODEL_ALLOWLIST.openai` の値を 1 つ書くと `mise run check:model-ids` が赤（`scripts/check-model-ids.mjs` は
   `README.md` を読み、`AGENTS.md` は読まない。`AGENTS.md` は敵対的レビューと完了条件の `grep` で確かめる）
-- [ ] 7.2 (P) steering を段 6 の実物に合わせる
+- [x] 7.2 (P) steering を段 6 の実物に合わせる
   - 決定（plan C9、spec 9.5）: `.sdd/steering/tech.md` の状態注記、Stack の AI の行（3 つのプロバイダのパッケージ）、プロバイダの
     選択の書き方（`AI_PROVIDER`・`AI_MODEL` は `model.ts` が Zod で検証、キーは `create*({ apiKey, baseURL })` に渡す）。
     `.sdd/steering/structure.md` の状態注記、Directory Map（`model.ts`・`model-startup.ts`・`instrumentation.ts`・
@@ -620,7 +621,8 @@ _Traces:_ REQ-009, DES-3.9
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- 7.1（bc374d2）: `README.md` のコマンド表は日本語なので日本語で直した（「英語で書く」は `AGENTS.md` に当てた）。`dev` の行の「ローカルの Ollama が要る」も段 4.1 と食い違うので直した。README の段の一覧への段 6 の追加は、段 6 の解説が無い基底で動いたため波 7 の ship で足した。`mise.toml` の `[tasks.dev]` の説明は境界の外なので残した（ship の follow-up）。
+- 7.2（f9ba90f）: 「`ollama.ts` を import するのは `model.ts` だけ」は `src/`・`scripts/` で成り立つ（`tests/unit/model.test.ts` と `extract-task-contract.test.ts` も import する）ので、steering はその範囲で書いた。`scripts/check-model-ids.mjs` は `.sdd/` と `AGENTS.md` を読まないので、両方は allowlist の 7 つの値の `grep -F`（対照つき）で確かめた。
 
 ---
 

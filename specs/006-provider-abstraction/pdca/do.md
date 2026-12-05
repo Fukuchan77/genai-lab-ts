@@ -143,3 +143,37 @@ Base 0405d10; five worktrees, `--max-parallel 3` (batch A 2.2, 2.3, 4.1; batch B
 - Validation: task 5.2 is `[x]`; the changed code and test files (`.env.example`, `tests/unit/model-contract.test.ts`, `tests/fixtures/model-scans/uses-provider-and-env.txt`) are exactly its boundary, and every boundary file was touched; dependencies 2.3, 3.2, 4.1 and 4.4 are `[x]`. Test count 1387 → 1414 (+27, all in `model-contract.test.ts`, 61 → 88). Coverage is N/A (no coverage provider declared; the mutation records stand in). traceability.md now has T-5.2 in REQ-004, REQ-005 and REQ-007
 - Codex ship review (`.sdd/reviews/006-provider-abstraction-ship-wave6-codex.md`): APPROVE, no findings; it confirms that deriving the three scripts from the task `run` lines keeps (9) non-vacuous and respects spec 005 10.13
 - Gate: `mise run gate` exit 0 on the tree committed as 7b95e8c: check 94 files, model-ids 92 files / 0 findings, no leaks, unit 35 files / 1414 tests, E2E @smoke 2 passed
+
+### Task 6 — 段 6 の解説を 4 節で書き、段 2〜5 の解説の段 6 への言及とモデルの得方を直す (wave 7, `/sdd-fleet`)
+- Commit: 17ccc6e `docs(stages): write the stage 6 guide and point stages 2 to 5 at model.ts` (merged via 63e7631; trailer names Sonnet 5.5, the worker's model)
+- RED: headings-only `docs/stages/6-provider-abstraction.md` → `docs-structure.test.ts` 1 failed: "6-provider-abstraction.md: names no tests/ path for its pass conditions: expected 0 to be greater than 0". `docs-structure.test.ts` unchanged
+- GREEN: four sections in order; stage 2–5 docs no longer give `createOllamaModel()` as an entry's way to get the model, and `OLLAMA_BASE_URL` appears in no `docs/stages/*.md`. Unit 1414 → 1416 (+2: the per-stage doc checks for the new file)
+- PROVE: 動かす/改造する swapped → "sections are out of order: expected [ +0, 2, 1, 3 ] to deeply equal [ +0, 1, 2, 3 ]"; `model-startup.test.ts` path → `.tx` → "names tests/ paths that do not exist: expected [ 'tests/unit/model-startup.test.tx' ] to deeply equal []"; one `MODEL_ALLOWLIST.google` value in the body → `check:model-ids` "docs/stages/6-provider-abstraction.md:159:8: … (allowlist)". Extra (doc accuracy of 改造する): `false &&` before the `AI_MODEL` allowlist check in `model.ts` → 8 failures in `model.test.ts`; reverted. Prose claims (8.2–8.4, 8.7, stage 2–5 consistency) → ship review
+- Gate (worker): `mise run verify` exit 0, 35 files / 1416 tests, E2E @smoke 2 passed
+
+### Task 7.1 — `AGENTS.md` と `README.md` を段 6 の実物に合わせる (wave 7, `/sdd-fleet`)
+- Commit: bc374d2 `docs: bring AGENTS.md and README.md up to the stage 6 provider abstraction` (merged via c051a5e)
+- Pre-edit grep (`createOllamaModel\|planned (stage 6)\|Ollama model`): 8 lines in AGENTS.md (32, 50, 112–114, 167, 184, 186), none in README.md. Post-edit: 3 lines, none contradicting stage 6 (the stage 3 history annotated; the stage 4 `supportsStructuredOutputs` sentence; the Ollama single-definition row); "planned (stage 6)" is gone
+- PROVE: the one `MODEL_ALLOWLIST.openai` value appended to README.md → `check:model-ids` "README.md:131:14: … (allowlist)"; reverted. AGENTS.md (not scanned): `grep -nF -f <7 allowlist values>` → no match, with a positive control on the pattern file
+- Gate (worker): `mise run verify` exit 0, 35 files / 1414 tests, E2E @smoke 2 passed
+
+### Task 7.2 — steering を段 6 の実物に合わせる (wave 7, `/sdd-fleet`)
+- Commit: f9ba90f `docs(steering): match tech and structure steering to the stage 6 provider abstraction` (merged via b29a8a9)
+- Pre-edit grep: structure.md 13, 35, 36, 60, 83–87 and tech.md 29, 185 still described stage 6 as planned or stopped at stage 5
+- Model-ID check: `grep -F` of the 7 allowlist values over both files → 0 hits; control over `model-allowlist.ts` → 7 hits. `_Prove:_` is none (the scan does not read `.sdd/`)
+- Gate (worker): `mise run verify` exit 0, 35 files / 1414 tests, E2E @smoke 2 passed
+
+### Integration (wave 7)
+- Three `--no-ff` merges (63e7631, c051a5e, b29a8a9), no conflicts. The first merge commit was refused by the commit-msg hook for a `merge:` subject; redone with git's own `Merge ` form, as in earlier waves
+- Post-merge `mise run verify`: exit 0 — check 94 files, model-ids 93 files / 0 findings, no leaks, unit 35 files / 1416 tests, E2E @smoke 2 passed
+
+### Ship (wave 7)
+- Validation: tasks 6, 7.1 and 7.2 are `[x]`. Every changed file is inside its task's boundary; `docs-structure.test.ts` was in task 6's boundary and stayed unchanged. Dependencies 2.2, 5.1 and 5.2 are `[x]`. Test count 1414 → 1416 (+2, the per-stage doc checks for the new guide). Coverage is N/A (prose tasks; the mutation records stand in). traceability.md now has T-6 in REQ-008 and REQ-009, and T-7.1 and T-7.2 in REQ-009
+- Mechanical fix: README.md lists the stage 6 guide. Task 7.1 ran on a base without it, so the worker could not link it
+- Codex ship review (`.sdd/reviews/006-provider-abstraction-ship-wave7-codex.md`): Codex said REQUEST_CHANGES; the caller verdict is APPROVE_WITH_NOTES, because no CRITICAL or HIGH finding stands.
+  - Fixed in 26e6562 (four MEDIUM, three LOW; prose only): stage 2's "only `hello.ts`" is now scoped to the stage; the repo-policy row describes a config read; structure.md names the chosen provider; the guide says `chooseModel` calls its `select` dependency; the Ollama ID is described as a default; the entry check is described as an import check.
+  - Fixed in this records commit: traceability names the saved review and the commit SHA (one MEDIUM, one LOW).
+  - Dismissed: the `.env.local` reload, under ADR-5.
+  - Re-review of the fix diff (`…-ship-wave7-fix-codex.md`): APPROVE, no findings
+- Follow-up outside every wave 7 boundary: `mise.toml` `[tasks.dev]` still says "The chat route needs a local Ollama", but the route now uses the provider that `AI_PROVIDER` chooses. This is left for the user to decide
+- Gate: `mise run verify` exit 0 on the tree committed as 26e6562. Check 94 files; model-ids 93 files / 0 findings; no leaks; unit 35 files / 1416 tests; E2E @smoke 2 passed
