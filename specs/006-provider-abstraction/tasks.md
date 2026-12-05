@@ -438,7 +438,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.4, DES-3.5, DES-3.7
   値に届く経路は `model.ts` の文だけ）;
   モデルを呼ばない → `null` のときも Ollama の既定のモデルで呼ぶと `reply:` か案内の行が出て赤; 5 秒以内 → `null` のときに
   6 秒待つと時間の検査が赤; hello の検査は段 6 の形だけ → `helloModelProblems` に `stage2to5` の分岐を戻すと段 2〜5 の形を拒否する対照が赤
-- [ ] 4.4 `agent` を `chooseModel` に切り替え、`runAgentSession` の依存 `pullCommand` を `connectionHelp` に置き換える
+- [x] 4.4 `agent` を `chooseModel` に切り替え、`runAgentSession` の依存 `pullCommand` を `connectionHelp` に置き換える
   - 決定（plan C5、「Interfaces / Contracts」）: `AgentSessionDeps` は `pullCommand: string` の代わりに
     `connectionHelp: (statusCode: number | undefined) => readonly string[]` を持つ。`explainFailure` は返った行を `err` に出し、空なら
     既存の「The model call failed: <reason> after <n> attempt(s).」を出す。`task-agent.ts` は最初に `chooseModel` を呼び、`null` なら
@@ -469,6 +469,7 @@ _Traces:_ REQ-003, REQ-004, REQ-005, REQ-007, DES-3.4, DES-3.5, DES-3.7
 - タスク 4.1（波 3）: `scripts/hello.ts` は波 4（タスク 4.3）まで `ollama.ts` を使うので、hello の検査は移行のため段 2〜5 の形も受け付けた。分岐を消すのはタスク 4.3（境界に `chat-contract.test.ts` を足した。波 3 の ship で決定）。`chatRequestSchema` の `strict` を外す変異は、`structureError` が未知のキーを先に拒否するので生き残る（二重の防御）。
 - タスク 4.2（波 3）: `SelectedModel` はキーを列挙できるプロパティに持たないので、漏えいの検査はキーを列挙できるプロパティに持つ選択で非空虚にした。
 - タスク 4.3（波 4）: 子プロセスの検査は `mise.toml` の実際のコマンドを 5 つの名前を明示した環境で走らせる。`--env-file-if-exists` は `""` を含めて定義済みの変数を上書きせず、`.env.local` が無いと標準エラーの先頭に Node の 1 行が付くので、固定の文は `toContain` で見る。手元で Ollama が動いていると旧スクリプトの RED が実モデルを呼ぶので、`fetch` と 11434 を塞ぐ preload 越しに走らせた。
+- タスク 4.4（波 5）: `explainFailure` は `connectionHelp` の行をそのまま出し、空なら段 5 の文を出す。Ollama の案内の中身の検査は `model-choice.test.ts` に任せ、`agent-session.test.ts` は偽の `connectionHelp`（状態ごとに決まった行）で受け渡しだけを見る。`agent-script.test.ts` の形の検査は、Codex の指摘で、3 つの呼び出しが `else` のブロックの中にあることと、`connectionHelp` のプロパティが `runAgentSession` に渡すオブジェクトの中にあることを、括弧の対応で確かめる形にした。
 
 ---
 
