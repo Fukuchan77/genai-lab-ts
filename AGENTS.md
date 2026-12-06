@@ -125,14 +125,14 @@ mise-managed tools from `PATH`, so mise must be active in the shell.
 
 | Purpose | Command |
 | --- | --- |
-| Offline gate: lint / format check, typecheck, model IDs, secret scan, unit tests, E2E smoke | `mise run verify` (`mise run gate` is an alias) |
+| Offline gate: lint / format check, typecheck, model IDs, secret scan, unit tests with the branch-coverage threshold, E2E smoke under its time limit | `mise run verify` (`mise run gate` is an alias) |
 | Dependency vulnerability scans that need the network: osv-scanner, then `pnpm audit --audit-level=high` | `mise run security` (runs `security:osv`, then `security:audit`) |
 | Lint / format check only (Biome, no writes) | `mise run check` |
 | Typecheck (`next typegen`, then `tsc --noEmit`) | `mise run typecheck` |
 | Hard-coded model ID check | `mise run check:model-ids` |
 | Secret scan of the history reachable from `HEAD` (gitleaks, values redacted) | `mise run check:secrets` |
-| Unit tests (Vitest) | `mise run test` |
-| E2E smoke tests (Playwright, `@smoke` only) | `mise run e2e` |
+| Unit tests (Vitest) with branch coverage of `src/lib`; fails when no test runs or the coverage is below the threshold in `vitest.config.ts` | `mise run test` |
+| E2E smoke tests (Playwright, `@smoke` only); fails when the whole run outlasts the `--global-timeout` in `mise.toml` | `mise run e2e` |
 | All E2E specs, `@smoke` included (Playwright; the CI `verify` job runs it, `verify` and the pre-push hook do not) | `mise run e2e:all` |
 | Dependency update candidates (writes nothing; exits 1 when there are candidates) | `mise run outdated` |
 | Print runtime versions (for records, not pass/fail) | `mise run runtime` |
@@ -140,6 +140,7 @@ mise-managed tools from `PATH`, so mise must be active in the shell.
 | Single unit test file / test name | `pnpm exec vitest run tests/unit/<subject>.test.ts` / `pnpm exec vitest run -t "<name>"` |
 | Call the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) once and print the provider, the model ID, the reply, and usage; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run hello` |
 | Ask the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) for one task in a fixed sentence and print the task and usage; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run extract` |
+| Score the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) on the committed eval set and print one line per case, the pass rate, and usage; the exit code is 0 whenever the run reaches the last case, whatever the pass rate; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run eval` |
 | Let the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) work on an in-memory task list, asking y/n before each write in a terminal, and denying every write without asking when standard input is not a terminal; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run agent` |
 | Start the development server at http://localhost:3000 (the chat route calls the model chosen by `AI_PROVIDER` / `AI_MODEL`, Ollama by default; the server ends at start when the settings are invalid; not part of `verify`) | `mise run dev` |
 | Node 27 alpha lane | `MISE_ENV=node27 mise install`, then `MISE_ENV=node27 mise run verify` |
@@ -147,7 +148,10 @@ mise-managed tools from `PATH`, so mise must be active in the shell.
 `mise run verify` runs its steps one after another and stops at the first failure:
 `check` → `typecheck` → `check:model-ids` → `check:secrets` → `test` → `e2e`. It must
 stay offline, deterministic, and non-empty. Zero executed tests is a failure: never
-enable `passWithNoTests`. Unmocked network access fails the test.
+enable `passWithNoTests`. Unmocked network access fails the test. It also fails when the branch
+coverage of `src/lib` is below the threshold (`test`; the one place is `vitest.config.ts`) and when
+the E2E smoke run outlasts its time limit (`e2e`; the one place is the `--global-timeout` in
+`mise.toml`). Neither value is written in this file.
 
 Checks that need the network are not in `verify`; they live in `mise run security`. Both
 sets still run before code lands: the pre-push hook runs `security` together with
@@ -188,7 +192,7 @@ and record the skip in the PR body.
 
 One Next.js App Router app. UI and route handlers live in `src/app/`. Server-side AI
 logic lives in `src/lib/ai/`, one concept per file. `app` may import `lib`; `lib` never
-imports `app`. Gate scripts live in `scripts/`. As of stage 6, `src/` holds:
+imports `app`. Gate scripts live in `scripts/`. As of stage 7, `src/` holds:
 
 - `src/app/layout.tsx`, `src/app/page.tsx` (Server Components; the page renders `<Chat />`), and
   `src/app/globals.css` (Tailwind CSS v4).
@@ -203,11 +207,14 @@ imports `app`. Gate scripts live in `scripts/`. As of stage 6, `src/` holds:
   `PROVIDER_BASE_URLS`), `model-startup.ts` (`checkModelEnvAtStartup`), `basics.ts` (`callModel`,
   `toCallFailedError`), `chat.ts` (`streamChat`, `handleChatRequest`), `chat-request.ts` (`parseChatRequest`),
   `extract-task.ts` (`extractTask`, `TASK_SCHEMA`), `agent.ts` (`createGuardedAgent`, `STOP_REASONS`,
-  `AgentConfigError`), `task-store.ts` (`createTaskStore`), and `ollama.ts` (among the files of `src/` and
-  `scripts/`, only `model.ts` imports it).
+  `AgentConfigError`), `task-store.ts` (`createTaskStore`), `ollama.ts` (among the files of `src/` and
+  `scripts/`, only `model.ts` imports it), and the three eval modules of stage 7: `eval-cases.ts` (`EVAL_CASES`,
+  `parseEvalSet`, `EvalSetError`), `eval-score.ts` (`scoreTask`, the three rules), and `eval-run.ts` (`runEval`,
+  `EvalCallFailedError`). `eval-run.ts` is the only one that calls a model, through `extractTask`; the other two
+  import no clock, environment, file, network, or model module.
 
-`scripts/hello.ts`, `scripts/extract-task.ts`, and `scripts/task-agent.ts` get their model from
-`selectModelFromEnv` and share `scripts/model-choice.ts` (`chooseModel`, `connectionHelp`). They and the chat
+`scripts/hello.ts`, `scripts/extract-task.ts`, `scripts/task-agent.ts`, and `scripts/eval.ts` get their model from
+`selectModelFromEnv` (`scripts/eval-session.ts` holds what `eval.ts` prints and its exit code) and share `scripts/model-choice.ts` (`chooseModel`, `connectionHelp`). They and the chat
 route (under `mise run dev`) are the only code that calls a real model, the one that `AI_PROVIDER` and
 `AI_MODEL` choose, a cloud provider included; they run by hand and never under `verify`, the hooks, or CI.
 
@@ -226,7 +233,10 @@ Tests live in `tests/unit/` (Vitest) and `tests/e2e/` (Playwright). Never put te
 to the sources. E2E tests import `test` and `expect` from `tests/e2e/fixtures.ts`, whose
 network guard fails a test that requests another origin. Shared test code lives in
 `tests/unit/setup/` (network guard, zero-test reporter), `tests/unit/helpers/`, and
-`tests/fixtures/` (inputs for the gate self-checks). Unit tests that touch AI code use the
+`tests/fixtures/` (inputs for the gate self-checks). A unit test that starts a manual script runs it with
+`runScriptTask` (`tests/unit/helpers/sandbox.ts`), which preloads `tests/unit/helpers/child-network-guard.mjs`
+into the child and fails the test when the child tried to connect, because the guard of the test process does not
+reach a child. Unit tests that touch AI code use the
 `MockLanguageModelV4` of `ai/test`. E2E tests never reach the real chat route or a real model. They
 mock `/api/chat` as a UI message stream in one of two ways, both in `tests/e2e/helpers/chat-mock.ts`
 (constitution 1.1.1): `routeChat` answers each request at once through `page.route`, and
@@ -281,6 +291,9 @@ verification notes go to `docs/node27/YYYY-MM-DD-<topic>.md`.
   components (`src/app/chat.tsx` is the only one; `tests/unit/repo-policy.test.ts` checks it).
   Modules that read API keys or call AI import `server-only`.
 - Do not log raw prompts, tool argument values, or secrets.
+- A test that runs a script or any other child process starts it through `runScriptTask` or `runGuardedNode`, so that
+  a connection that the child tries fails the test. A child that is started without the guard is not covered by the
+  network guard of the unit tests.
 - Only `src/lib/ai/model.ts` reads `AI_PROVIDER`, `AI_MODEL`, and the three API key variables from the
   environment, and only it builds a cloud provider. Every entry gets its model from `selectModel` or
   `selectModelFromEnv`; a test passes values through the reader, or sets all five names in a child process's
