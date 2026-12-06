@@ -12,6 +12,19 @@ const PIECE_1 = "Hel";
 const PIECE_2 = "lo, wor";
 const PIECE_3 = "ld!";
 
+/**
+ * Resolves once React has hydrated the message box. Next's dev server compiles the page's client code
+ * on the first browser visit, and a click before hydration is a native form submit that the page's
+ * `fetch` never sees. WebKit is slower than Chromium to get there, which made this test time out in
+ * `waitForRequest` on a cold server. React stamps every hydrated DOM node with a `__reactFiber$…` key.
+ */
+async function waitForHydration(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const box = document.querySelector("textarea, input[type='text'], input:not([type])");
+    return box !== null && Object.keys(box).some((key) => key.startsWith("__reactFiber$"));
+  });
+}
+
 /** Resolves after the browser has painted twice, so React has rendered what was already delivered. */
 function afterRender(page: Page): Promise<void> {
   return page.evaluate(
@@ -25,6 +38,7 @@ function afterRender(page: Page): Promise<void> {
 test("streams the reply piece by piece and adds no text after Stop @smoke", async ({ page }) => {
   const chat = await installStreamingChat(page);
   await page.goto("/");
+  await waitForHydration(page);
 
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("Hello");
   await page.getByRole("button", { name: "Send", exact: true }).click();
