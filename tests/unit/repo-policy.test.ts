@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import playwrightConfig from "../../playwright.config";
+import vitestConfig from "../../vitest.config";
 import { expectGateSuccess, isolatedEnv, resolveTool, runCommand } from "./helpers/sandbox";
 
 /**
@@ -294,6 +295,33 @@ describe("repo policy", { timeout: 120_000 }, () => {
         throw new Error("tsc --showConfig: compilerOptions is missing");
       }
       expect(config.compilerOptions.strict).toBe(true);
+    });
+  });
+
+  describe("test runner settings", () => {
+    // The zero-test reporter fails a run with no executed test on its own, so turning passWithNoTests on
+    // left every gate green (spec 007, research R-3, the one mutation raised to the user). These tests pin
+    // the two settings that vitest.config.ts writes out (spec 001, 3.8) and the AGENTS.md rule "never enable
+    // `passWithNoTests`".
+    it("keeps passWithNoTests and allowOnly off in vitest.config.ts (spec 001 3.8)", () => {
+      expect(vitestConfig.test?.passWithNoTests).toBe(false);
+      expect(vitestConfig.test?.allowOnly).toBe(false);
+    });
+
+    it("turns neither on in a task, a hook, package.json or a workflow (spec 001 3.8)", () => {
+      const workflows = readdirSync(join(REPO_ROOT, ".github/workflows"))
+        .filter((name) => /\.ya?ml$/.test(name))
+        .map((name) => `.github/workflows/${name}`);
+      expect(workflows.length, "no workflow to check").toBeGreaterThan(0);
+      const files = ["mise.toml", "mise.node27.toml", "package.json", "lefthook.yml", ...workflows];
+      // Both spellings of each flag: --passWithNoTests and --pass-with-no-tests, --allowOnly and --allow-only.
+      const flag = /pass-?with-?no-?tests|allow-?only/i;
+      const found = files.flatMap((path) =>
+        readText(path)
+          .split("\n")
+          .flatMap((line, index) => (flag.test(line) ? [`${path}:${index + 1}`] : [])),
+      );
+      expect(found, "lines that turn on passWithNoTests or allowOnly").toEqual([]);
     });
   });
 
