@@ -1,7 +1,8 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { OLLAMA_BASE_URL } from "@/lib/ai/ollama";
+import { describeFindings, findPattern, listFiles, scannedFiles } from "./helpers/repo-scan.ts";
 import {
   CHILD_NETWORK_VIOLATION_EXIT_CODE,
   isolatedEnv,
@@ -9,6 +10,7 @@ import {
   runCommand,
   runGuardedNode,
   runScriptTask,
+  SCRIPT_TASKS,
 } from "./helpers/sandbox";
 
 /**
@@ -307,5 +309,68 @@ describe("runScriptTask", { timeout: 120_000 }, () => {
       networkViolations: [],
     });
     expect(result.stderr, "the script itself ran").toContain("AI_PROVIDER");
+  });
+});
+
+/**
+ * Who may start a manual script (spec 007, 5.1, 5.2, plan C5, research I-12). Only `runScriptTask` adds the
+ * guard and fails the test on a violation. So under `tests/unit/`, outside `helpers/sandbox.ts`, the argv of a
+ * script task is only read: a `taskArgv` call that names one goes on with `.slice(`.
+ *
+ * Threat scope (tasks.md): the scan stops an ordinary change that starts a script without the guard. It does not
+ * try to stop a rewrite written to evade it, such as a task name passed in a variable.
+ */
+const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
+const SELF_PATH = "tests/unit/child-network-guard.test.ts";
+const SANDBOX_PATH = "tests/unit/helpers/sandbox.ts";
+const UNGUARDED_SCRIPT_ARGV = new RegExp(
+  `\\btaskArgv\\(["'\`](?:${SCRIPT_TASKS.join("|")})["'\`]\\)(?!\\.slice\\()`,
+  "g",
+);
+
+/** This file holds the rejected form as the text of its controls, and sandbox.ts is where the guard is added. */
+function scannedUnitTestFiles(): string[] {
+  return scannedFiles(REPO_ROOT, ["tests/unit"], [SELF_PATH, SANDBOX_PATH], []);
+}
+
+describe("the scan of how unit tests start the manual scripts (5.1)", { timeout: 1000 }, () => {
+  it.each([
+    { code: 'const argv = taskArgv("hello");', found: 'taskArgv("hello")' },
+    { code: 'runCommand(taskArgv("extract"), { env });', found: 'taskArgv("extract")' },
+    { code: 'startCommand([...taskArgv("agent"), "--more"]);', found: 'taskArgv("agent")' },
+    { code: "const argv = taskArgv('eval').concat(more);", found: "taskArgv('eval')" },
+    { code: "const argv = taskArgv(`hello`);", found: "taskArgv(`hello`)" },
+  ])("rejects a start of a script task: $code", ({ code, found }) => {
+    expect(code.match(UNGUARDED_SCRIPT_ARGV)).toEqual([found]);
+  });
+
+  it.each([
+    'expect(taskArgv("hello").slice(1)).toEqual([]);',
+    'const script = taskArgv("agent").slice(-1);',
+    'const argv = taskArgv("test");',
+    "const script = taskArgv(name).at(-1);",
+    'runScriptTask("hello", { env });',
+  ])("allows a static read and any other task: %s", (code) => {
+    expect(code.match(UNGUARDED_SCRIPT_ARGV)).toBeNull();
+  });
+
+  it("finds no start of a script task in tests/unit, comments included", () => {
+    const findings = findPattern(REPO_ROOT, scannedUnitTestFiles(), UNGUARDED_SCRIPT_ARGV);
+
+    expect(
+      findings,
+      describeFindings("A manual script is started without runScriptTask:", findings),
+    ).toEqual([]);
+  });
+
+  it("reads the unit tests and their helpers, and skips only this file and sandbox.ts", () => {
+    const scanned = scannedUnitTestFiles();
+
+    expect(scanned).toContain("tests/unit/model-choice.test.ts");
+    expect(scanned).toContain("tests/unit/helpers/repo-scan.ts");
+    expect(listFiles(REPO_ROOT, ["tests/unit"]).filter((file) => !scanned.includes(file))).toEqual([
+      SELF_PATH,
+      SANDBOX_PATH,
+    ]);
   });
 });
