@@ -202,22 +202,36 @@ describe("createRateLimiter", { timeout: 1000 }, () => {
     }
   });
 
-  it("handles non-monotonic clock rollback without leaking or under-reporting retryAfterSeconds", () => {
+  it("clamps clock rollback monotonically so expiry order and unvisited cleanup stay intact", () => {
     let now = 5_000;
     const limiter = createRateLimiter({ maxRequests: 1, windowMs: 1_000, now: () => now });
 
-    // Key A expires at 6,000
+    // Key A inserted at 5,000 -> resetAt = 6,000
     expect(limiter.check("a")).toEqual({ allowed: true });
-    // Clock jumps backwards to 4,500; Key B expires at 5,500 (behind A in insertion order)
+    // Clock jumps backwards to 4,500; logical clock stays at 5,000 -> Key B gets resetAt = 6,000
     now = 4_500;
     expect(limiter.check("b")).toEqual({ allowed: true });
-    // Denied on A while clock is rolled back still returns integer >= 1
-    expect(limiter.check("a")).toEqual({ allowed: false, retryAfterSeconds: 2 });
-    // Advance to 5,600: A is not expired yet (5600 < 6000), so head prune stops at A,
-    // but B IS expired (5600 >= 5500) and must reset cleanly when checked.
-    now = 5_600;
-    expect(limiter.check("b")).toEqual({ allowed: true });
-    expect(limiter.check("b")).toEqual({ allowed: false, retryAfterSeconds: 1 });
+    // Denied on A during rollback still returns integer >= 1
+    expect(limiter.check("a")).toEqual({ allowed: false, retryAfterSeconds: 1 });
+
+    // Advance to 6,000 and check an unrelated key: both unvisited A and B must be pruned.
+    const deletedKeys: unknown[] = [];
+    const realDelete = Map.prototype.delete;
+    const spy = vi.spyOn(Map.prototype, "delete").mockImplementation(function (
+      this: Map<unknown, unknown>,
+      key: unknown,
+    ) {
+      deletedKeys.push(key);
+      return realDelete.call(this, key);
+    });
+    try {
+      now = 6_000;
+      expect(limiter.check("c")).toEqual({ allowed: true });
+      expect(deletedKeys).toContain("a");
+      expect(deletedKeys).toContain("b");
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("works with the default clock when now is omitted", () => {

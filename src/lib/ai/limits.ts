@@ -121,9 +121,10 @@ interface WindowEntry {
 /**
  * Creates an in-memory fixed-window rate limiter.
  *
- * Because every entry shares the same `windowMs`, entries inserted under a monotonic clock are
- * ordered by `resetAt` ascending. `check()` prunes expired entries from the head of the `Map` in
- * amortized O(1) time so unvisited expired keys do not accumulate.
+ * Because every entry shares the same `windowMs` and the limiter clamps observed timestamps to a
+ * monotonic logical clock (`Math.max(lastNow, now())`), `resetAt` is non-decreasing in insertion
+ * order even if the underlying clock moves backwards. `check()` prunes expired entries from the
+ * head of the `Map` in amortized O(1) time so unvisited expired keys do not accumulate.
  */
 export function createRateLimiter(config: RateLimiterConfig): RateLimiter {
   assertPositiveInteger("maxRequests", config.maxRequests);
@@ -132,13 +133,16 @@ export function createRateLimiter(config: RateLimiterConfig): RateLimiter {
   const { maxRequests, windowMs } = config;
   const nowFn = config.now ?? (() => Date.now());
   const windows = new Map<string, WindowEntry>();
+  let lastNow = Number.NEGATIVE_INFINITY;
 
   return {
     check(key: string): RateLimitDecision {
-      const currentTime = nowFn();
-      if (!Number.isFinite(currentTime)) {
+      const rawTime = nowFn();
+      if (!Number.isFinite(rawTime)) {
         throw new RangeError("rate limiter clock must return a finite number");
       }
+      const currentTime = Math.max(lastNow, rawTime);
+      lastNow = currentTime;
 
       for (const [entryKey, entry] of windows) {
         if (currentTime < entry.resetAt) break;
@@ -146,10 +150,7 @@ export function createRateLimiter(config: RateLimiterConfig): RateLimiter {
       }
 
       const existing = windows.get(key);
-      if (existing === undefined || currentTime >= existing.resetAt) {
-        if (existing !== undefined) {
-          windows.delete(key);
-        }
+      if (existing === undefined) {
         windows.set(key, { count: 1, resetAt: currentTime + windowMs });
         return { allowed: true };
       }
