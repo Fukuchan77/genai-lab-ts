@@ -4,13 +4,22 @@ Experimental Generative AI app lab built with Next.js, React, TypeScript, Vercel
 生成 AI のスキルを 1 段ずつ積み上げる、初学者向けのハンズオンラボ。1 つの Next.js アプリの上で、LLM の呼び出しから
 承認つきのツール呼び出しまでを順に作る。すべてのテストは API キーとネットワークなしで、決定論的に通る。
 
-段ごとの解説は [docs/stages/](docs/stages/) にある。最初は
-[段 1: 開発環境とゲート](docs/stages/1-dev-environment-and-gates.md)。続いて
-[段 2: LLM 呼び出しの基礎](docs/stages/2-llm-call-basics.md)。
-続いて [段 3: ストリーミング UI](docs/stages/3-streaming-ui.md)。
-続いて [段 4: 構造化出力](docs/stages/4-structured-output.md)。
-続いて [段 5: ツールと承認](docs/stages/5-tools-and-approval.md)。
-続いて [段 6: プロバイダ抽象化](docs/stages/6-provider-abstraction.md)。
+## 全 8 段のロードマップ
+
+段ごとの解説は [docs/stages/](docs/stages/) にある。1 段ずつ「読む → 動かす → 改造する → テストで合格を確かめる」の順で進める。
+
+| 段 | テーマ | 主な学び | 解説 |
+| --- | --- | --- | --- |
+| 段 1 | 開発環境とゲート | mise・lockfile・Biome・型・モデル ID・秘密値・オフライン `verify` | [docs/stages/1-dev-environment-and-gates.md](docs/stages/1-dev-environment-and-gates.md) |
+| 段 2 | LLM 呼び出しの基礎 | `generateText`・モデル注入・設定 5 種・使用量・失敗の正規化 | [docs/stages/2-llm-call-basics.md](docs/stages/2-llm-call-basics.md) |
+| 段 3 | ストリーミング UI | `streamText`・`useChat`・厳格 Zod 検証・停止と再生成・E2E モック | [docs/stages/3-streaming-ui.md](docs/stages/3-streaming-ui.md) |
+| 段 4 | 構造化出力 | `Output.object`・Zod スキーマ・型推論・失敗理由と非漏えい | [docs/stages/4-structured-output.md](docs/stages/4-structured-output.md) |
+| 段 5 | ツールと承認 | `ToolLoopAgent`・`toolApproval` による承認待ち・停止条件 3 種 | [docs/stages/5-tools-and-approval.md](docs/stages/5-tools-and-approval.md) |
+| 段 6 | プロバイダ抽象化 | `AI_PROVIDER` / `AI_MODEL`・allowlist・起動時設定検証・既定はローカル Ollama | [docs/stages/6-provider-abstraction.md](docs/stages/6-provider-abstraction.md) |
+| 段 7 | テストと簡易評価 | モックモデル・3 層ネットワーク遮断・ルール採点・分岐カバレッジと時間上限 | [docs/stages/7-testing-and-simple-evals.md](docs/stages/7-testing-and-simple-evals.md) |
+| 段 8 | 安全性と卒業 | 単一の上限定義・429 / 413 / 400 境界防御・構造的プロンプトインジェクション防御・卒業先案内 | [docs/stages/8-safety-and-next-steps.md](docs/stages/8-safety-and-next-steps.md) |
+
+全 8 段を終えた次のステップ（RAG・ワークフローパターン・マルチエージェント・MCP・長時間実行ハーネス・本格的な Agent Evals）は、卒業先リポジトリ [from-genai-to-agentic-ai](https://github.com/Fukuchan77/from-genai-to-agentic-ai) へ進む。対応モジュールの一覧は [段 8 の解説](docs/stages/8-safety-and-next-steps.md) にある。
 
 ## セットアップ
 

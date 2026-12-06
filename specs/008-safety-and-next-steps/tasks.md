@@ -116,7 +116,7 @@ _Traces:_ REQ-001, REQ-005, REQ-006, REQ-008, DES-6, DES-7, DES-8
 
 ## 4. 解説・卒業先リンク・README ロードマップ表の作成と自動検証
 
-- [ ] 4 解説 `docs/stages/8-safety-and-next-steps.md`、`README.md` の全 8 段ロードマップ表、および卒業リンク検証テスト `tests/unit/graduation-links.test.ts`（`{ timeout: 1000 }`）を実装する。解説は「読む」「動かす」「改造する」「テストで合格を確かめる」の 4 見出しをこの順で持ち、(a) `rate limit → body size → strict schema` の拒否順と理由、(b) `src/lib/ai/limits.ts` の単一定義とインメモリ単一プロセス制限・未検証ヘッダ（`X-Forwarded-For`）の限界および本番設計、(c) 直接・間接プロンプトインジェクションと段 3〜8 の構造的防御およびキーワード遮断の限界、(d) `research.md` I-3 で実在確認済みの URL のみを使った 6 領域（RAG: `2-1`, `2-2`、ワークフロー: `2-3`, `2-4`、マルチエージェント: `3-4`、MCP: `3-1`、長時間実行ハーネス: `index.md` 4-2 未提供、本格的な Agent Evals: `index.md` 4-3 未提供）の卒業先リンク表（兄弟リポジトリの本文・コード複製なし）、(e) API キーなしのテスト手順と任意の `mise run dev` 確認手順、(f) 3 つの改造課題、(g) 実在するテストファイルパスとコマンドを記述する（モデル ID 記載禁止、優先度例は `TASK_PRIORITIES` のみ）。`README.md` に段 1〜8 の全解説リンクと卒業先 `from-genai-to-agentic-ai` リンクを含むロードマップ表を追加する。`tests/unit/graduation-links.test.ts` は 6 領域の検証済み URL（未確認の `4-2-*.md` / `4-3-*.md` を含まないことも検査）と `README.md` の全 8 段リンク先実在をオフラインで検証する。
+- [x] 4 解説 `docs/stages/8-safety-and-next-steps.md`、`README.md` の全 8 段ロードマップ表、および卒業リンク検証テスト `tests/unit/graduation-links.test.ts`（`{ timeout: 1000 }`）を実装する。解説は「読む」「動かす」「改造する」「テストで合格を確かめる」の 4 見出しをこの順で持ち、(a) `rate limit → body size → strict schema` の拒否順と理由、(b) `src/lib/ai/limits.ts` の単一定義とインメモリ単一プロセス制限・未検証ヘッダ（`X-Forwarded-For`）の限界および本番設計、(c) 直接・間接プロンプトインジェクションと段 3〜8 の構造的防御およびキーワード遮断の限界、(d) `research.md` I-3 で実在確認済みの URL のみを使った 6 領域（RAG: `2-1`, `2-2`、ワークフロー: `2-3`, `2-4`、マルチエージェント: `3-4`、MCP: `3-1`、長時間実行ハーネス: `index.md` 4-2 未提供、本格的な Agent Evals: `index.md` 4-3 未提供）の卒業先リンク表（兄弟リポジトリの本文・コード複製なし）、(e) API キーなしのテスト手順と任意の `mise run dev` 確認手順、(f) 3 つの改造課題、(g) 実在するテストファイルパスとコマンドを記述する（モデル ID 記載禁止、優先度例は `TASK_PRIORITIES` のみ）。`README.md` に段 1〜8 の全解説リンクと卒業先 `from-genai-to-agentic-ai` リンクを含むロードマップ表を追加する。`tests/unit/graduation-links.test.ts` は 6 領域の検証済み URL（未確認の `4-2-*.md` / `4-3-*.md` を含まないことも検査）と `README.md` の全 8 段リンク先実在をオフラインで検証する。
   _Boundary:_ `docs/stages/8-safety-and-next-steps.md`, `README.md`, `tests/unit/graduation-links.test.ts`
   _Depends:_ 3.1, 3.2, 3.3
   _Requirements:_ 7.1, 7.2, 7.3, 7.4, 8.7, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6
@@ -126,7 +126,8 @@ _Traces:_ REQ-001, REQ-005, REQ-006, REQ-008, DES-6, DES-7, DES-8
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- Created Stage 8 guide `docs/stages/8-safety-and-next-steps.md` (4 mandatory sections, verified `from-genai-to-agentic-ai` links for all 6 out-of-scope domains, no model IDs), updated `README.md` with the 8-stage roadmap table, and added `tests/unit/graduation-links.test.ts`.
+- M-8 mutation caught a loophole where `README.md`'s body paragraph also linked Stage 8; tightened `graduation-links.test.ts` to check roadmap table rows specifically so removing any stage row link fails immediately.
 
 ---
 
