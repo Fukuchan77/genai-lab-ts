@@ -209,7 +209,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-008, REQ-009, DES-3.1, DES-3.2, DES-3.3
   不正なケースの `text` を足すと漏えいの検査が赤; モデル ID を書かない → 1 件の文に allowlist の値を入れると
   `mise run check:model-ids` が赤
 
-- [ ] 2.2 (P) 採点関数（`eval-score.ts`）を、ルールごとの合格と不合格のテストを先に書いて作る
+- [x] 2.2 (P) 採点関数（`eval-score.ts`）を、ルールごとの合格と不合格のテストを先に書いて作る
   - 決定（plan C2、「Interfaces / Contracts」の `eval-score.ts`、ADR-7、Error Handling の 3〜5 行目）:
     - 公開: `RULE_NAMES`（`["priority-match", "due-date-match", "title-words"] as const`）、`RuleName`、`RuleResult`、`ScoredCase`、
       `scoreTask(task: Task, evalCase: EvalCase): ScoredCase`。
@@ -323,6 +323,9 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-008, REQ-009, DES-3.1, DES-3.2, DES-3.3
   36 ファイル / 1471 テスト（`eval-cases.test.ts` 55 件）。`_Prove:_` の変異はすべて赤。最初に生き残った「位置で並べ替えない」は
   テストを 1 件足して閉じた。`superRefine` に `when: Array.isArray(value)` を付けた（別のケースの型違いがあると重複の検査が飛ぶ。
   zod 4.6.7 で実測）。同じケースの同じフィールドは `issues` に 1 回だけ出す。最も遅い新しいテストは 2.82 ms。
+- タスク 2.2（コミット 79bcddc）: RED はモジュールなしで読み込み失敗、誤ったスタブで 31 failed。GREEN は `mise run test`
+  38 ファイル / 1520 テスト（新規 31 件）。`_Prove:_` の変異はすべて赤、生き残りなし（deferred の 3 件は 2.4）。新しいテストの最も
+  遅い 1 件は 1.00 ms。
 
 ---
 
@@ -379,7 +382,7 @@ _Traces:_ REQ-005, REQ-008, DES-3.5, DES-3.6, DES-3.9
   つなぐと (g) が赤; 違反で失敗する → `runScriptTask` から `expect(…).toEqual([])` を消すと (h) が赤; 名前の拒否 → `SCRIPT_TASKS` の
   検査を消すと `sandbox.test.ts` が赤
 
-- [ ] 3.2 (P) `hello` の子を遮断つきに切り替え、手動スクリプトの起動を走査で閉じる
+- [x] 3.2 (P) `hello` の子を遮断つきに切り替え、手動スクリプトの起動を走査で閉じる
   - 決定（plan C9 の `model-choice.test.ts` と `child-network-guard.test.ts` の走査、research I-12、段 6 の LOW (a)）:
     - `tests/unit/model-choice.test.ts` の `runHello` を `runScriptTask("hello", { env: { ...isolatedEnv(), ...CHILD_ENV }, timeoutMs: 30_000 })`
       にする（いまの
@@ -404,7 +407,7 @@ _Traces:_ REQ-005, REQ-008, DES-3.5, DES-3.6, DES-3.9
   形の文字列の対照が赤; 自分のファイルを外す → 対象から自分のファイルを外す処理を消すと、走査が `child-network-guard.test.ts` を
   名指しして赤
 
-- [ ] 3.3 (P) `startCommand.stop()` をプロセスグループへのシグナルだけの 1 回きりの手順にし、孫のテストの片付けを `stop()` にする
+- [x] 3.3 (P) `startCommand.stop()` をプロセスグループへのシグナルだけの 1 回きりの手順にし、孫のテストの片付けを `stop()` にする
   - 決定（plan C6、Error Handling の 13・14 行目、research ADR-9、段 6 の LOW (b)、
     `.sdd/patterns/process-tests-observe-state-not-assume-it.md`）:
     - 手順は plan のとおり: 「SIGTERM（グループ）→ リーダーの終わりを猶予まで待つ → SIGKILL（グループ、1 回、無条件、`ESRCH` は無視）→
@@ -438,6 +441,14 @@ _Traces:_ REQ-005, REQ-008, DES-3.5, DES-3.6, DES-3.9
 - `NODE_OPTIONS=--import=` の値は絶対パスではなく file URL にした（パスの空白で option が分かれないように）。
 - ship の Codex レビュー（HIGH）: 印を `exit` で出す形では、通信のあとにシグナルで終わる子の違反が消えた。印を接続の時点で書く形に
   直し、回帰テストを 1 件足した（RED は `expected [] to deeply equal [ Array(1) ]`）。
+- タスク 3.2（コミット 2b5a8e8）: RED は走査が `tests/unit/model-choice.test.ts:320 taskArgv("hello")` を名指し。GREEN は
+  `mise run test` 37 ファイル / 1501 テスト（新規 12 件）。`_Prove:_` の 4 件と追加の変異はすべて赤、生き残りなし。遅延の変異
+  （3 秒後の接続、6 秒の待ち、接続して終わらない子）も赤。新しい走査の最も遅い 1 件は単独 16 ms、並列 120 ms。
+- タスク 3.3（コミット ed740d8）: RED は 2 回目の `stop()` の `toBe`（1 failed / 4 passed）。GREEN は `mise run verify` 37 ファイル /
+  1495 テスト、E2E 2 件。変異はすべて赤。「SIGKILL の後にグループを観測しない」は最初に生き残り、テストを 1 件足して閉じた。
+  macOS では終了して未回収のプロセスだけのグループへの `kill(-pgid)` が `EPERM` になるため、`ESRCH` に加えて扱う。並列の繰り返し:
+  `stop` と `startCommand` の 10 件は 8 並列 × 20 回で 160/160。ファイル全体の 4 並列 × 5 回は 15/20 で、失敗 5 件はすべて
+  `next dev` の二重起動の検査。それを除く構成は 20/20。新しい `describe` の最も遅い 1 件は単独 3.08 秒。
 
 ---
 

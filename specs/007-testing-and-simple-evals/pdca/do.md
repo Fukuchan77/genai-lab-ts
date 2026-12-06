@@ -32,3 +32,14 @@ Task 3.1 is back to `[ ]`. Nothing was committed by the ship step; the fleet com
 - Gate: `mise run verify` exit 0, 37 files / 1489 tests, E2E @smoke 2 passed. The new test takes about 5 s
   (its child is ended by the time limit)
 - Review of the fix diff: APPROVE, no findings (`.sdd/reviews/007-testing-and-simple-evals-ship-wave1-codex-r2.md`)
+
+## Wave 2 (fleet, 2026-12-06)
+
+Base dde2bd0. Tasks 2.2, 3.2, 3.3 in three worktrees. RED, GREEN and PROVE evidence per task is in the
+Implementation Notes of tasks.md (majors 2 and 3).
+
+- Task 2.2: 79bcddc `feat(eval): score an extracted task by three rules` (merged via 528fe77)
+- Task 3.2: 2b5a8e8 `test(sandbox): start the hello child under the network guard` (merged via 20bd4e2)
+- Task 3.3: ed740d8 `fix(test): stop a process group by group signals only, once` (merged via b3f130d)
+- Integration: no conflicts. `mise run verify` on b3f130d: exit 0, 38 files / 1538 tests (1489 before the wave),
+  E2E @smoke 2 passed
