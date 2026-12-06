@@ -8,7 +8,7 @@ PDCA Act: Check の結果から学びを整理し、再利用できるパター�
 要件 11 件・受け入れ基準 65 件をすべてタスクとテストに結びつけ、`mise run gate`（HEAD `75cf730`）はユニット 1646/1646（43 ファイル）、
 分岐カバレッジ 94.11%（256/272）、`@smoke` 2/2 で、外向きを拒否した `sandbox-exec` でも同じ合否（1643 passed / 3 skipped、理由つき）だった。
 変異の (3) は 1 件（5.1 の `passWithNoTests`、ユーザーの判断待ち）。NFR は、モックだけの最長 26 ms（目標 1 秒）、`mise run e2e` 5 秒
-（上限 60 秒）、カバレッジで増えた時間は 0〜2 秒。PR #23 は必須の `verify` が SUCCESS で OPEN（マージはユーザーの操作）。課題は進め方の 4 点:
+（上限 60 秒）、カバレッジで増えた時間は 0〜2 秒。PR #23 は必須の `verify` が SUCCESS で、2026-12-06 にマージされた（マージコミット `35d2055`）。課題は進め方の 4 点:
 
 - **遮断の設計**: 終了時に印を書く設計は、止められた子を見逃した（wave 1 NO-GO）
 - **plan の失敗の形**: OS の権限（`EPERM`）と道具の起動（`ps`）が表に無く、wave 2 と最終の確認で見つかった
@@ -84,9 +84,9 @@ PDCA Act: Check の結果から学びを整理し、再利用できるパター�
 
 優先度の高い順。担当はユーザー（判断・操作が必要なもの）と Claude（ファイルの編集）に分ける。
 
-1. **【ユーザー、PR #23 のマージ】マージしたあと、Claude が `AGENTS.md` の Current state と steering（product・tech・structure）を、段 7 のマージ済み
-   （PR #23、マージコミット）の状態に直す**。この PR の時点では OPEN で、マージコミットが無いので書いていない。AGENTS.md の Process どおり、
-   別の docs PR は出さず、`/sdd-reflect` の変更に含める。product.md の「次」は段 8（入力の上限とレート制限）。
+1. **【済】`AGENTS.md` の Current state と steering（product・tech・structure）を、段 7 のマージ済み（PR #23、マージコミット `35d2055`）の
+   状態に直した**。AGENTS.md の Process どおり、別の docs PR は出さず、`/sdd-reflect` の PR（`docs/stage7-reflection`）に含めた。
+   product.md の「次」は段 8（安全性と卒業: 入力上限・レート制限）。
 2. **【ユーザー】5.1 の `passWithNoTests` を二重の防御と見なしてよいか決める**（research R-3 の (3)）。Vitest はファイル 0 件でも、レポーターと
    カバレッジのしきい値で 0 以外で終わるので、(a) は赤にならない。見なす場合は、`AGENTS.md` の一文を契約の文として引用する。
 3. **【ユーザー】時計の走査の範囲を決める**（wave 4 の MEDIUM）。`CLOCK_PATTERNS` は 4 つの名前だけ。段 8 は時計を使うので、段 8 の plan で

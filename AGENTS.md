@@ -7,7 +7,7 @@ skills one stage at a time, from LLM calls up to tool calling with approval. It 
 on-ramp to `from-genai-to-agentic-ai`. Every test must pass deterministically without API
 keys or network access.
 
-## Current state (2026-12-05)
+## Current state (2026-12-06)
 
 Stage 1 ([spec 001](specs/001-dev-environment-and-gates/spec.md), development environment
 and gates) is complete. Its PR (#2) was merged into `main` on 2026-11-25, and the required
@@ -104,8 +104,30 @@ value. Stage 6 adds three dependencies, each pinned to an exact version: `@ai-sd
 and `@ai-sdk/google`. `playwright.config.ts` sets all five variables to an empty string in `webServer.env`, so
 that the shell and `.env.local` of a learner never reach the E2E server (Next.js keeps a variable that is already
 set, even an empty one). The default is unchanged: with nothing set, every entry uses the local Ollama and needs
-no API key. Stages 7 and later add the rest of the AI code. The commands below are the tasks that `mise tasks ls`
-lists.
+no API key.
+
+Stage 7 ([spec 007](specs/007-testing-and-simple-evals/spec.md), testing and simple evals) is complete. Its PR
+(#23) was merged into `main` on 2026-12-06 (merge commit `35d2055`), and its reflection is in
+[specs/007-testing-and-simple-evals/pdca/act.md](specs/007-testing-and-simple-evals/pdca/act.md). It adds a
+rule-based eval of `extractTask`. `src/lib/ai/eval-cases.ts` holds the committed eval set (`EVAL_CASES`) and
+`parseEvalSet`, which checks its shape and throws `EvalSetError` with case labels and field names only, never a
+sentence or a value. `src/lib/ai/eval-score.ts` (`scoreTask`) scores one task by three rules (`priority-match`,
+`due-date-match`, `title-words`) and touches no model, clock, network, or file. `src/lib/ai/eval-run.ts`
+(`runEval`) checks the set before the first call, runs the cases one at a time through `extractTask`, and stops at
+the first failed call with `EvalCallFailedError`, which keeps the case ID, the failure kind, the attempts, and the
+HTTP status, never the SDK error. The manual `mise run eval` (`scripts/eval.ts`; `scripts/eval-session.ts` decides
+what it prints and its exit code) prints one line per case, the pass rate, and usage, and exits 0 whenever it
+reaches the last case, whatever the pass rate; `verify`, the hooks, and CI never run it. Stage 7 also tightens the
+gates: `mise run test` measures the branch coverage of `src/lib` with `@vitest/coverage-v8` (its one new
+dependency, pinned exactly) and fails below the threshold in `vitest.config.ts`, and `mise run e2e` fails when the
+smoke run outlasts the `--global-timeout` in `mise.toml`; constitution 1.2.0 replaced the two TODOs that these
+values settle. A unit test that starts a manual script runs it with `runScriptTask` (and another Node child with
+`runGuardedNode`) from `tests/unit/helpers/sandbox.ts`, which preloads `child-network-guard.mjs`. The guard writes
+its mark when the child tries to connect, not at exit, so a child that is killed after the attempt still fails the
+test. The `stop()` of a started command signals the process group only, and `readProcessState` reports a `ps`
+that cannot start (as under `sandbox-exec`) as unavailable, so the tests that need it skip with a reason instead of
+failing. The stage guide is [docs/stages/7-testing-and-simple-evals.md](docs/stages/7-testing-and-simple-evals.md).
+Stage 8 adds input limits and rate limiting. The commands below are the tasks that `mise tasks ls` lists.
 
 ## Sources of truth
 

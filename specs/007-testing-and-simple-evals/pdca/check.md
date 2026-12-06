@@ -2,7 +2,7 @@
 
 PDCA Check: 実装の結果（[do.md](do.md)）を、計画（[plan.md](../plan.md) の Components と Error Handling、[research.md](../research.md) の
 Risks と ADR、[spec.md](../spec.md) の NFR、[tasks.md](../tasks.md) の完了条件）と比べる。`/sdd-reflect` が作成。作成日 2026-12-06。
-PR は [#23](https://github.com/Fukuchan77/genai-lab-ts/pull/23)（作成時点で OPEN。必須の `verify` は SUCCESS、`verify-node27` は
+PR は [#23](https://github.com/Fukuchan77/genai-lab-ts/pull/23)（作成時点で OPEN。2026-12-06 にマージ、マージコミット `35d2055`。必須の `verify` は SUCCESS、`verify-node27` は
 FAILURE で既知の情報用のレーン）。この Check の数は、2026-12-06 に HEAD `75cf730` で `mise run gate` を取り直した出力から写した。
 
 ## Expectations vs. Results

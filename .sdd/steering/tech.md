@@ -4,7 +4,7 @@
 MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitution.md)。ここでは
 その原則を「どう書くか」の形で示す。
 
-> 状態（2026-12-05 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
+> 状態（2026-12-06 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
 > `package.json`、`lefthook.yml`、CI、`src/` / `tests/` の基盤）。段 2（spec 002）は PR #10 でマージ済みで、
 > AI SDK（`ai`）、Ollama 用の `@ai-sdk/openai-compatible`、`server-only`、`zod`（`ai` の peer）を導入した。
 > 段 3（spec 003）は PR #11 でマージ済み（2026-11-29）。`@ai-sdk/react`（`useChat`）と
@@ -20,7 +20,11 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 > プロバイダの API キーを Zod で一度だけ検証してモデルを作る唯一の置き場になり、チャットのルートと手動スクリプト 3 本はそこから
 > モデルを得る。`src/lib/ai/model-startup.ts` と `src/instrumentation.ts` は Web サーバーの起動時に同じ検証を一度行い、不正なら
 > 終了コード 1 で止める。`scripts/model-choice.ts` はスクリプトの共通部分。`zod` は環境変数の検証にも使い始めた。
-> shadcn/ui は未導入のまま（段 5・6 はチャット画面を変えない）。UI の部品が増える段で導入する。
+> 段 7（spec 007、テストと簡易評価）は PR #23 でマージ済み（2026-12-06、マージコミット `35d2055`）。分岐カバレッジの計測に
+> `@vitest/coverage-v8` を足した（plan が宣言した依存で、exact pin）。`zod` は評価セットの形の検査（`parseEvalSet`）にも使い始めた。
+> ルールで採点する簡易評価（`src/lib/ai/eval-*.ts`）と手動の mise タスク `eval`、子プロセスのネットワークの遮断（`runScriptTask`）、
+> 分岐カバレッジのしきい値と E2E smoke の時間上限をゲートに足した（下の Testing）。
+> shadcn/ui は未導入のまま（段 5〜7 はチャット画面を変えない）。UI の部品が増える段で導入する。
 > 下表の版は確認日つきの参考値で、正本は `mise.toml`、`package.json`、`pnpm-lock.yaml`。版番号を合否に使わない。
 
 ## Stack
