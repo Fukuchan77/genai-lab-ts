@@ -371,6 +371,82 @@ test.describe("with a reply that arrives at once (routeChat)", () => {
     expect(requests).toHaveLength(2);
     expect(rolesOf(requests[1]?.body)).toEqual(["user", "user"]);
   });
+
+  const limitErrors = [
+    {
+      name: "413 payload-too-large",
+      status: 413,
+      code: "payload-too-large",
+      headers: { "content-type": "application/json" } as Record<string, string>,
+    },
+    {
+      name: "429 rate-limit-exceeded with Retry-After",
+      status: 429,
+      code: "rate-limit-exceeded",
+      headers: {
+        "content-type": "application/json",
+        "retry-after": "30",
+      } as Record<string, string>,
+    },
+  ] as const;
+
+  for (const { name, status, code, headers } of limitErrors) {
+    test(`a mocked ${name} response shows the fixed error, hides internal details, and recovers on next send (spec 008, 8.8)`, async ({
+      page,
+    }) => {
+      let count = 0;
+      await page.route("**/api/chat", async (route) => {
+        if (route.request().method() !== "POST") {
+          await route.fallback();
+          return;
+        }
+        count += 1;
+        if (count === 1) {
+          await route.fulfill({
+            status,
+            headers,
+            body: JSON.stringify({ error: code, detail: LEAKED_DETAIL }),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          headers: {
+            "content-type": "text/event-stream",
+            "x-vercel-ai-ui-message-stream": "v1",
+          },
+          body: sseReply(["Recovered"]),
+        });
+      });
+
+      await openChat(page);
+      const { messages, input, send, generating, errorNotice } = locators(page);
+
+      await input.fill("Hello");
+      await send.click();
+
+      await expect(errorNotice).toHaveCount(1);
+      await expect(errorNotice).toHaveText(ERROR_TEXT);
+      await expect(generating).toHaveCount(0);
+      await expect(send).toBeEnabled();
+      await expect(input).toBeEnabled();
+      await expect(page.locator("body")).not.toContainText(LEAKED_DETAIL);
+      await expect(page.locator("body")).not.toContainText(code);
+      expect(count).toBe(1);
+
+      await input.fill("Try again");
+      await send.click();
+
+      await expect(messages).toHaveText([
+        message("You", "Hello"),
+        message("You", "Try again"),
+        message("Assistant", "Recovered"),
+      ]);
+      await expect(generating).toHaveCount(0);
+      await expect(errorNotice).toHaveCount(0);
+      expect(count).toBe(2);
+    });
+  }
 });
 
 test.describe("with a reply that is held open (installStreamingChat)", () => {

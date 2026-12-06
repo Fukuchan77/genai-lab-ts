@@ -2,6 +2,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleChatRequest } from "@/lib/ai/chat";
 import { parseChatRequest } from "@/lib/ai/chat-request";
+import { CHAT_RATE_LIMIT, createRateLimiter } from "@/lib/ai/limits";
 
 /**
  * Acceptance tests of the request check and of `handleChatRequest` (spec 003, 2.1 to 2.8, 4.4). Only
@@ -522,7 +523,9 @@ async function expectRefused(label: string, bodyText: string, code: string): Pro
   const model = modelAnswering(answer("never sent"));
   const logged = captureConsole();
 
-  const response = await handleChatRequest(post(bodyText), model);
+  const response = await handleChatRequest(post(bodyText), model, {
+    rateLimiter: createRateLimiter(CHAT_RATE_LIMIT),
+  });
   const text = await response.text();
 
   expect(response.status).toBe(400);
@@ -601,7 +604,9 @@ describe("the request's abort signal reaches the model (4.4)", PER_TEST_TIMEOUT,
     parts.push({ type: "text-start", id: "t1" }, { type: "text-delta", id: "t1", delta: "first" });
     const aborter = new AbortController();
 
-    const response = await handleChatRequest(post(json(validBody()), aborter.signal), model);
+    const response = await handleChatRequest(post(json(validBody()), aborter.signal), model, {
+      rateLimiter: createRateLimiter(CHAT_RATE_LIMIT),
+    });
     const reader = response.body?.getReader();
     expect(reader, "the response has a body").toBeDefined();
     // Read until the model has certainly been called: the first delta is in the stream.

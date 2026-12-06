@@ -3,6 +3,7 @@
 // tsconfig.json (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
 import "server-only";
 import { z } from "zod";
+import { CHAT_MAX_MESSAGE_CHARS, CHAT_MAX_MESSAGES, CHAT_MAX_TOTAL_CHARS } from "./limits.ts";
 
 // ---------------------------------------------------------------------------------------------------
 // The schema: what `useChat` sends and nothing else (ADR-3)
@@ -75,7 +76,10 @@ export type ChatRequestErrorCode =
   | "invalid-role" // 2.4
   | "unsupported-part" // 2.6
   | "invalid-history" // 2.5: empty, or the last message is not from the user
-  | "empty-text"; // 2.7
+  | "empty-text" // 2.7
+  | "too-many-messages" // stage 8 (spec 008, 4.2)
+  | "message-too-long" // stage 9 (spec 008, 4.3)
+  | "total-text-too-long"; // stage 10 (spec 008, 4.4)
 
 export type ChatRequestResult =
   | { readonly ok: true; readonly messages: ChatMessage[] }
@@ -186,6 +190,23 @@ export function parseChatRequest(bodyText: string): ChatRequestResult {
       (message.parts.length === 0 || message.parts.some((part) => part.text.trim() === "")),
   );
   if (emptyUserText) return refused("empty-text");
+
+  // Stage 8: message count ceiling (spec 008, 4.2).
+  if (messages.length > CHAT_MAX_MESSAGES) return refused("too-many-messages");
+
+  // Stage 9: per-message character ceiling, checked across every message before stage 10 (spec 008, 4.3).
+  let totalChars = 0;
+  for (const message of messages) {
+    let messageChars = 0;
+    for (const part of message.parts) {
+      messageChars += part.text.length;
+    }
+    if (messageChars > CHAT_MAX_MESSAGE_CHARS) return refused("message-too-long");
+    totalChars += messageChars;
+  }
+
+  // Stage 10: combined text character ceiling across all messages (spec 008, 4.4).
+  if (totalChars > CHAT_MAX_TOTAL_CHARS) return refused("total-text-too-long");
 
   return { ok: true, messages };
 }

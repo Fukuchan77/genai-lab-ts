@@ -285,22 +285,29 @@ describe("scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8)", { timeout: 
   });
 });
 
-// Reads only the text of the session module: it must load no code, so the unit tests need no model and no SDK.
-describe("scripts/agent-session.ts loads nothing at run time (ADR-10)", { timeout: 1000 }, () => {
-  it("has only `import type` statements, no dynamic import, no require and no re-export", () => {
+// Reads only the text of the session module: it may import `../src/lib/ai/limits.ts` at run time (for
+// MAX_APPROVAL_ROUNDS, spec 008 5.5) and nothing else, so the unit tests need no model and no SDK.
+describe("scripts/agent-session.ts loads only limits.ts at run time (ADR-10; spec 008, 5.5)", {
+  timeout: 1000,
+}, () => {
+  it("allows ../src/lib/ai/limits.ts as the sole runtime import, with no AI SDK, model, agent, dynamic import, require, or re-export", () => {
     const text = stripComments(readText(SESSION_PATH));
     const statements = text.match(/^\s*import\b[^;]*;/gm) ?? [];
 
     expect(
       statements.length,
-      "the module imports the types of the agent and the store",
+      "the module imports the types of the agent and the store and MAX_APPROVAL_ROUNDS from limits.ts",
     ).toBeGreaterThan(0);
-    for (const statement of statements) {
-      expect(statement, "a runtime import").toMatch(/^\s*import\s+type\s/);
-    }
+
+    const runtimeImports = statements.filter((statement) => !/^\s*import\s+type\s/.test(statement));
+    expect(runtimeImports).toHaveLength(1);
+    expect(runtimeImports[0]).toMatch(
+      /^\s*import\s+\{\s*MAX_APPROVAL_ROUNDS\s*\}\s+from\s+"\.\.\/src\/lib\/ai\/limits\.ts";$/,
+    );
+
     expect(text, "a dynamic import").not.toMatch(/\bimport\s*\(/);
     expect(text, "a require call").not.toMatch(/\brequire\s*\(/);
-    expect(text, "a re-export").not.toMatch(/^\s*export\b[^;]*\bfrom\b/m);
+    expect(text, "a re-export from another module").not.toMatch(/^\s*export\b[^;]*\bfrom\b/m);
   });
 });
 

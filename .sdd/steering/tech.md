@@ -24,7 +24,11 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 > `@vitest/coverage-v8` を足した（plan が宣言した依存で、exact pin）。`zod` は評価セットの形の検査（`parseEvalSet`）にも使い始めた。
 > ルールで採点する簡易評価（`src/lib/ai/eval-*.ts`）と手動の mise タスク `eval`、子プロセスのネットワークの遮断（`runScriptTask`）、
 > 分岐カバレッジのしきい値と E2E smoke の時間上限をゲートに足した（下の Testing）。
-> shadcn/ui は未導入のまま（段 5〜7 はチャット画面を変えない）。UI の部品が増える段で導入する。
+> 段 8（spec 008、安全性と卒業）は依存を足さずに完了。`src/lib/ai/limits.ts` を全上限・レート制限器・バイト長制限本文読み取り器の
+> 唯一の置き場とし、`/api/chat` の 3 段階拒否順（`rate limit (429) → body size (413) → strict schema + 件数・文字数上限 (400)`）、
+> `extractTask`・`createGuardedAgent` の入力上限、プロンプトインジェクションの構造的防御境界テスト、卒業先リンクと `README.md` の
+> 全 8 段ロードマップ表を整備した。
+> shadcn/ui は未導入のまま（段 5〜8 はチャット画面を変えない）。UI の部品が増える拡張時に導入する。
 > 下表の版は確認日つきの参考値で、正本は `mise.toml`、`package.json`、`pnpm-lock.yaml`。版番号を合否に使わない。
 
 ## Stack
@@ -189,6 +193,13 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   `new ToolLoopAgent`（`agent.ts` 以外）を語として拒否する（`evaluate(` は拒否しない。例外は走査テスト自身と `tests/fixtures/`）。
   ほかの文字列評価の書き方は見つけない。`docs/`、spec、steering はこの走査の対象外で、モデル ID の検査（`check:model-ids`）は
   `docs/` を含む。
+- **Input limits, rate limiting, and structural prompt-injection defense（段 8）**:
+  - すべての上限数値（`/api/chat` の本文 UTF-8 バイト数・件数・1 メッセージ文字数・合計文字数・固定ウィンドウレート、`extractTask` と
+    `createGuardedAgent` の入力文字数、`DEFAULT_AGENT_LIMITS`・`AGENT_LIMIT_CEILINGS`・`MAX_APPROVAL_ROUNDS`）は
+    `src/lib/ai/limits.ts` だけに定義し、他ファイルでの重複定義を `tests/unit/limits-contract.test.ts` の AST 走査で禁止する。
+    「無制限」設定や上限無効化オプションは設けない。
+  - `/api/chat`（`handleChatRequest`）はモデル呼び出し前に `rate limit（429 + Retry-After、既定キー "chat" のみで未検証の X-Forwarded-For / X-Real-IP を無視）→ body size（413 payload-too-large / 上限前ストリーム失敗は 400 invalid-body、Content-Length 過小偽装時は実 UTF-8 バイト超過で reader.cancel()）→ strict schema + 件数・文字数上限（400: 既存 7 コード → too-many-messages → message-too-long → total-text-too-long）` の順で拒否する。拒否時はログ 0 件・入力とヘッダ値の非漏えいを保つ。
+  - プロンプトインジェクション対策は構造的防御（サーバー固定 system 文・厳格 Zod・`Output.object`・サーバー決定 `toolApproval`・`eval` 禁止・入力／レート上限・非漏えいエラー）を主軸とし、回避されやすく誤検知を生むキーワード／正規表現の遮断フィルターは実装しない（`tests/unit/prompt-injection.test.ts` が直接・間接注入とフィルター不在を検証する）。
 - **Server / client**: RSC 既定。`"use client"` は対話が必要な末端だけ。API キー参照や AI 呼び出しの
   モジュールは `server-only`。
 - **Errors**: テストが予期せず落ちたら、スキップ・リトライ・期待値の緩和ではなく原因を直す。

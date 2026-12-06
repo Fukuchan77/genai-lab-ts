@@ -116,11 +116,17 @@ describe("imports of extract-task.ts (1.1)", () => {
     ].flatMap((match) => (match[1] === undefined ? [] : [match[1]]));
   }
 
-  it("imports only server-only, ai, zod and ./basics.ts", () => {
+  it("imports only server-only, ai, zod, ./basics.ts and ./limits.ts", () => {
     const specifiers = importedSpecifiers();
 
     expect(specifiers.length, "extract-task.ts must import something").toBeGreaterThan(0);
-    expect([...new Set(specifiers)].sort()).toEqual(["./basics.ts", "ai", "server-only", "zod"]);
+    expect([...new Set(specifiers)].sort()).toEqual([
+      "./basics.ts",
+      "./limits.ts",
+      "ai",
+      "server-only",
+      "zod",
+    ]);
   });
 
   it("imports no provider package and not ollama.ts (the model is injected)", () => {
