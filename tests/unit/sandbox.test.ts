@@ -10,6 +10,8 @@ import {
   isolatedEnv,
   resolveTool,
   runCommand,
+  runScriptTask,
+  SCRIPT_TASKS,
   taskArgv,
 } from "./helpers/sandbox";
 
@@ -182,6 +184,15 @@ describe("sandbox helpers", { timeout: 120_000 }, () => {
     const regrepped = editArgv(edited, { grep: "@other" });
     expect(flagValues(regrepped, "--grep")).toEqual(["@other"]);
     expect(flagValues(regrepped, "--config")).toHaveLength(1);
+  });
+
+  it("starts only the manual script tasks through runScriptTask", () => {
+    expect([...SCRIPT_TASKS]).toEqual(["hello", "extract", "agent", "eval"]);
+    // The short limit keeps a missing check from running the whole test suite in a child.
+    // @ts-expect-error: "test" is not a manual script task, and the check at run time refuses it too.
+    expect(() => runScriptTask("test", { timeoutMs: 1 })).toThrow(
+      '"test" is not a manual script task',
+    );
   });
 
   it("creates a temporary git repository in a directory outside the working tree", () => {
