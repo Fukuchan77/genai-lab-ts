@@ -419,6 +419,21 @@ GREEN の数は「ファイル / テスト」。コミットは Notes にある�
 | 契約の文を添えた等価または二重の防御 | 0 | 該当なし。5.1 の `passWithNoTests` は、spec・plan・research に等価と言える契約の文が見つからなかった（`grep -n passWithNoTests specs/007-testing-and-simple-evals/{research,plan,spec}.md` が 0 件）ので、ここに入れない |
 | ユーザーに上げたもの | 1 | 5.1 の `passWithNoTests`。Vitest はファイル 0 件でも、レポーターとカバレッジのしきい値を走らせて 0 以外で終わるため、(a) は赤にならない。実害は `AGENTS.md`「Zero executed tests is a failure: never enable `passWithNoTests`」が別に禁じている。二重の防御と見なしてよいか、ユーザーの判断を求める |
 
+**マージ後の対応（2026-12-06、`test/stage7-open-findings`）**
+
+段 7 のマージ後に、act.md の Next Actions 2・3 をテストで閉じた。上の表の数は、マージ時点の記録として残す。
+
+- 5.1 の `passWithNoTests`（ユーザーに上げた 1 件）: `tests/unit/repo-policy.test.ts` の「test runner settings」が、`vitest.config.ts` の
+  `passWithNoTests` と `allowOnly` が `false` であることを値で確かめ、`mise.toml`・`mise.node27.toml`・`package.json`・`lefthook.yml`・
+  `.github/workflows/` のどの行も 2 つのフラグ（キャメルとケバブの両方）を持たないことを走査する。変異 4 件（`passWithNoTests: true`、
+  `allowOnly: true`、`test` タスクに `--passWithNoTests`、`--pass-with-no-tests`）がすべて赤。「ユーザーに上げたもの」は 0 になり、
+  「テストで閉じたもの」は 3 になる。
+- 時計の走査（wave 4 の MEDIUM）: `CLOCK_PATTERNS` に `process.uptime` と `Temporal` を足した。対照の見本 2 件は足す前に赤
+  （`expected [] to deeply equal [ 'line 1: process.uptime' ]`、同 `Temporal`）、足した後に緑。`eval-score.ts` に `process.uptime()`、
+  `eval-run.ts` に `Temporal` を入れる変異が、それぞれ赤。`globalThis.process["uptime"]` のような添字のアクセスは、引き続き見ない。
+- 実行したコマンド: `pnpm exec vitest run tests/unit/eval-contract.test.ts`、変異は `-t "test runner settings"` と `-t "read no clock"` で
+  絞って 1 件ずつ実行し、毎回 `git show HEAD:<file>` で戻した。
+
 ### R-4 verify・オフライン・カバレッジ・時間・Node 27（タスク 8.3）
 
 - **状態: 完了（1 回目の (a) は失敗。原因のテストを直して取り直し、2 回目は同じ結果）**

@@ -176,7 +176,7 @@ flowchart TD
     評価セットでモデルを呼ばないこと、順序、基準日、合計、エラー全体の `toEqual`（2.6、3.1〜3.7、8.2、9.3、9.5）。
   - `tests/unit/eval-contract.test.ts`: `eval-run.ts` が `server-only` を持ち、`eval-score.ts` と `eval-cases.ts` が時計・環境・ファイル・ネットワークの
     モジュールを import しないこと、3 つのファイルが時計を読まないこと（コメントを除いた本文に `Date`・`performance`・`process.hrtime`・
-    `node:perf_hooks` が無いこと。`Date` と `performance` は単語の全体で照合し、3 つのファイルが持つ `dueDate`・`referenceDate` は時計の
+    `node:perf_hooks`・`process.uptime`・`Temporal` が無いこと。後の 2 つは段 7 のマージ後に足した（act.md の Next Actions 3）。`Date` と `performance` は単語の全体で照合し、3 つのファイルが持つ `dueDate`・`referenceDate` は時計の
     読み取りとみなさない。各パターンを検出できることと、`dueDate` を許すことを文字列の対照で確かめる）、評価の 3 つのファイルの中で
     `extractTask` を呼ぶ所が `eval-run.ts` の 1 か所だけであること（段 4 の `scripts/extract-task.ts` の呼び出しは対象の外）（1.8、3.6。
     2.7 は `check:model-ids`）。
