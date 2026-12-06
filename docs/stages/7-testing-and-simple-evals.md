@@ -14,7 +14,7 @@ LLM を使うコードをテストすること、E2E でチャットの返答を
 
 ## 読む
 
-読むのは、評価の本体 4 ファイルと、テストの作りを支える 4 か所である。
+読むのは、評価の本体 5 ファイル（モジュール 3 つと手動スクリプト 2 つ）と、テストの作りを支える 4 か所である。
 
 | ファイル | 何が書いてあるか |
 | --- | --- |
@@ -105,13 +105,14 @@ mise run eval
 
 ```text
 PASS <case-id>
-FAIL <case-id>: priority-match (expected high, actual normal)
+FAIL <case-id>: priority-match (expected high, actual medium)
 passed: <合格した数>/<ケースの数> (<パーセント>%)
 inputTokens: <数>
 outputTokens: <数>
 ```
 
-- `FAIL` の行は、落ちたルールの名前だけを示す。優先度と期限のルールは、期待した値と実際の値も添える。入力の文とタイトルは出ない。
+- 採点できたケースの `FAIL` の行は、落ちたルールの名前だけを示す。優先度と期限のルールは、期待した値と実際の値も添える。返答がタスクの形でなかった
+  ケースは `FAIL <case-id>: not a task (<理由>: <欄の名前>)` と出る。どちらも、入力の文とタイトルと返答は出ない。
 - 終了コードは、最後のケースまで動けば 0 である。合格率が 0% でも 0 になる。設定が不正なときと、モデルを呼べなかったときは 1。
 - クラウドのプロバイダで動かすには、段 6 と同じに `AI_PROVIDER`、`AI_MODEL`、そのプロバイダの API キーを環境変数か `.env.local` に書く。
 
@@ -136,12 +137,13 @@ pnpm exec vitest run tests/unit/eval-run.test.ts tests/unit/eval-session.test.ts
   id: "my-own-case",
   text: "Call the bank next Monday.",
   referenceDate: "2026-12-07",
-  expected: { priority: "normal", dueDate: "2026-12-14", titleWords: ["bank"] },
+  expected: { priority: "medium", dueDate: "2026-12-14", titleWords: ["bank"] },
 },
 ```
 
 - `id` は、ほかのケースと重ならない kebab-case にする。`referenceDate` は、その文を読む日で、実在する日付にする。
-- 形が違うと、モデルを呼ぶ前に `parseEvalSet` が `EvalSetError` で止める。エラーはケースの ID と欄の名前だけを示す。
+- 形が違うと、モデルを呼ぶ前に `parseEvalSet` が `EvalSetError` で止める。エラーは、ケースの ID（ID が不正か無いときは `#<0 から数えた位置>`）と
+  欄の名前だけを示す。
 - ケースの数は、[tests/unit/eval-cases.test.ts](../../tests/unit/eval-cases.test.ts) の性質のテストが見ている（件数の範囲、期限を持つケースと
   持たないケースの両方があること）。範囲を超えると、このテストが落ちる。
 

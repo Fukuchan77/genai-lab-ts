@@ -210,8 +210,9 @@ imports `app`. Gate scripts live in `scripts/`. As of stage 7, `src/` holds:
   `AgentConfigError`), `task-store.ts` (`createTaskStore`), `ollama.ts` (among the files of `src/` and
   `scripts/`, only `model.ts` imports it), and the three eval modules of stage 7: `eval-cases.ts` (`EVAL_CASES`,
   `parseEvalSet`, `EvalSetError`), `eval-score.ts` (`scoreTask`, the three rules), and `eval-run.ts` (`runEval`,
-  `EvalCallFailedError`). `eval-run.ts` is the only one that calls a model, through `extractTask`; the other two
-  import no clock, environment, file, network, or model module.
+  `EvalCallFailedError`). `eval-run.ts` is the only one that calls a model, through `extractTask`; `eval-cases.ts` imports
+  `extract-task.ts` for the priority constants only, and `eval-score.ts` imports types only; neither reads a clock,
+  an environment variable, a file, or the network.
 
 `scripts/hello.ts`, `scripts/extract-task.ts`, `scripts/task-agent.ts`, and `scripts/eval.ts` get their model from
 `selectModelFromEnv` (`scripts/eval-session.ts` holds what `eval.ts` prints and its exit code) and share `scripts/model-choice.ts` (`chooseModel`, `connectionHelp`). They and the chat
@@ -291,9 +292,10 @@ verification notes go to `docs/node27/YYYY-MM-DD-<topic>.md`.
   components (`src/app/chat.tsx` is the only one; `tests/unit/repo-policy.test.ts` checks it).
   Modules that read API keys or call AI import `server-only`.
 - Do not log raw prompts, tool argument values, or secrets.
-- A test that runs a script or any other child process starts it through `runScriptTask` or `runGuardedNode`, so that
-  a connection that the child tries fails the test. A child that is started without the guard is not covered by the
-  network guard of the unit tests.
+- A test that starts a manual script task uses `runScriptTask`, and one that runs another Node child to prove that it
+  makes no connection uses `runGuardedNode`, so that a connection that the child tries fails the test. A child that is
+  started without the guard (for example `startCommand`, for a test that needs loopback on purpose) is not covered by
+  the network guard of the unit tests.
 - Only `src/lib/ai/model.ts` reads `AI_PROVIDER`, `AI_MODEL`, and the three API key variables from the
   environment, and only it builds a cloud provider. Every entry gets its model from `selectModel` or
   `selectModelFromEnv`; a test passes values through the reader, or sets all five names in a child process's
