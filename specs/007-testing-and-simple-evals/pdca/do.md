@@ -187,3 +187,33 @@ Base 37a362b. `/sdd-impl`, one task in the main session.
   grep over the spec and steering (7 allowlist values): 0 matches; boundary: the five product files of task 5.1 only
 - Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave6-codex.md`. APPROVE: one MEDIUM (records
   outside the boundary) dismissed as in waves 1 to 5
+
+## Wave 7 (task 5.2)
+
+Base 28fa3c1. `/sdd-impl`, one task in the main session.
+
+- RED: (h) `status should be non-zero: expected +0 not to be +0`; the `globalTimeout` test `expected [ '60000' ] to deeply
+  equal [ '1' ]`
+- GREEN: `--global-timeout=60000` on the `e2e` task, `editArgv({ globalTimeout })` (replaces both forms, never adds), and
+  self-check (h). `mise run gate` exit 0, 42 files / 1636 tests, E2E @smoke 2 passed. Branches 94.11% (256/272)
+- PROVE, each restored afterwards:
+
+| Mutation | Observed failure |
+|----------|------------------|
+| drop `--global-timeout=60000` from the `e2e` task | (h): `status should be non-zero: expected +0 not to be +0` (editArgv adds nothing, so the nested run passes) |
+| `--global-timeout=60000` becomes `--timeout=60000` (per test) | (h): the same message |
+| `setFlag` no longer skips the value token | `sandbox.test.ts` `--global-timeout` test fails (1 failed) |
+| `globalTimeout` appends when absent (`append: true`) | the same test fails (1 failed) |
+
+- Not in this task: `e2e:all` carries no limit (deferred to 5.3, `gate-values.test.ts`)
+- Time: `mise run e2e` 3.8 s wall (Playwright 3.3 and 3.5 s)
+- Risk triggers: `test-modified` on `gate-self-check.test.ts`, `helpers/sandbox.ts`, `sandbox.test.ts` (additions only, inside
+  the task's boundary)
+
+### Ship (wave 7)
+
+- Commit: 6f7a5ec
+- Validation: GO. `mise run gate` exit 0; model ID grep over the spec and steering (7 allowlist values): 0 matches;
+  boundary: the four product files of task 5.2 only (`verify-offline-contract.test.ts` needed no change)
+- Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave7-codex.md`. One MEDIUM (task 5.2 records
+  missing) was raised because the review ran before the records; the records above and in tasks.md resolve it

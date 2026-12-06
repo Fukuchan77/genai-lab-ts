@@ -605,7 +605,7 @@ _Traces:_ REQ-006, REQ-007, REQ-008, DES-3.7, DES-3.8, DES-3.9
   「実行したテストが 0 件」の文を期待する (b) が赤（`passWithNoTests` の変異は、Vitest がファイル 0 件でもレポーターとカバレッジの
   しきい値を走らせて 0 以外で終わるため、(a) を赤にしない。二重の防御）
 
-- [ ] 5.2 E2E smoke の時間上限を `mise run e2e` に入れ、短い上限で落ちることを入れ子の実行で確かめる
+- [x] 5.2 E2E smoke の時間上限を `mise run e2e` に入れ、短い上限で落ちることを入れ子の実行で確かめる
   - 決定（plan C8、「Interfaces / Contracts」の mise タスクの表・`editArgv` の追加・自己検査 (h)、Error Handling の 17 行目、
     research I-7・I-8、ADR-4）:
     - `mise.toml` の `e2e` の `run` を `pnpm exec playwright test --grep @smoke --global-timeout=60000` にする。「値はここにだけ書く」。
@@ -661,6 +661,11 @@ _Traces:_ REQ-006, REQ-007, REQ-008, DES-3.7, DES-3.8, DES-3.9
   E2E @smoke 2 件。実装後の分岐カバレッジは 94.11%（256/272）。`_Prove:_` の 6 件の変異はすべて赤、生き残りなし（pdca/do.md の表）。
   時間は `pnpm exec vitest run` が 21.9 秒と 20.2 秒、`--coverage` つきが 21.1 秒と 21.0 秒。新しいテストの最も遅い 1 件は (g) の
   596 ms（上限 120 秒の `describe`）、`sandbox.test.ts` の 2 件は 1 ms 未満。継ぎ目での分割はしていない。
+- タスク 5.2（コミット 6f7a5ec）: RED は (h) の `status should be non-zero: expected +0 not to be +0` と、`globalTimeout` の 1 件（`expected [
+  '60000' ] to deeply equal [ '1' ]`）。GREEN は `mise run gate` で 42 ファイル / 1636 テスト（新規 2 件）、E2E @smoke 2 件、分岐カバレッジ
+  94.11%（256/272）。`mise run e2e` の時間は 3.8 秒（Playwright 表示 3.3〜3.5 秒、上限 60 秒の約 1/16）。`_Prove:_` の 4 件の変異はすべて赤、
+  生き残りなし（pdca/do.md の表）。`e2e:all` に掛からないことは 5.3 の `gate-values.test.ts` が持つ（deferred to 5.3）。新しいテストの最も遅い
+  1 件は (h) の 449 ms（上限 120 秒の `describe`）、`sandbox.test.ts` の 1 件は 1 ms 未満。
 
 ---
 
