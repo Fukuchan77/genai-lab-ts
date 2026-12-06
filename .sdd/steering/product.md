@@ -4,8 +4,8 @@ genai-lab-ts の目的と価値。機能一覧ではなく、判断の拠り所�
 統治規範の正本は [.sdd/memory/constitution.md](../memory/constitution.md)、段の設計と決定事項
 （D1〜D6）の正本は [specs/000-development-plan/plan.md](../../specs/000-development-plan/plan.md)。
 
-> 状態（2026-12-05 確認）: 段 1〜6 が完了（段 6 は PR #21 で 2026-12-05 にマージ、マージコミット `11bbf1e`）。
-> 次は段 7（テストと簡易評価）。各段の実装の詳細は [tech.md](tech.md) と [structure.md](structure.md)。
+> 状態（2026-12-06 確認）: 段 1〜7 が完了（段 7 は PR #23 で 2026-12-06 にマージ、マージコミット `35d2055`）。
+> 次は段 8（安全性と卒業: 入力上限・レート制限）。各段の実装の詳細は [tech.md](tech.md) と [structure.md](structure.md)。
 
 ## Purpose
 
