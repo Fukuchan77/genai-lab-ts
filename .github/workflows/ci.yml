@@ -42,6 +42,9 @@ jobs:
       # Every E2E spec, including the ones that are not @smoke (ADR 3-8). It reuses the
       # browser installed above and runs before the check below, so a file it writes is still caught.
       - run: mise run e2e:all
+      # The production build, which the development server never runs (ADR 8-9). It comes before the check below,
+      # so a tracked file that the build rewrites is still caught.
+      - run: mise run build
       # verify must not change tracked files (for example a tsconfig.json rewritten by next).
       - run: test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
 

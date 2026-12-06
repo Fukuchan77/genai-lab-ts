@@ -169,6 +169,7 @@ mise-managed tools from `PATH`, so mise must be active in the shell.
 | Secret scan of the history reachable from `HEAD` (gitleaks, values redacted) | `mise run check:secrets` |
 | Unit tests (Vitest) with branch coverage of `src/lib`; fails when no test runs or the coverage is below the threshold in `vitest.config.ts` | `mise run test` |
 | E2E smoke tests (Playwright, `@smoke` only); fails when the whole run outlasts the `--global-timeout` in `mise.toml` | `mise run e2e` |
+| Production build (`next build`; the CI `verify` job runs it after `e2e:all`, `verify` and the hooks do not) | `mise run build` |
 | All E2E specs, `@smoke` included (Playwright; the CI `verify` job runs it, `verify` and the pre-push hook do not) | `mise run e2e:all` |
 | Dependency update candidates (writes nothing; exits 1 when there are candidates) | `mise run outdated` |
 | Print runtime versions (for records, not pass/fail) | `mise run runtime` |
@@ -178,7 +179,7 @@ mise-managed tools from `PATH`, so mise must be active in the shell.
 | Ask the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) for one task in a fixed sentence and print the task and usage; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run extract` |
 | Score the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) on the committed eval set and print one line per case, the pass rate, and usage; the exit code is 0 whenever the run reaches the last case, whatever the pass rate; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run eval` |
 | Let the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) work on an in-memory task list, asking y/n before each write in a terminal, and denying every write without asking when standard input is not a terminal; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run agent` |
-| Start the development server at http://localhost:3000 (the chat route calls the model chosen by `AI_PROVIDER` / `AI_MODEL`, Ollama by default; the server ends at start when the settings are invalid; not part of `verify`) | `mise run dev` |
+| Start the development server at http://127.0.0.1:3000, bound to the loopback address only (the chat route calls the model chosen by `AI_PROVIDER` / `AI_MODEL`, Ollama by default; the server ends at start when the settings are invalid; not part of `verify`) | `mise run dev` |
 | Node 27 alpha lane | `MISE_ENV=node27 mise install`, then `MISE_ENV=node27 mise run verify` |
 
 `mise run verify` runs its steps one after another and stops at the first failure:
@@ -215,7 +216,7 @@ fails instead of passing.
 ### CI (GitHub Actions)
 
 - `ci.yml`, job `verify` (required): `mise run runtime`, `mise run verify`,
-  `mise run security`, `mise run e2e:all`, then fails if tracked files changed.
+  `mise run security`, `mise run e2e:all`, `mise run build`, then fails if tracked files changed.
 - `ci.yml`, job `verify-node27` (informational, `continue-on-error`, also weekly):
   `mise run verify` with `MISE_ENV=node27`.
 - `security-daily.yml`: `mise run security` every day.
@@ -242,7 +243,7 @@ imports `app`. Gate scripts live in `scripts/`. As of stage 8, `src/` holds:
 - `src/lib/ai/model-allowlist.ts`, `model.ts` (`selectModel`, `selectModelFromEnv`, `ModelConfigError`,
   `PROVIDER_BASE_URLS`), `model-startup.ts` (`checkModelEnvAtStartup`), `limits.ts` (all 10 limit constants +
   `CHAT_RATE_LIMIT_KEY`, `LimitConfigError`, `createRateLimiter`, `readBodyWithinLimit`), `basics.ts` (`callModel`,
-  `toCallFailedError`), `chat.ts` (`streamChat`, `handleChatRequest`), `chat-request.ts` (`parseChatRequest`),
+  `toCallFailedError`), `chat.ts` (`streamChat`, `handleChatRequest`), `same-origin.ts` (`checkSameOriginJson`, the 403 / 415 check that `handleChatRequest` runs before the rate limit), `chat-request.ts` (`parseChatRequest`),
   `extract-task.ts` (`extractTask`, `TASK_SCHEMA`), `agent.ts` (`createGuardedAgent`, `STOP_REASONS`,
   `AgentConfigError`), `task-store.ts` (`createTaskStore`), `ollama.ts` (among the files of `src/` and
   `scripts/`, only `model.ts` imports it), and the three eval modules of stage 7: `eval-cases.ts` (`EVAL_CASES`,

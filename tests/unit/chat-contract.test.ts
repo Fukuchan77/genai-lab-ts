@@ -1271,8 +1271,8 @@ function reachedFrom(
 
 // Child processes run mise.
 describe("dev and e2e:all tasks (7.6, 7.7, 8.5, 8.6)", { timeout: 120_000 }, () => {
-  it("starts the development server with one command, `pnpm exec next dev` (7.6)", () => {
-    expect(taskRun("dev")).toEqual(["pnpm exec next dev"]);
+  it("starts the development server on the loopback address only, `pnpm exec next dev --hostname 127.0.0.1`", () => {
+    expect(taskRun("dev")).toEqual(["pnpm exec next dev --hostname 127.0.0.1"]);
   });
 
   it("runs every E2E spec with one command and no tag filter, `pnpm exec playwright test` (8.5)", () => {

@@ -47,10 +47,18 @@ description = "All E2E specs, @smoke included (Playwright). Runs in the CI verif
 # @smoke specs (`e2e`), so the local gate stays small. CI runs this after `security` (ADR 3-8).
 run = "pnpm exec playwright test"
 
+[tasks.build]
+description = "Production build (next build), as a deployment would run it. Runs in the CI verify job; not part of verify or the hooks."
+# `next dev` compiles a page only when it is opened, so an error that only the production build finds
+# (prerendering, a server-only import reaching the client, route config) is caught here, not at deploy (ADR 8-9).
+run = "pnpm exec next build"
+
 [tasks.dev]
-description = "Start the development server (http://localhost:3000). The chat route calls the model chosen by AI_PROVIDER / AI_MODEL (a local Ollama by default); the server ends at start when the settings are invalid; not part of verify."
+description = "Start the development server at http://127.0.0.1:3000, reachable from this computer only. The chat route calls the model chosen by AI_PROVIDER / AI_MODEL (a local Ollama by default); the server ends at start when the settings are invalid; not part of verify."
 # Manual only: verify, security, the git hooks and CI never run it (ADR 3-10).
-run = "pnpm exec next dev"
+# `next dev` listens on every interface (0.0.0.0) by default, which lets other machines on the network
+# call the chat route and spend the learner's API key; 127.0.0.1 keeps it on this computer (ADR 8-8).
+run = "pnpm exec next dev --hostname 127.0.0.1"
 
 [tasks."security:osv"]
 description = "Scan pnpm-lock.yaml for known vulnerabilities with osv-scanner (needs the network)"

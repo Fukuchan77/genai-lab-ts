@@ -22,6 +22,7 @@ import {
   type RateLimiter,
   readBodyWithinLimit,
 } from "./limits.ts";
+import { checkSameOriginJson } from "./same-origin.ts";
 
 /** The system message. The browser cannot send one. Learners edit it in the guide's "modify" step. */
 export const CHAT_SYSTEM =
@@ -105,7 +106,10 @@ export interface HandleChatRequestOptions {
 const defaultChatRateLimiter = createRateLimiter(CHAT_RATE_LIMIT);
 
 /**
- * Enforces the three-stage boundary defense before calling the model (constitution principle 7):
+ * Refuses a cross-site request first (403 `cross-origin`, or 415 `unsupported-media-type` when the body
+ * is not declared as JSON; ADR 8-7), so that another site can neither call the model through a learner's
+ * browser nor use up the rate limit. Then enforces the three-stage boundary defense before calling the
+ * model (constitution principle 7):
  * 1. Rate limit on the single default bucket (429 + Retry-After, ignoring untrusted proxy headers);
  * 2. Bounded UTF-8 body read (413 for oversized body, 400 invalid-body on stream failure);
  * 3. Strict schema plus message count and character limits (400 with fixed code).
@@ -117,6 +121,11 @@ export async function handleChatRequest(
   model: ModelObject,
   options?: HandleChatRequestOptions,
 ): Promise<Response> {
+  const sameOrigin = checkSameOriginJson(request);
+  if (!sameOrigin.ok) {
+    return Response.json({ error: sameOrigin.error }, { status: sameOrigin.status });
+  }
+
   const rateLimiter = options?.rateLimiter ?? defaultChatRateLimiter;
   const decision = rateLimiter.check(CHAT_RATE_LIMIT_KEY);
   if (!decision.allowed) {

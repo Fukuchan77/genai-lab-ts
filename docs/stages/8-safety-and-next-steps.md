@@ -4,7 +4,7 @@
 
 段 8 の合格条件は、API キーもネットワークも Ollama も使わずに、次の 3 つを検証できること。
 
-1. 上限超過が `400` / `413` / `429` になる: `/api/chat` が `rate limit（429）→ body size（413）→ strict schema + 件数・文字数上限（400）` の順でモデル呼び出し前に拒否し、`extractTask` と `createGuardedAgent` も上限超過を入力非漏えいで拒否する。
+1. 上限超過が `400` / `413` / `429` になる: `/api/chat` が `same origin（403 / 415）→ rate limit（429）→ body size（413）→ strict schema + 件数・文字数上限（400）` の順でモデル呼び出し前に拒否し、`extractTask` と `createGuardedAgent` も上限超過を入力非漏えいで拒否する。
 2. 構造的な防御が破られない: 直接・間接のプロンプトインジェクション風の入力でも、サーバー固定の system 文、厳格スキーマ検証、出力スキーマ検証、`toolApproval` による承認待ちが維持される。
 3. 卒業先への道筋が揃っている: 本ラボの範囲外とした 6 領域について、`from-genai-to-agentic-ai` の実在確認済みモジュールへのリンクと、`README.md` の全 8 段ロードマップ表がある。
 
@@ -15,7 +15,7 @@
 | ファイル | 何が書いてあるか |
 | --- | --- |
 | [src/lib/ai/limits.ts](../../src/lib/ai/limits.ts) | 入力上限・レート制限・エージェント反復上限の唯一の置き場（Single Point of Definition）。インメモリ固定ウィンドウレート制限器 `createRateLimiter` と、UTF-8 バイト長制限付き本文読み取り器 `readBodyWithinLimit` を持つ |
-| [src/lib/ai/chat.ts](../../src/lib/ai/chat.ts) | `handleChatRequest` の先頭で 3 段階防御（`429 → 413 / 400 invalid-body → 400`）を適用し、通過したリクエストだけを `streamChat` へ渡す |
+| [src/lib/ai/chat.ts](../../src/lib/ai/chat.ts) | `handleChatRequest` の先頭で同一オリジンの検査（`403 / 415`、[src/lib/ai/same-origin.ts](../../src/lib/ai/same-origin.ts)）と 3 段階防御（`429 → 413 / 400 invalid-body → 400`）を適用し、通過したリクエストだけを `streamChat` へ渡す |
 | [src/lib/ai/chat-request.ts](../../src/lib/ai/chat-request.ts) | 段 3 の厳格スキーマ検証（ステージ 1〜7）の直後に、メッセージ件数・1 メッセージ文字数・合計文字数の上限（ステージ 8〜10）を検査する |
 | [src/lib/ai/extract-task.ts](../../src/lib/ai/extract-task.ts) | `extractTask` の入力文長を `EXTRACT_MAX_TEXT_CHARS` で検証し、超過時にモデルを呼ばず `ExtractConfigError("text", ...)` を投げる |
 | [src/lib/ai/agent.ts](../../src/lib/ai/agent.ts)、[scripts/agent-session.ts](../../scripts/agent-session.ts) | エージェント反復上限（`DEFAULT_AGENT_LIMITS`・`AGENT_LIMIT_CEILINGS`）と承認往復上限（`MAX_APPROVAL_ROUNDS`）を `limits.ts` から参照・再公開し、`agent.start(request)` 先頭で空白のみ・長すぎる依頼文を `AgentConfigError("request", ...)` で拒否する |
@@ -26,6 +26,7 @@
 
 | 順序 | 検査内容 | 拒否時の応答 | なぜこの順番なのか |
 | --- | --- | --- | --- |
+| 0. Same origin | `Sec-Fetch-Site` と `Origin` が同じオリジンを示すか、`Content-Type` が `application/json` か | `403` + `{"error":"cross-origin"}`、または `415` + `{"error":"unsupported-media-type"}` | 別サイトのページが学習者のブラウザ経由でモデルを呼ぶ（CSRF）のを防ぐ。レート制限より前なので、別サイトからの要求で枠も減らない |
 | 1. Rate limit | 既定バケットキー `"chat"` の固定ウィンドウ上限 | `429` + `Retry-After`（1 以上の整数秒） + `{"error":"rate-limit-exceeded"}` | 過剰な連打を本文読み取りや JSON 解析の前に止め、CPU・メモリ・モデル課金を守る |
 | 2. Body size | 実際の UTF-8 バイト長（`CHAT_MAX_BODY_BYTES`） | `413` + `{"error":"payload-too-large"}`（上限前の読み取り失敗は `400` `invalid-body`） | 巨大な本文を `JSON.parse` やメモリ全量展開の前に打ち切る。`Content-Length` が省略または過小偽装されてもストリームの累積バイト数で即 `reader.cancel()` する |
 | 3. Strict schema + 上限 | 厳格スキーマ（ステージ 1〜7）→ 件数（`too-many-messages`）→ 1 メッセージ文字数（`message-too-long`）→ 合計文字数（`total-text-too-long`） | `400` + 固定エラーコードのみの JSON | 正常サイズの JSON であっても、長大な会話履歴や未知キー・不正ロールがモデルへ届くのを防ぐ |
@@ -103,19 +104,19 @@ mise run dev
 
 ```bash
 # 400: 未知キー（モデル呼び出し前に拒否）
-curl -i -X POST http://localhost:3000/api/chat \
+curl -i -X POST http://127.0.0.1:3000/api/chat \
   -H 'content-type: application/json' \
   -d '{"id":"c1","trigger":"submit-message","instructions":"override","messages":[{"id":"u1","role":"user","parts":[{"type":"text","text":"hi"}]}]}'
 
 # 413: 本文サイズ上限超過（Content-Length で早期拒否）
-curl -i -X POST http://localhost:3000/api/chat \
+curl -i -X POST http://127.0.0.1:3000/api/chat \
   -H 'content-type: application/json' \
   -H 'content-length: 100000' \
   -d '{}'
 
 # 429: 21 回連続で送ると Retry-After ヘッダ付きで拒否される
 for i in $(seq 1 21); do
-  curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/api/chat \
+  curl -s -o /dev/null -w "%{http_code}\n" -X POST http://127.0.0.1:3000/api/chat \
     -H 'content-type: application/json' -d '{}'
 done
 ```
@@ -148,6 +149,7 @@ pnpm exec vitest run tests/unit/limits.test.ts tests/unit/chat-limits.test.ts
 | --- | --- | --- |
 | 上限定数・レート制限器・UTF-8 本文読み取り器・段 4/5 入力上限 | [tests/unit/limits.test.ts](../../tests/unit/limits.test.ts) | `pnpm exec vitest run tests/unit/limits.test.ts` |
 | `/api/chat` の 429 / 413 / 400・拒否順・偽装ヘッダ耐性・非漏えい | [tests/unit/chat-limits.test.ts](../../tests/unit/chat-limits.test.ts) | `pnpm exec vitest run tests/unit/chat-limits.test.ts` |
+| `/api/chat` が別サイトからの要求を 403 / 415 で、レート制限とモデルより前に断る | [tests/unit/same-origin.test.ts](../../tests/unit/same-origin.test.ts) | `pnpm exec vitest run tests/unit/same-origin.test.ts` |
 | `limits.ts` の単一定義・`server-only`・環境変数とモデル ID の不使用 | [tests/unit/limits-contract.test.ts](../../tests/unit/limits-contract.test.ts) | `pnpm exec vitest run tests/unit/limits-contract.test.ts` |
 | 直接・間接プロンプトインジェクションに対する構造的防御（キーワード遮断不在） | [tests/unit/prompt-injection.test.ts](../../tests/unit/prompt-injection.test.ts) | `pnpm exec vitest run tests/unit/prompt-injection.test.ts` |
 | 6 領域の卒業先リンクと `README.md` の全 8 段ロードマップ表 | [tests/unit/graduation-links.test.ts](../../tests/unit/graduation-links.test.ts) | `pnpm exec vitest run tests/unit/graduation-links.test.ts` |

@@ -19,6 +19,18 @@ Experimental Generative AI app lab built with Next.js, React, TypeScript, Vercel
 | 段 7 | テストと簡易評価 | モックモデル・3 層ネットワーク遮断・ルール採点・分岐カバレッジと時間上限 | [docs/stages/7-testing-and-simple-evals.md](docs/stages/7-testing-and-simple-evals.md) |
 | 段 8 | 安全性と卒業 | 単一の上限定義・429 / 413 / 400 境界防御・構造的プロンプトインジェクション防御・卒業先案内 | [docs/stages/8-safety-and-next-steps.md](docs/stages/8-safety-and-next-steps.md) |
 
+### 段ごとの完成時点のコード
+
+`main` は全 8 段を終えた状態である。ある段を終えた時点のコードを見たいときは、段ごとのタグ `stage-1`〜`stage-8` を使う。
+
+```bash
+git fetch --tags
+git switch --detach stage-3   # 段 3 を終えた時点のコード（読むだけなら、これで十分）
+git switch main               # 最新に戻る
+```
+
+タグは、その段のマージ後の振り返りまでを含む時点を指す。後の段で直した点（たとえば段 8 で足した上限やオリジンの検査）は、前の段のタグには入っていない。解説の文章も、その時点のものである。最新の解説は `main` で読む。`stage-1`〜`stage-7` のタグには、当時の開発用の作業ファイル（`specs/` と `.sdd/reviews/` など）も含まれるが、学習には要らない。
+
 全 8 段を終えた次のステップ（RAG・ワークフローパターン・マルチエージェント・MCP・長時間実行ハーネス・本格的な Agent Evals）は、卒業先リポジトリ [from-genai-to-agentic-ai](https://github.com/Fukuchan77/from-genai-to-agentic-ai) へ進む。対応モジュールの一覧は [段 8 の解説](docs/stages/8-safety-and-next-steps.md) にある。
 
 ## セットアップ
@@ -72,6 +84,7 @@ mise を読み込まない GUI の Git クライアントから commit・push �
 | 単体テスト（`src/lib` の分岐カバレッジも測り、しきい値を下回ると失敗する） | `mise run test` |
 | E2E smoke（全体が時間の上限を超えると失敗する） | `mise run e2e` |
 | E2E の全 spec（`@smoke` 以外も）。CI の `verify` ジョブが実行する。`verify` とフックには含まれない | `mise run e2e:all` |
+| 本番ビルド（`next build`）。CI の `verify` ジョブが `e2e:all` の後に実行する。`verify` とフックには含まれない | `mise run build` |
 | モデル ID の直書きの検査 | `mise run check:model-ids` |
 | 秘密値の検査（`HEAD` から到達できる履歴） | `mise run check:secrets` |
 | 更新候補の一覧（何も書き換えない） | `mise run outdated` |
@@ -80,11 +93,11 @@ mise を読み込まない GUI の Git クライアントから commit・push �
 | `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）に、1 つの文から 1 件のタスクを取り出させ、タスクと usage を表示する。`.env.local` があれば読む（既定では Ollama が、クラウドのプロバイダではその API キーが要る。`verify` には含まれない） | `mise run extract` |
 | `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）に、メモリ上のタスク一覧を操作させ、書き込み（追加・削除）の前に、端末では y/n で承認を尋ね、標準入力が端末でなければ尋ねずにすべて拒否する。`.env.local` があれば読む（既定では Ollama が、クラウドのプロバイダではその API キーが要る。`verify` には含まれない） | `mise run agent` |
 | `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）を、コミット済みの評価ケースで採点し、ケースごとの結果と合格率を表示する。合格率が低くても終了コードは 0。`.env.local` があれば読む（既定では Ollama が、クラウドのプロバイダではその API キーが要る。`verify` には含まれない） | `mise run eval` |
-| 開発サーバーを起動する（http://localhost:3000）。チャットのルートは `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）を呼び、設定が不正なら起動時に終了する。`verify` には含まれない | `mise run dev` |
+| 開発サーバーを起動する（http://127.0.0.1:3000。このコンピューターからだけ開ける）。チャットのルートは `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）を呼び、設定が不正なら起動時に終了する。`verify` には含まれない | `mise run dev` |
 | 単体テストを 1 ファイルだけ | `pnpm exec vitest run tests/unit/<subject>.test.ts` |
 
 - `verify` はオフラインで決定論的な検査だけを持つ。ネットワークが必要な検査は `security` に分けてある。
-  CI の必須ジョブは `verify`、`security`、`e2e:all` を順に実行する。手元では、pre-commit が lint・型・モデル ID・
+  CI の必須ジョブは `verify`、`security`、`e2e:all`、`build` を順に実行する。手元では、pre-commit が lint・型・モデル ID・
   staged の秘密値を、pre-push が `security` と単体テスト・E2E smoke を実行する（下の「Git フック」）。
 - `mise run outdated` の後半の `pnpm outdated` は、更新候補があると **exit 1** になる。これは「候補がある」という
   答えであり、故障ではない。

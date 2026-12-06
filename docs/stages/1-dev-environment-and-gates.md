@@ -70,7 +70,7 @@ commit すると pre-commit フックが動く。ターミナルに `secrets`・
 
 1. [src/lib/ai/model-allowlist.ts](../../src/lib/ai/model-allowlist.ts) の `MODEL_ALLOWLIST` から、ID を 1 つ
    コピーする。
-2. [src/app/page.tsx](../../src/app/page.tsx) の `<p>` の文中に、その ID を貼り付ける。
+2. [src/app/page.tsx](../../src/app/page.tsx) の見出し `<h1>` の文字 `genai-lab-ts` の後ろに、その ID を貼り付ける。
 3. `mise run check:model-ids` を実行する。終了コード 1 で失敗し、`ファイル:行:列: 一致した文字列 (allowlist)` の形で表示される。
 4. 貼り付けた ID を消し、もう一度実行して通ることを確かめる。
 
