@@ -4,6 +4,17 @@ Experimental Generative AI app lab built with Next.js, React, TypeScript, Vercel
 生成 AI のスキルを 1 段ずつ積み上げる、初学者向けのハンズオンラボ。1 つの Next.js アプリの上で、LLM の呼び出しから
 承認つきのツール呼び出しまでを順に作る。すべてのテストは API キーとネットワークなしで、決定論的に通る。
 
+## 学習マップ(このリポジトリの位置)
+
+初学者は本リポジトリから始めるのがよい。前提は Node と mise だけで、API キーもネットワークも要らない。
+
+| 順 | リポジトリ | 内容 |
+| --- | --- | --- |
+| 前提(任意) | [secure-dev-roadmap](https://github.com/Fukuchan77/secure-dev-roadmap) | セキュリティの基礎。段 8 を読む前に目を通すと理解が深まる |
+| 1 | **本リポジトリ**(genai-lab-ts) | 8 段のハンズオン |
+| 2 | [from-genai-to-agentic-ai](https://github.com/Fukuchan77/from-genai-to-agentic-ai) | 19 モジュールの学習パス(RAG・ワークフロー・エージェント・評価) |
+| 3 | [vaz-agentic-ai-next](https://github.com/Fukuchan77/vaz-agentic-ai-next) | 本番の判断(ADR)・防御・運用のリファレンス |
+
 ## 全 8 段のロードマップ
 
 段ごとの解説は [docs/stages/](docs/stages/) にある。1 段ずつ「読む → 動かす → 改造する → テストで合格を確かめる」の順で進める。
@@ -110,7 +121,7 @@ mise を読み込まない GUI の Git クライアントから commit・push �
 | commit-msg | Conventional Commits の形式の検査 |
 | pre-push（順に。最初の失敗で止まる） | osv-scanner、`pnpm audit`、単体テスト、E2E smoke |
 
-## Node 27 レーンの検証
+## Node 27 レーンの検証(任意。学習には不要)
 
 既定レーンを壊さずに Node 27 alpha で同じ検査を実行するには、別の git worktree を作る。`node_modules` は
 既定レーンと**共有しない**（worktree ごとに install する）。worktree は commit から作るので、先に作業ツリーの
