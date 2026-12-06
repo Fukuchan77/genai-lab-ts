@@ -142,12 +142,20 @@ describe("repo policy", { timeout: 120_000 }, () => {
     /** The cloud provider packages that stage 6 adds (spec 006, plan C9, 9.1). */
     const STAGE6_DEPENDENCIES = ["@ai-sdk/openai", "@ai-sdk/anthropic", "@ai-sdk/google"];
 
-    it("declares exactly the stage 2 dependencies plus those that stages 3 and 6 add (10.2, 006 9.1)", () => {
+    /** The coverage provider that stage 7 adds for branch coverage (spec 007, plan C7, 11.1). */
+    const STAGE7_DEV_DEPENDENCIES = ["@vitest/coverage-v8"];
+
+    it("declares exactly the stage 2 dependencies plus those that stages 3, 6 and 7 add (10.2, 006 9.1, 007 11.1)", () => {
       expect(dependencyNames("dependencies")).toEqual(
         [...STAGE2_DEPENDENCIES, "@ai-sdk/react", ...STAGE6_DEPENDENCIES].sort(),
       );
       expect(dependencyNames("devDependencies")).toEqual(
-        [...STAGE2_DEV_DEPENDENCIES, "tailwindcss", "@tailwindcss/turbopack"].sort(),
+        [
+          ...STAGE2_DEV_DEPENDENCIES,
+          "tailwindcss",
+          "@tailwindcss/turbopack",
+          ...STAGE7_DEV_DEPENDENCIES,
+        ].sort(),
       );
     });
 
