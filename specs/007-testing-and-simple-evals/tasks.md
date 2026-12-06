@@ -287,7 +287,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-008, REQ-009, DES-3.1, DES-3.2, DES-3.3
   含めない → `not-a-task` の結果に入力文を足すと (h) が赤; モックモデルだけ → テストに実モデル（`createOllamaModel`）を渡すと
   ユニットのネットワークガードで赤
 
-- [ ] 2.4 (P) 評価のモジュールの契約（import・`server-only`・時計・`extractTask` の呼び出し）を走査で閉じる
+- [x] 2.4 (P) 評価のモジュールの契約（import・`server-only`・時計・`extractTask` の呼び出し）を走査で閉じる
   - 決定（plan C9 の `eval-contract.test.ts`、Error Handling の「依存ごとの失敗の形」の時計の行）: `tests/unit/eval-contract.test.ts`
     （`describe` は `{ timeout: 1000 }`。ファイルは `readFileSync` で読む）が次を確かめる:
     - `eval-run.ts` が `import "server-only"` を持つ。
@@ -330,6 +330,10 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-008, REQ-009, DES-3.1, DES-3.2, DES-3.3
   `pnpm exec vitest run tests/unit/eval-run.test.ts` で 13 件、`mise run gate` で 39 ファイル / 1551 テスト、E2E @smoke 2 件。
   `_Prove:_` の変異はすべて赤、生き残りなし（deferred の「時計を読まない」は 2.4）。新しいテストの最も遅い 1 件は 19 ms
   （各 `describe` の上限は 1000 ms）。継ぎ目での分割はしていない。
+- タスク 2.4（コミット b1ab0e7）: 走査は最初から緑なので、`eval-cases.ts` に `Date.now()` を一時的に入れて RED を確かめた。GREEN は
+  `mise run test` 40 ファイル / 1589 テスト（新規 37 件）。`_Prove:_` の変異はすべて赤、生き残りなし。閉じていないテンプレートで
+  コメント除去が終わらない欠陥を自己レビューで見つけ、対照のテストを足して直した。最も遅い新しいテストは単独で 3.6 ms、全件実行で
+  22.3 ms。走査は文字列も読むので、評価ケースの文に単語の `Date`・`performance` を書くと赤になる。
 
 ---
 
@@ -465,7 +469,7 @@ _Depends:_ 2, 3.2
 _Requirements:_ 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 5.1, 8.3, 9.4, 9.5
 _Traces:_ REQ-004, REQ-005, REQ-008, REQ-009, DES-3.4, DES-3.5, DES-3.9
 
-- [ ] 4.1 (P) `runEvalSession`（`scripts/eval-session.ts`）を、偽の依存のテストを先に書いて作る
+- [x] 4.1 (P) `runEvalSession`（`scripts/eval-session.ts`）を、偽の依存のテストを先に書いて作る
   - 決定（plan C4、「Interfaces / Contracts」の `scripts/eval-session.ts`、ADR-8）:
     - 公開: `EvalSessionDeps`（`select: () => SelectedModel`、`evaluate: (model: ModelObject) => Promise<EvalReport>`、`out`、`err`）と
       `runEvalSession(deps): Promise<number>`（「the exit code: 0 or 1」）。環境変数を読まない。モデルは段 6 の
@@ -541,6 +545,11 @@ _Traces:_ REQ-004, REQ-005, REQ-008, REQ-009, DES-3.4, DES-3.5, DES-3.9
   先頭で `await fetch("http://example.invalid/")` を握りつぶして呼ぶと `runScriptTask` の違反の検査が赤
 
 ### Implementation Notes
+
+- タスク 4.1（コミット fb585b1）: RED はモジュールなしで読み込み失敗、何も出さず 0 を返すスタブで 30 failed。GREEN は
+  `mise run verify` で 40 ファイル / 1582 テスト（新規 30 件）、E2E @smoke 2 件。`_Prove:_` の変異はすべて赤、生き残りなし。
+  `chooseModel` は `try` の中に置いたので、設定の誤り以外の `select` の失敗も `Unexpected error: <name>` と 1 になる。新しいテストの
+  最も遅い 1 件は 1.57 ms。
 
 ---
 

@@ -99,3 +99,23 @@ PROVE (one mutation at a time in `eval-run.ts`, each restored; failed tests out 
 - Verified: `mise run gate` exit 0, 39 files / 1552 tests (the new test among the 14 of `eval-run.test.ts`),
   E2E @smoke 2 passed
 - Re-review of the fix diff: `.sdd/reviews/007-testing-and-simple-evals-ship-wave3-fix-codex.md`
+
+## Wave 4 (tasks 2.4, 4.1)
+
+Base da699ba. `/sdd-fleet`, one worktree per task.
+
+- 2.4 (b1ab0e7): RED by a temporary `Date.now()` in `eval-cases.ts` (`reads of a clock: expected [ 'line 7: Date' ] to
+  deeply equal []`); 37 new tests; the five offline gate tasks green, 40 files / 1589 tests
+- 2.4 PROVE, each red: drop `server-only`; add `node:fs`, `node:http`, or `ai` imports; drop each clock pattern; drop
+  the word boundaries; a second `extractTask` call; `new Date()` in `eval-score.ts`; `performance.now()` in `eval-run.ts`
+- 4.1 (fb585b1): RED module not found, then 30/30 failed against a silent stub; 30 new tests; `mise run verify` exit 0,
+  40 files / 1582 tests, E2E @smoke 2 passed
+- 4.1 PROVE: the 13 mutations of `_Prove:_` and 6 extra ones, each red, none survived
+- Integration (merges 990c029, 9dd4093): `mise run gate`, 41 files / 1619 tests, E2E @smoke 2 passed
+
+### Ship (wave 4)
+
+- Validation: GO. `mise run gate` exit 0, 41 files / 1619 tests, E2E @smoke 2 passed; model ID grep over the spec and
+  steering (7 model IDs): 0 matches
+- Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave4-codex.md`. APPROVE_WITH_NOTES: one MEDIUM
+  escalated (the clock scan knows only the four listed names), one MEDIUM dismissed, one LOW stands
