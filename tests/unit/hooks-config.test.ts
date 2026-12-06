@@ -285,7 +285,7 @@ describe("auxiliary tasks", { timeout: 120_000 }, () => {
   it("setup installs from the lockfile, installs the browser, then registers the hooks (13.3)", () => {
     expect(commandsOf("setup")).toEqual([
       "pnpm install --frozen-lockfile",
-      "pnpm exec playwright install chromium",
+      "pnpm exec playwright install chromium webkit",
       "lefthook install",
     ]);
   });
