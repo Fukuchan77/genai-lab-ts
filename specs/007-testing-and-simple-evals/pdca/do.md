@@ -248,3 +248,37 @@ Base 578ba83. `/sdd-impl`, one task in the main session.
   over the spec and steering: see the commit; boundary: `tests/unit/gate-values.test.ts` only
 - Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave8-codex.md`. One MEDIUM (explicit 120 s hook limit)
   stands and was fixed by dropping it; no re-review of a one-token fix
+
+## Wave 9 (direct, 2026-12-06)
+
+Base 93c9fff. Tasks 6, 7.1, 7.2 and 7.3 are documents inside four disjoint boundaries, so they were written one after another
+in the main tree (a worktree has no `node_modules`, and the only gate of a document is `docs-structure.test.ts` and
+`check:model-ids`). One commit per task.
+
+- Task 6: 57bc1ce `docs(stages): add the stage 7 guide on tests and simple evals`
+- Task 7.1: a0e6a93 `docs(constitution): amend to 1.2.0 and settle the coverage and e2e time limit TODOs`
+- Task 7.2: e2c1f32 `docs(agents): align AGENTS.md and README with the stage 7 gate and eval task`
+- Task 7.3: b458c84 `docs(steering): align tech and structure with the stage 7 files and test rules`
+- RED (task 6): a guide with the heading `## 読む` only made `docs-structure.test.ts` fail twice (`missing section ... expected [ +0, -1, -1, -1 ]
+  to not include -1`, `names no tests/ path for its pass conditions: expected 0 to be greater than 0`)
+- GREEN: `mise run gate` exit 0, 43 files / 1642 tests (1640 before the wave: the two new guide checks of `docs-structure.test.ts`),
+  E2E @smoke 2 passed, Branches 94.11% (256/272)
+- PROVE (task 6), each restored afterwards:
+
+| Mutation | Observed failure |
+|----------|------------------|
+| swap "動かす" and "改造する" | `sections are out of order: expected [ +0, 2, 1, 3 ] to deeply equal [ +0, 1, 2, 3 ]` |
+| a path `tests/unit/eval-missing.test.ts` in the guide | `names tests/ paths that do not exist: expected [ 'tests/unit/eval-missing.test.ts' ] to deeply equal []` |
+| an allowlist model ID in the guide | `check:model-ids: 1 model ID(s) written outside src/lib/ai/model-allowlist.ts` |
+
+- Tasks 7.1 to 7.3 have `_Prove:_ none`. Evidence: `grep -n TODO .sdd/memory/constitution.md` leaves only the report, history and
+  deferred-section lines that name the two TODOs; the seven allowlist IDs found 0 times by `grep -rlF` in `AGENTS.md`, `README.md`,
+  `.sdd/steering`, the constitution, the guide and `specs/007-testing-and-simple-evals`
+
+### Ship (wave 9)
+
+- Validation: GO. `mise run gate` exit 0, 43 files / 1642 tests, E2E @smoke 2 passed, Branches 94.11% (256/272). Boundaries: each
+  commit touched only the files of its task
+- Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave9-codex.md`. One HIGH (a priority that the schema does not
+  allow, in the guide) and five MEDIUM / LOW findings stood and were fixed in one `docs` commit (the guide, `AGENTS.md`, `structure.md`).
+  Gate re-run after the fix is green. No finding stands

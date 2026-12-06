@@ -677,7 +677,7 @@ _Traces:_ REQ-006, REQ-007, REQ-008, DES-3.7, DES-3.8, DES-3.9
 
 ## 6. 解説
 
-- [ ] 6 (P) 段 7 の解説（`docs/stages/7-testing-and-simple-evals.md`）を 4 節で書く
+- [x] 6 (P) 段 7 の解説（`docs/stages/7-testing-and-simple-evals.md`）を 4 節で書く
   - 決定（plan C10）: 見出しは「読む」「動かす」「改造する」「テストで合格を確かめる」（この順。`docs-structure.test.ts` が確かめる）。
     - 読む: `MockLanguageModelV4`（`tests/unit/extract-task.test.ts`、`tests/unit/eval-run.test.ts`）、E2E の SSE モックの 2 つの手段
       （`tests/e2e/helpers/chat-mock.ts` の `routeChat` と `installStreamingChat`、使い分け）、ネットワークの遮断の 3 層（ユニット
@@ -707,6 +707,13 @@ _Traces:_ REQ-006, REQ-007, REQ-008, DES-3.7, DES-3.8, DES-3.9
 
 ### Implementation Notes
 
+- タスク 6: RED は、見出し 1 つ（`## 読む`）だけの `docs/stages/7-testing-and-simple-evals.md` で `docs-structure.test.ts` が 2 件赤
+  （`missing section among 読む / 動かす / 改造する / テストで合格を確かめる: expected [ +0, -1, -1, -1 ] to not include -1`、`names no tests/ path
+  for its pass conditions: expected 0 to be greater than 0`）。本文のあと 22 件が緑。`_Prove:_` の 3 件の変異はすべて赤で、戻したあと
+  `git status` は新しい解説だけ: 「動かす」と「改造する」の入れ替え（`sections are out of order: expected [ +0, 2, 1, 3 ] to deeply equal [ +0, 1, 2,
+  3 ]`）、存在しない `tests/unit/eval-missing.test.ts`（`names tests/ paths that do not exist`）、allowlist の値 1 つ（`check:model-ids` が `1 model
+  ID(s) written outside src/lib/ai/model-allowlist.ts`）。plan C10 の項目・限界・卒業先・写さないは文の質で、`/sdd-ship` の敵対的レビューが確かめる。
+
 ---
 
 ## 7. 統治文書の同期
@@ -716,7 +723,7 @@ _Depends:_ 5.3
 _Requirements:_ 11.2, 11.3, 11.4, 11.5
 _Traces:_ REQ-011, DES-3.11
 
-- [ ] 7.1 (P) 憲章を 1.2.0 に改正し、未決事項の 2 つの TODO を置き場と根拠への参照で解消する
+- [x] 7.1 (P) 憲章を 1.2.0 に改正し、未決事項の 2 つの TODO を置き場と根拠への参照で解消する
   - 決定（plan C11）: 「憲章 1.1.1 → **1.2.0**（MINOR。分岐カバレッジのしきい値の決定は未決事項で MINOR と予告済み、E2E は PATCH で、
     まとめて MINOR）。Additional Constraints の「テストのモック」の「時間上限は TODO(E2E_BUDGET)」と「品質目標」の TODO(BRANCH_COVERAGE)
     を、置き場（`mise.toml` の `e2e` の `--global-timeout`、`vitest.config.ts` の `coverage.thresholds.branches`）と根拠（本 spec の research
@@ -731,7 +738,7 @@ _Traces:_ REQ-011, DES-3.11
   _Prove:_ none（統治文書の文。テストは憲章を読まないので、上の grep の結果を報告に書き、波 9 の `/sdd-ship` の敵対的レビューが
   spec 11.2 と plan C11 に照らして確かめる）
 
-- [ ] 7.2 (P) `AGENTS.md` と `README.md` を段 7 の実物に合わせる
+- [x] 7.2 (P) `AGENTS.md` と `README.md` を段 7 の実物に合わせる
   - 決定（plan C11）: `AGENTS.md` の「コマンドの表に `mise run eval`、`test` と `e2e` の説明にカバレッジと時間上限、Architecture に段 7 の
     ファイル、Code rules に子プロセスの遮断（`runScriptTask`）」。`verify` の説明の段落（`check` → … → `e2e`）にカバレッジと時間上限で
     落ちることを足す。単一定義の表は変えない（段 7 は新しい単一定義を足さない）。Current state は `/sdd-reflect` の PR で更新するので
@@ -747,7 +754,7 @@ _Traces:_ REQ-011, DES-3.11
   _Prove:_ none（案内の文。`README.md` の既存の検査は `docs-structure.test.ts` が持ち、内容は波 9 の `/sdd-ship` の敵対的レビューが
   spec 11.3・11.5 に照らして確かめる）
 
-- [ ] 7.3 (P) steering（`tech.md`・`structure.md`）を段 7 の実物に合わせる
+- [x] 7.3 (P) steering（`tech.md`・`structure.md`）を段 7 の実物に合わせる
   - 決定（plan C11）: `.sdd/steering/tech.md` の Testing（子プロセスの遮断と `runScriptTask`、分岐カバレッジ、E2E の時間上限、モックの
     再試行されない失敗）・Conventions・Constraints の未決の 2 件（置き場への参照で解消）。`.sdd/steering/structure.md` の Directory Map と
     Where Things Go に段 7 のファイル（`src/lib/ai/eval-*.ts`、`scripts/eval.ts`・`eval-session.ts`、`tests/unit/helpers/child-network-guard.mjs`、
@@ -762,6 +769,18 @@ _Traces:_ REQ-011, DES-3.11
   spec 11.4 に照らして確かめる）
 
 ### Implementation Notes
+
+- タスク 7.1: 憲章を 1.2.0 にした（Sync Impact Report、改訂履歴、未決事項、末尾の版と日付）。2 つの TODO は置き場（`vitest.config.ts` の
+  `coverage.thresholds.branches`、`mise.toml` の `e2e` の `--global-timeout`）と research I-2・I-7 への参照に置き換え、数値は書いていない。
+  `grep -n 'TODO' .sdd/memory/constitution.md` に残るのは、Sync Impact Report と改訂履歴と未決事項の節が TODO の名前を引く行だけ。
+- タスク 7.2: `AGENTS.md` のコマンドの表（`verify`・`test`・`e2e` の説明と `mise run eval` の行）、`verify` の段落、Architecture の見出し（段 7）と評価の
+  3 ファイル・`scripts/eval.ts`・`eval-session.ts`、子プロセスの遮断（`runScriptTask`）を Architecture と Code rules に足した。`README.md` は
+  コマンドの一覧の `test`・`e2e` の説明と `mise run eval` の行。単一定義の表と Current state は変えていない。
+- タスク 7.3: `tech.md` の Testing に、再試行されない失敗のモック、子プロセスの遮断、分岐カバレッジ、E2E の時間上限、簡易評価を足し、Constraints の
+  未決の 2 件を置き場への参照に置き換えた。`structure.md` は状態の段落、Directory Map（`src/lib/ai/`、`tests/unit/`、`tests/unit/helpers/`、
+  `scripts/`、`docs/stages/`）に段 7 のファイルを足した。
+- 確認: allowlist の 7 件の値を `grep -rlF` で `AGENTS.md`・`README.md`・`.sdd/steering`・憲章・段 7 の解説・spec 007 に掛けて 0 件。`mise run
+  check:model-ids` は 108 ファイルで 0 件。`mise run gate` は 43 ファイル / 1642 テスト、E2E @smoke 2 件、分岐カバレッジ 94.11%（256/272）。
 
 ---
 

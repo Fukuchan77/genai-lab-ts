@@ -21,8 +21,8 @@ CoverageGate、DES-3.8 = C8 E2EBudget、DES-3.9 = C9 AcceptanceTests、DES-3.10 
 | REQ-007 | DES-3.7, DES-3.8, DES-3.9 | T-5.2, T-5.3, T-8.2 | `gate-self-check.test.ts`, `sandbox.test.ts` (T-5.2), `gate-values.test.ts` (T-5.3) | 6f7a5ec (T-5.2), 6e5e2b3 (T-5.3) |
 | REQ-008 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.7, DES-3.8, DES-3.9 | T-2.1, T-2.2, T-2.3, T-2.4, T-3.1, T-4.1, T-5.1, T-5.3, T-8.3 | `eval-cases.test.ts` (T-2.1), `eval-score.test.ts` (T-2.2), `eval-run.test.ts` (T-2.3), `child-network-guard.test.ts` (T-3.1), `eval-contract.test.ts` (T-2.4), `eval-session.test.ts` (T-4.1), `gate-values.test.ts` (T-5.3) | 3bfce13, 79bcddc, 1dd3dd1, cc9a3e0, 1359878 (T-2.3), b1ab0e7 (T-2.4), fb585b1 (T-4.1), 6e5e2b3 (T-5.3) |
 | REQ-009 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.9 | T-2.1, T-2.2, T-2.3, T-4.1, T-4.2, T-8.2 | `eval-cases.test.ts` (T-2.1), `eval-score.test.ts` (T-2.2), `eval-run.test.ts` (T-2.3), `eval-session.test.ts` (T-4.1), `eval-script.test.ts` (T-4.2) | 3bfce13 (T-2.1), 79bcddc (T-2.2), 1359878 (T-2.3), fb585b1 (T-4.1), d6712ec (T-4.2) |
-| REQ-010 | DES-3.4, DES-3.10 | T-6, T-8.1 |  |  |
-| REQ-011 | DES-3.7, DES-3.9, DES-3.11 | T-1, T-7.1, T-7.2, T-7.3 | `repo-policy.test.ts` (T-1) | 6002e76 (T-1) |
+| REQ-010 | DES-3.4, DES-3.10 | T-6, T-8.1 | `docs-structure.test.ts` (T-6) | 57bc1ce (T-6) |
+| REQ-011 | DES-3.7, DES-3.9, DES-3.11 | T-1, T-7.1, T-7.2, T-7.3 | `repo-policy.test.ts` (T-1), `docs-structure.test.ts` (T-7.2), `check:model-ids` (T-7.1 to T-7.3) | 6002e76 (T-1), a0e6a93 (T-7.1), e2c1f32 (T-7.2), b458c84 (T-7.3) |
 
 ## Gaps
 
