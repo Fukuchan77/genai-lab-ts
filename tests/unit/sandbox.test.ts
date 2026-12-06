@@ -186,6 +186,24 @@ describe("sandbox helpers", { timeout: 120_000 }, () => {
     expect(flagValues(regrepped, "--config")).toHaveLength(1);
   });
 
+  it("appends --coverage.reportsDirectory when the argv has none", () => {
+    const argv = ["pnpm", "exec", "vitest", "run", "--coverage"];
+    const edited = editArgv(argv, { coverageDir: "/tmp/report" });
+    expect(flagValues(edited, "--coverage.reportsDirectory")).toEqual(["/tmp/report"]);
+    expect(edited.slice(0, argv.length)).toEqual(argv);
+  });
+
+  it("replaces every --coverage.reportsDirectory with one, in both forms", () => {
+    const once = ["vitest", "run", "--coverage.reportsDirectory", "old", "--coverage"];
+    const twice = [...once, "--coverage.reportsDirectory=older"];
+    for (const argv of [once, twice]) {
+      const edited = editArgv(argv, { coverageDir: "new" });
+      expect(flagValues(edited, "--coverage.reportsDirectory")).toEqual(["new"]);
+      expect(edited.filter((token) => token === "--coverage")).toHaveLength(1);
+      expect(edited).not.toContain("old");
+    }
+  });
+
   it("starts only the manual script tasks through runScriptTask", () => {
     expect([...SCRIPT_TASKS]).toEqual(["hello", "extract", "agent", "eval"]);
     // The short limit keeps a missing check from running the whole test suite in a child.

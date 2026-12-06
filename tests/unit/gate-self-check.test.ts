@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, onTestFinished } from "vitest";
 import {
   type CommandResult,
   editArgv,
@@ -18,11 +21,23 @@ function runNested(argv: readonly string[]): CommandResult {
   return runCommand(argv, { env: isolatedEnv({ nested: true }) });
 }
 
+/**
+ * The real `test` argv with its own coverage report directory, removed when the test finishes. Vitest
+ * refuses a report directory that the parent run already uses (spec 007, research ADR-3).
+ */
+function nestedTestArgv(): string[] {
+  const dir = mkdtempSync(join(tmpdir(), "genai-lab-coverage-"));
+  onTestFinished(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return editArgv(taskArgv("test"), { coverageDir: dir });
+}
+
 // Nested runs start real Vitest processes (spec 001, C6).
 describe("gate self-check: Vitest", { timeout: 120_000 }, () => {
   it("(a) fails when no test file matches", () => {
     const result = runNested([
-      ...taskArgv("test"),
+      ...nestedTestArgv(),
       "--maxWorkers=1",
       "tests/does-not-exist/zzz-no-such-file",
     ]);
@@ -31,13 +46,29 @@ describe("gate self-check: Vitest", { timeout: 120_000 }, () => {
 
   it("(b) fails when files exist but no test is executed (todo only)", () => {
     const result = runNested([
-      ...taskArgv("test"),
+      ...nestedTestArgv(),
       "--maxWorkers=1",
       "--config",
       "tests/fixtures/gate/vitest.fixture.config.ts",
       "tests/fixtures/gate/all-todo.fixture.ts",
     ]);
     expectGateFailure(result, { output: "no tests were executed" });
+  });
+
+  // One small test file covers little of src/lib, so the real threshold is not met (spec 007, 6.2, 6.5).
+  // No number is written here: the threshold is defined in vitest.config.ts only (6.3).
+  it("(g) fails when branch coverage is below the threshold, naming both values", () => {
+    const result = runNested([
+      ...nestedTestArgv(),
+      "--maxWorkers=1",
+      "tests/unit/task-store.test.ts",
+    ]);
+    expectGateFailure(result, {
+      output:
+        /Coverage for branches \(\d+(\.\d+)?%\) does not meet global threshold \(\d+(\.\d+)?%\)/,
+    });
+    // The tests themselves passed: only the coverage failed the run.
+    expect(`${result.stdout}${result.stderr}`).toMatch(/Test Files\s+1 passed \(1\)/);
   });
 });
 

@@ -31,8 +31,8 @@ description = "Generate Next.js route types, then type-check with tsc (no emit)"
 run = ["pnpm exec next typegen", "pnpm exec tsc --noEmit"]
 
 [tasks.test]
-description = "Unit tests (Vitest; mock models, no network). Fails when no test runs."
-run = "pnpm exec vitest run"
+description = "Unit tests (Vitest; mock models, no network) with branch coverage of src/lib. Fails when no test runs or the coverage is below the threshold in vitest.config.ts."
+run = "pnpm exec vitest run --coverage"
 
 [tasks.e2e]
 description = "E2E smoke tests (Playwright, @smoke only). Fails when none runs."

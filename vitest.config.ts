@@ -24,5 +24,16 @@ export default defineConfig({
     // Same as the defaults, written out so that a changed default cannot weaken the gate (3.8).
     passWithNoTests: false,
     allowOnly: false,
+    // Branch coverage of src/lib (spec 007, 6.1 to 6.4). Only the `test` task turns it on (`--coverage`), so
+    // that a run of a single file is not measured (ADR-2). The threshold is defined here and nowhere else.
+    // Baseline: 93.36% of branches on 2026-12-05 at b1edd55, the same in three runs (spec 007, research I-2).
+    // The value does not change within one commit; the margin is there so that a small branch that a learner
+    // adds to src/lib does not fail the gate at once.
+    coverage: {
+      provider: "v8",
+      include: ["src/lib/**/*.ts"],
+      reporter: ["text-summary"],
+      thresholds: { branches: 90 },
+    },
   },
 });
