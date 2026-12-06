@@ -425,7 +425,7 @@ export function runScriptTask(name: (typeof SCRIPT_TASKS)[number], options?: { e
 | `package.json` | Modify | devDependency `@vitest/coverage-v8` を exact 5.1.2 で足す（C7） |
 | `pnpm-lock.yaml` | Modify | `pnpm add -D -E @vitest/coverage-v8@5.1.2` の結果（C7） |
 | `tests/unit/helpers/child-network-guard.mjs` | Create | 子プロセスのすべての接続を塞ぎ、違反を印と終了コード 97 で知らせる preload（C5） |
-| `tests/unit/helpers/sandbox.ts` | Modify | `runGuardedNode`・`runScriptTask`・`SCRIPT_TASKS` を足し、`editArgv` に `coverageDir`・`globalTimeout` を足し、`startCommand.stop()` をグループへのシグナルだけの 1 回きりの手順にする（C5、C6） |
+| `tests/unit/helpers/sandbox.ts` | Modify | `runGuardedNode`・`runScriptTask`・`SCRIPT_TASKS` を足し、`editArgv` に `coverageDir`・`globalTimeout` を足し、`startCommand.stop()` をグループへのシグナルだけの 1 回きりの手順にする（C5、C6）。タスク 8.3 で `readProcessState`（`ps` を起動できないときは状態でなく「使えない」と返す）を足す（C6） |
 | `tests/unit/eval-cases.test.ts` | Create | 評価セットの性質と `parseEvalSet` の拒否・エラーの形を確かめる（C9） |
 | `tests/unit/eval-score.test.ts` | Create | 採点の 3 つのルールとケースの合否、結果に出さない値を確かめる（C9） |
 | `tests/unit/eval-run.test.ts` | Create | 評価の流れをモックモデル 4 種と不正なセットで確かめる（C9） |
@@ -435,7 +435,7 @@ export function runScriptTask(name: (typeof SCRIPT_TASKS)[number], options?: { e
 | `tests/unit/gate-values.test.ts` | Create | しきい値と時間上限の置き場がそれぞれ 1 か所であることを、数値を写さずに確かめる（C9） |
 | `tests/unit/child-network-guard.test.ts` | Create | 子プロセスの遮断の効き目・非空虚・`runScriptTask` の失敗・起動の走査を確かめる（C9） |
 | `tests/unit/model-choice.test.ts` | Modify | `hello` の子を `runScriptTask` で起動する（C9） |
-| `tests/unit/model-startup.test.ts` | Modify | 孫のテストの片付けを `running.stop()` にし、片付けの新しい契約のテストを足す（C6、C9） |
+| `tests/unit/model-startup.test.ts` | Modify | 孫のテストの片付けを `running.stop()` にし、片付けの新しい契約のテストを足す（C6、C9）。タスク 8.3 で、`ps` を起動できない環境（`sandbox-exec`）では「終わったが回収されていない」テストを理由つきで skip する（C6、C9） |
 | `tests/unit/sandbox.test.ts` | Modify | `editArgv` の新しい 2 つの項目と `runScriptTask` の名前の拒否を確かめる（C9） |
 | `tests/unit/gate-self-check.test.ts` | Modify | 入れ子の Vitest に報告のディレクトリを渡し、しきい値 (g) と時間上限 (h) の自己検査を足す（C9） |
 | `tests/unit/repo-policy.test.ts` | Modify | 依存の一覧に段 7 の `@vitest/coverage-v8` を足す（C9） |

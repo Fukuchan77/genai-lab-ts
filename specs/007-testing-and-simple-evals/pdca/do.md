@@ -282,3 +282,21 @@ in the main tree (a worktree has no `node_modules`, and the only gate of a docum
 - Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave9-codex.md`. One HIGH (a priority that the schema does not
   allow, in the guide) and five MEDIUM / LOW findings stood and were fixed in one `docs` commit (the guide, `AGENTS.md`, `structure.md`).
   Gate re-run after the fix is green. No finding stands
+
+## Wave 10 (tasks 8.1 to 8.3, direct, 2026-12-06)
+
+Base 9237d0d. Records only (research.md R-1 to R-4), plus one test fix.
+
+- 8.1: `manual-check.sh` on the learner's machine (default Ollama). Step 2 was marked FAIL because the note was cut off; the
+  pasted terminal output had all lines, so R-1 records the adjudication and keeps the block as it was
+- 8.2: R-2 and R-3 from the Implementation Notes and this file. Survivors: 2 closed by a test, 0 equivalent, 1 for the user
+  (task 5.1 `passWithNoTests`, no contract sentence found)
+- 8.3 (a), first run: `sandbox-exec` verify exit 1, `model-startup.test.ts` "has ended and is not reaped yet" red, because
+  `/bin/ps` cannot start under `sandbox-exec` (EPERM). The user chose to fix the test
+- Fix c63f174 `fix(test): skip the zombie observation where ps cannot start`
+  - RED: 4 new `readProcessState` tests, `TypeError: readProcessState is not a function`
+  - GREEN: `mise run gate` exit 0, 43 files / 1646 tests, E2E @smoke 2 passed, Branches 94.11% (256/272)
+  - PROVE: the unavailable branch removed, 2 tests red (`expected { available: true, state: '' } to deeply equal { available: false, …(1) }`);
+    the guard in `model-startup.test.ts` disabled and run under `sandbox-exec`, red (`TypeError: Cannot read properties of undefined`)
+  - Offline re-run: `sandbox-exec` verify exit 0, 1643 passed / 3 skipped; online verify exit 0, 1646 passed
+- Risk triggers: an existing test was modified (`model-startup.test.ts`), and files outside task 8.3's `_Boundary:_`

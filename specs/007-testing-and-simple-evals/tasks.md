@@ -791,7 +791,7 @@ _Depends:_ 6, 7
 _Requirements:_ 4.1, 4.2, 4.3, 6.4, 6.5, 7.3, 8.1, 8.3, 8.4, 9.6, 10.4
 _Traces:_ REQ-004, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, DES-3.4, DES-3.7, DES-3.8, DES-3.9
 
-- [ ] 8.1 学習者の環境での `mise run eval` を、`manual-check.sh` のチェックファイルで確かめて research.md R-1 に記録する
+- [x] 8.1 学習者の環境での `mise run eval` を、`manual-check.sh` のチェックファイルで確かめて research.md R-1 に記録する
   - 内容: 解説「動かす」の手順どおりに、既定（Ollama）で `mise run eval` を動かし、(1) プロバイダとモデル ID の 2 行が最初に出る、(2)
     ケースごとの 1 行と合計の 3 行が出る、(3) 合格率にかかわらず終了コード 0、(4) 入力文と `title` の値が出ない、をユーザーが確かめる。
     チェックファイルはスクラッチに置き、`~/.agents/scripts/manual-check.sh --preflight` を先に走らせてから、ユーザーに 1 つのコマンドを
@@ -805,7 +805,7 @@ _Traces:_ REQ-004, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, DES-3.4, DES-3.7
   _Done when:_ R-1 が `manual-check.sh` の結果のブロックを持ち、(1)〜(4) がそれぞれ確かめられ、モデル ID を書かない
   _Prove:_ none（手動の確認。結果は人の観察で、変異の対象を持たない）
 
-- [ ] 8.2 RED と変異の記録を research.md の R-2・R-3 にまとめ、生き残った変異を分ける
+- [x] 8.2 RED と変異の記録を research.md の R-2・R-3 にまとめ、生き残った変異を分ける
   - 内容: 各 major タスクの Implementation Notes から、R-2 にリーフタスクごとの RED の失敗のメッセージと GREEN のコマンドを、R-3 に
     `_Prove:_` の主張ごとの変異と結果をまとめる。タスクをまたぐ主張（2.2 → 2.4、2.3 → 2.4、5.2 → 5.3）は後のタスクの結果を書く。
     6.5（しきい値を下回る変更で verify が落ちる）と 7.3（短い上限で落ちる）の非空虚は、自己検査 (g)・(h) の変異（タスク 5.1・5.2）を
@@ -819,10 +819,11 @@ _Traces:_ REQ-004, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, DES-3.4, DES-3.7
   非空虚の記録があり、生き残った変異が 3 つに分かれて数えられている
   _Prove:_ none（記録をまとめるタスク。変異そのものは各タスクの波で行った）
 
-- [ ] 8.3 オフライン・カバレッジの再現・時間・Node 27 を確かめて research.md の R-4 に記録する
+- [x] 8.3 オフライン・カバレッジの再現・時間・Node 27 を確かめて research.md の R-4 に記録する
   - 内容:
     - (a) `mise run verify` を、ネットワークあり と `sandbox-exec` で外向きの接続を拒否した状態（API キーの変数を外し、`.env.local` 無し）の
-      両方で走らせ、同じ結果と件数（ファイル数・テスト数・`@smoke` の件数）になることを記録する（8.1、`.sdd/patterns/offline-verify-with-sandbox-exec.md`）。
+      両方で走らせ、同じ結果と件数（ファイル数・テスト数の総数・`@smoke` の件数）になることを記録する。ただし `sandbox-exec` の中では `ps` を起動できないので、
+      `ps` を使うテストが理由つきで skip になる。その件数と名前を並べて書く（ユーザーが許容した。R-4 (a)）（8.1、`.sdd/patterns/offline-verify-with-sandbox-exec.md`）。
     - (b) 同一コミットで `mise run test` を 3 回走らせ、分岐カバレッジの値が 3 回とも同じであることと、その値（実装後の実測。plan C7）を
       記録する（6.4）。
     - (c) カバレッジで増えた `mise run test` の時間（research I-6 との比較）、`mise run e2e` の時間、段 7 のモックだけのテストファイルの
@@ -831,12 +832,22 @@ _Traces:_ REQ-004, REQ-006, REQ-007, REQ-008, REQ-009, REQ-010, DES-3.4, DES-3.7
     - (e) `MISE_ENV=node27 mise run verify` を 1 回走らせ、v8 の計測の結果を記録する（レーンは `continue-on-error` なので合否は変えない。
       research Risks）。
     - (f) `specs/007-testing-and-simple-evals/` と `.sdd/steering/` を allowlist の値で grep して 0 件（段 4・6 の再発の防止）。
-  _Boundary:_ `specs/007-testing-and-simple-evals/research.md`
+  _Boundary:_ `specs/007-testing-and-simple-evals/research.md`（取り直しで見つかった `ps` の問題の修正のため、`tests/unit/helpers/sandbox.ts`・
+  `tests/unit/model-startup.test.ts`・`tests/unit/sandbox.test.ts` も変えた。ユーザーが「テストを直す」を選んだ。plan の変更ファイルの表を更新済み）
   _Depends:_ 8.2
   _Requirements:_ 6.4, 8.1, 8.3, 8.4
   _Traces:_ REQ-006, REQ-008, DES-3.7, DES-3.8, DES-3.9
-  _Done when:_ R-4 が (a) オフラインとオンラインで同じ verify の結果と件数、(b) 3 回同じ分岐カバレッジの値、(c) 時間、(d) 0 件の失敗、
+  _Done when:_ R-4 が (a) オフラインとオンラインで同じ verify の結果とテストの総数（`ps` を起動できない環境の skip は件数と名前を記録）、(b) 3 回同じ分岐カバレッジの値、(c) 時間、(d) 0 件の失敗、
   (e) Node 27 のレーンの結果、(f) モデル ID の grep の 0 件を、それぞれのコマンドとともに持つ
   _Prove:_ none（記録のタスク。(d) の 0 件の失敗の変異はタスク 5.1 が持つ）
 
 ### Implementation Notes
+
+- タスク 8.1: 3 回目の `manual-check.sh` の結果のブロックは (2) が FAIL。記入が切れていただけで、ユーザーが貼った出力は 8 ケースの行と合計の 3 行を
+  持っていたので、R-1 に裁定として PASS を記録した（結果のブロックの FAIL は書き換えていない）。合格率 4/8 は目安。
+- タスク 8.2: R-2（リーフタスクごとの RED と GREEN）と R-3（変異、6.5・7.3・9.6）を書いた。生き残った変異は、テストで閉じたもの 2、契約の文を添えた
+  等価 0、ユーザーに上げたもの 1（5.1 の `passWithNoTests`。契約の文が無い）。
+- タスク 8.3: (a) の 1 回目は `sandbox-exec` の中だけ 1 件が赤（`/bin/ps` が EPERM。3.3 のテスト）。ユーザーが「テストを直す」を選び、
+  `readProcessState` を足して `ps` が使えないときは理由つきで skip にした（`c63f174`、境界の外: `tests/unit/helpers/sandbox.ts`、
+  `tests/unit/model-startup.test.ts`、`tests/unit/sandbox.test.ts`）。取り直しで `sandbox-exec` と通常の `verify` がどちらも exit 0、43 files / 1646 tests
+  （中は 3 skipped）。分岐カバレッジ 3 回とも 94.11%。Node 27 は E2E の段で失敗（記録済みと同種）、モデル ID の grep は 0 件。

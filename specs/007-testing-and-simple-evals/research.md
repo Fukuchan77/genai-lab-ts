@@ -294,3 +294,208 @@ Full discovery の手順（公式の同梱物・実インストール・実行�
   `specs/007-testing-and-simple-evals/` と `.sdd/steering/` を allowlist の値で grep する（`grep -rnF -f <値の一覧>`）。
 - ⚠️ **実モデルの結果の揺れ**: 評価の合格率は実行ごとに変わる。— mitigation: 合否にしない（Clarifications）。解説で説明する。
 - ❓ **評価セットの文の言語**: 英語にする（段 4 のスクリプトと同じ。既定の小さなモデルでの読みやすさ）。plan で確定（C1）。
+
+## 記録（タスク 8 の波）
+
+### R-1 学習者の環境での `mise run eval`（タスク 8.1）
+
+- **状態: 完了（`manual-check.sh` の結果のブロックは (2) が FAIL。ユーザーが貼った端末の出力で、(2) を PASS に裁定した。下の「裁定」）**
+- 実行した日: 2026-12-06。コミット: `9237d0d`。チェックファイル: `manual-check.sh` のもの（スクラッチ）。
+  前提は 3 回とも 4/4 ok（`.env.local` が無い、モデル用の環境変数が空、Ollama が 11434 で待ち受け、
+  `<allowlist の ollama のモデル ID>` が入っている）。
+- 3 回の実行の結果のブロックを、言い換えずに写す（モデル ID は書かれていない）。
+
+```text
+### [2026-12-06 14:19] ... Result: ABORTED at step 1/4   （手順に慣れるための中断）
+
+### [2026-12-06 14:22] ... Step 1: FAIL ... Result: ABORTED at step 2/4
+  Observed:
+    FAIL quote-by-friday: due-date-match (expected 2026-12-11, actual 2026-12-03)
+    FAIL water-plants-no-date: due-date-match (expected none, actual 2026-12-07)
+    FAIL read-book-no-date: not a task (schema-mismatch: dueDate)
+    FAIL backup-urgent-no-date: due-date-match (expected none, actual 2026-12-16)
+    passed: 4/8 (50%)
+
+### [2026-12-06 14:24] ...
+  Step 1: PASS   (プロバイダとモデル ID の 2 行が最初に出る)
+  Step 2: FAIL   (ケースごとの 1 行と合計の 3 行)
+    Observed:
+      FAIL quote-by-friday: due-date-match (expected 2026-12-11, actual 2026-12-03)
+      PASS dentist-tomorrow
+      PASS groceries-today
+      PASS report-on-date
+      PASS invoice-on-date
+      FAIL water-plants-no-date: due-date-match (expected none, actual 2026-12-07)
+      FAIL read-book-no-date: not a task (schema-mismatch: dueDate)
+      FAIL backup-urgent-no-date: due-date-match (expected none, actual 2026-12-16)
+      passed: 4/8 (50%)
+  Step 3: PASS   (合格率にかかわらず終了コード 0)
+  Step 4: PASS   (入力文と title の値が出ない)
+  Result: FAIL
+```
+
+- **(1) 最初の 2 行**: 3 回目で PASS。 **(3) 終了コード 0**: PASS（合格率 4/8 = 50% で 0）。 **(4) 入力文と `title` が出ない**: PASS。
+- **(2) ケースごとの 1 行と合計の 3 行**: 結果のブロックは FAIL。ユーザーの記入に残った出力が `passed:` の行までで、
+  `inputTokens:` と `outputTokens:` の行が写っていなかったためである。
+- **裁定**: ユーザーが貼った端末の実際の出力（同じ 3 回目の実行）は、次のとおり 8 ケースの行と合計の 3 行を持つ。記入が途中で
+  切れていただけで、出力の不足ではない。(2) を PASS とする。結果のブロックの FAIL は書き換えない。
+
+```text
+FAIL quote-by-friday: due-date-match (expected 2026-12-11, actual 2026-12-03)
+PASS dentist-tomorrow
+PASS groceries-today
+PASS report-on-date
+PASS invoice-on-date
+FAIL water-plants-no-date: due-date-match (expected none, actual 2026-12-07)
+FAIL read-book-no-date: not a task (schema-mismatch: dueDate)
+FAIL backup-urgent-no-date: due-date-match (expected none, actual 2026-12-16)
+passed: 4/8 (50%)
+inputTokens: 968
+outputTokens: 227
+```
+
+- 結果: (1)〜(4) がすべて確かめられた。ただし、(2) の裁定の根拠は、ユーザーが貼った出力であり、`manual-check.sh` 自体の記録ではない。
+- 合格率（4/8）は目安であり、合否にしない。落ちたケースは期限の読み違い（相対の日付の計算、日付なしの文への日付の付与）と、
+  1 件の `dueDate` の形の不一致で、実モデルの揺れの範囲にある（解説「簡易評価の限界」）。
+
+### R-2 RED と GREEN（タスク 8.2）
+
+出どころ: `tasks.md` の各 major タスクの Implementation Notes と `pdca/do.md`（コマンドと数は、そこに書かれた実行の写し。この節では実行し直していない）。
+GREEN の数は「ファイル / テスト」。コミットは Notes にあるものだけ書く。
+
+| タスク | RED の失敗 | GREEN のコマンドと結果 |
+|---|---|---|
+| 1 | `repo-policy.test.ts` 1 failed / 53 passed（`-   "@vitest/coverage-v8",`） | `mise run verify` 35 / 1416、E2E 2 件、`mise run security` 緑（6002e76） |
+| 2.1 | モジュールなしで読み込み失敗、スタブで 48 failed / 6 passed | `mise run test` 36 / 1471（`eval-cases.test.ts` 55 件）（3bfce13） |
+| 2.2 | モジュールなしで読み込み失敗、誤ったスタブで 31 failed | `mise run test` 38 / 1520（新規 31 件）（79bcddc） |
+| 2.3 | `Cannot find package '@/lib/ai/eval-run'` | `pnpm exec vitest run tests/unit/eval-run.test.ts` 13 件、`mise run gate` 39 / 1551、E2E @smoke 2 件（1359878） |
+| 2.4 | 走査は最初から緑。`eval-cases.ts` に一時的な `Date.now()` を入れて `reads of a clock: expected [ 'line 7: Date' ] to deeply equal []` | `mise run test` 40 / 1589（新規 37 件）（b1ab0e7） |
+| 3.1 | `runGuardedNode is not a function`、遮断なしのスタブで 13 failed / 15 passed。ship の修正の RED は `expected [] to deeply equal [ Array(1) ]` | `mise run test` 36 / 1433、並列の繰り返し 20 回で失敗 0（1dd3dd1、修正 cc9a3e0） |
+| 3.2 | 走査が `tests/unit/model-choice.test.ts:320 taskArgv("hello")` を名指し | `mise run test` 37 / 1501（新規 12 件）（2b5a8e8） |
+| 3.3 | 2 回目の `stop()` の `toBe`（1 failed / 4 passed） | `mise run verify` 37 / 1495、E2E 2 件（ed740d8） |
+| 4.1 | モジュールなしで読み込み失敗、何も出さず 0 を返すスタブで 30 failed | `mise run verify` 40 / 1582（新規 30 件）、E2E @smoke 2 件（fb585b1） |
+| 4.2 | `mise task "eval" does not exist`（3 failed / 86 passed / 10 skipped） | `mise run gate` 42 / 1630、E2E @smoke 2 件（d6712ec） |
+| 5.1 | (g) `status should be non-zero: expected +0 not to be +0`、`coverageDir` の 2 件（`expected [] to deeply equal [ '/tmp/report' ]`、`expected [ 'old' ] to deeply equal [ 'new' ]`） | `mise run gate` 42 / 1634、E2E @smoke 2 件、分岐カバレッジ 94.11%（256/272）（ffc2ff0） |
+| 5.2 | (h) 同じ `status should be non-zero` と、`globalTimeout` の `expected [ '60000' ] to deeply equal [ '1' ]` | `mise run gate` 42 / 1636、E2E @smoke 2 件、94.11%（6f7a5ec） |
+| 5.3 | 最初から緑（5.1・5.2 が値を持つ）。RED の代わりに 8 件の変異で赤を確かめた（R-3） | `mise run gate` 43 / 1640、E2E @smoke 2 件、94.11%（6e5e2b3） |
+| 6 | `missing section ...: expected [ +0, -1, -1, -1 ] to not include -1`、`names no tests/ path for its pass conditions: expected 0 to be greater than 0` | 本文のあと 22 件が緑、`mise run gate` 43 / 1642（57bc1ce） |
+| 7.1〜7.3 | 文書のタスク（`_Prove:_ none`）。RED なし | `mise run gate` 43 / 1642、E2E @smoke 2 件、94.11%（a0e6a93、e2c1f32、b458c84） |
+
+### R-3 非空虚（変異）（タスク 8.2）
+
+出どころは R-2 と同じ。変異はすべて、各タスクの波の中で 1 つずつ入れ、赤を確かめて戻した。数の横のコマンドは、その数を出した grep。
+
+| タスク | `_Prove:_` の主張と変異（赤になったテスト） | 結果 |
+|---|---|---|
+| 1 | 行の削除 → `repo-policy.test.ts` の名前の集合、`^` の付与 → exact pin、ロックファイルを HEAD に戻す → `ERR_PNPM_OUTDATED_LOCKFILE` | 3/3 赤 |
+| 2.1 | 件数・`priority`・`null`・相対日付の網羅、ID の重複、基準日、重複の拒否、空白だけの文、実在しない日付、未知の `priority`、空の `titleWords`、未知のキー、位置で並べ替えない | すべて赤。「位置で並べ替えない」は最初に生き残り、テストを 1 件足して閉じた |
+| 2.2 | 比較を常に `true`、`null` の取り違え 2 方向、`toLowerCase` 無し、`every`→`some`、`missingWords` 固定、`some` で合否、モジュールの数え上げ、入力の書き換え | すべて赤、生き残りなし（モデル・時計・ネットワークとファイルは 2.4 へ） |
+| 2.3 | R-2 の 2.3 の表（`pdca/do.md` の波 3 の PROVE の表の 15 行。`slice(0, -1)`、逆順、`Promise.all`、`passRate`、`?? 0`、`violations`、`ExtractFailedError` の投げ直し、`CallFailedError` を握る、`caseId`、`reason`、`parseEvalSet` の位置、固定の基準日、`cause`、`text`、`createOllamaModel`） | すべて赤、生き残りなし（時計は 2.4 へ） |
+| 2.4 | `server-only`、許されない import 3 種、時計の 4 パターンの検出、単語の境界、2 つ目の `extractTask`、`eval-score.ts` のモデル・時計・`node:http`、`eval-run.ts` の `performance.now()` | すべて赤、生き残りなし（2.2・2.3 の deferred を含む） |
+| 3.1 | 12 件と追加 6 件（`fetch`、`connect`、宛先の取り出し、ループバック、Ollama のポート、終了コード 97、接続の時点の印、URL 全体、`guard: false`、`NODE_OPTIONS` の継承、`expect` の削除、`SCRIPT_TASKS`） | すべて赤。3 秒の遅延の変異でも空振りしない |
+| 3.2 | `runHello` を戻す、正規表現から `hello` を外す、`.slice(` の除外を外す、自分のファイルを外す、追加の変異、遅延 3 種 | すべて赤、生き残りなし |
+| 3.3 | Promise を覚えない、`ESRCH` を無視しない、check-then-kill、リーダーの PID に送る、`EPERM` の分岐を消す、SIGKILL の後にグループを観測しない | すべて赤。「SIGKILL の後にグループを観測しない」は最初に生き残り、テストを 1 件足して閉じた |
+| 4.1 | `_Prove:_` の 13 件と追加の 6 件（`chooseModel` の位置、括弧、`violations`、`none`、`Math.floor`、`passRate === 1 ? 0 : 1` ほか） | すべて赤、生き残りなし |
+| 4.2 | `--env-file-if-exists` を消す、`verify` に `eval` を足す、`createOllamaModel` を import、`process.exitCode = 0`、握りつぶした `fetch` | 5/5 赤 |
+| 5.1 | `--coverage` を消す、`branches: 0`、`lines: 90`、`coverageDir` を外す、既存の引数に足す、`require-executed-tests.ts` を外す | 6/6 赤。`passWithNoTests` の変異は (a) を赤にしなかった（下の「生き残った変異」） |
+| 5.2 | `--global-timeout` を消す、`--timeout` に替える、`setFlag` が値を飛ばさない、`append: true` | 4/4 赤 |
+| 5.3 | `--coverage` の重複、`--coverage.thresholds.branches=80`、`lines: 80`、`enabled: true`、`--global-timeout` の重複、`60s`、`playwright.config.ts` の `globalTimeout`、`e2e:all` の上限 | 8/8 赤 |
+| 6 | 「動かす」と「改造する」の入れ替え、存在しないパス、allowlist の値 | 3/3 赤 |
+| 7.1〜7.3 | `_Prove:_ none`。文書。`grep` と `check:model-ids`（108 ファイルで 0 件）と、波 9 の ship の敵対的レビューで確かめた | 変異なし |
+
+**6.5・7.3・9.6 の非空虚の記録**
+
+- 6.5（しきい値を下回る変更で `verify` が落ちる）: 自己検査 (g)（タスク 5.1）の変異。`--coverage` を消す、`thresholds.branches` を 0 にする、`branches` を `lines` に替える。3 件とも (g) が赤。
+- 7.3（短い上限で落ちる）: 自己検査 (h)（タスク 5.2）の変異。`--global-timeout=60000` を消す、1 件ごとの `--timeout` に替える。2 件とも (h) が赤（`status should be non-zero: expected +0 not to be +0`）。
+- 9.6（合格判定テストが壊した変更で失敗する）: 上の表のとおり、タスク 1〜6 のすべてのリーフタスクに、変異と赤の記録がある。
+
+**生き残った変異（3 つに分けて数える）**
+
+数を出したコマンド: `grep -n "生き残" specs/007-testing-and-simple-evals/tasks.md specs/007-testing-and-simple-evals/pdca/do.md`（タスクの Notes の「最初に生き残った」「最初に生き残り」の 2 行と、5.1 の `_Prove:_` の `passWithNoTests` の注）。
+
+| 分け方 | 数 | 内容 |
+|---|---|---|
+| テストで閉じたもの | 2 | 2.1「位置で並べ替えない」（テストを 1 件足した）、3.3「SIGKILL の後にグループを観測しない」（テストを 1 件足した） |
+| 契約の文を添えた等価または二重の防御 | 0 | 該当なし。5.1 の `passWithNoTests` は、spec・plan・research に等価と言える契約の文が見つからなかった（`grep -n passWithNoTests specs/007-testing-and-simple-evals/{research,plan,spec}.md` が 0 件）ので、ここに入れない |
+| ユーザーに上げたもの | 1 | 5.1 の `passWithNoTests`。Vitest はファイル 0 件でも、レポーターとカバレッジのしきい値を走らせて 0 以外で終わるため、(a) は赤にならない。実害は `AGENTS.md`「Zero executed tests is a failure: never enable `passWithNoTests`」が別に禁じている。二重の防御と見なしてよいか、ユーザーの判断を求める |
+
+### R-4 verify・オフライン・カバレッジ・時間・Node 27（タスク 8.3）
+
+- **状態: 完了（1 回目の (a) は失敗。原因のテストを直して取り直し、2 回目は同じ結果）**
+- 実行: 2026-12-06。1 回目は HEAD `9237d0d`、取り直しは修正のコミット `c63f174`（作業木はこの記録の `research.md`・`tasks.md` だけ変更）。
+  `.env.local` 無し。Node は `mise run runtime` の出力で `v26.14.0`。API キーの 3 変数と `AI_PROVIDER`・`AI_MODEL` は、両方の実行で
+  `env -u` で外した（値は出していない）。スクリプトとログは、スクラッチの `r83/` に残してある。
+
+**(a) ネットワークあり と `sandbox-exec` の `verify`**
+
+1 回目（`9237d0d`、タスク 3.3 のテストが `ps` を使う）は、結果が同じにならなかった。
+
+| 実行 | プローブ | `mise run verify` | 件数 |
+|---|---|---|---|
+| ネットワークあり | 外: `BLOCKED UNABLE_TO_GET_ISSUER_CERT_LOCALLY`（TLS の段階まで届いた。この環境の証明書の問題で、接続はできている） | exit=0、26 秒 | 43 files / 1642 tests、E2E `2 passed (3.5s)`、Branches 94.11%（256/272） |
+| `sandbox-exec`（外向きを拒否） | 中: `BLOCKED EPERM` | exit=1、25 秒 | 1 failed file、1641 passed / 1 failed |
+
+- 失敗した 1 件: `tests/unit/model-startup.test.ts` の `... > does not fail for a process that has ended and is not reaped yet`（タスク 3.3）。
+  `the process had ended and was not reaped when stop was called: expected '' to match /^Z/`。
+- 原因: ネットワークの遮断ではなく、`sandbox-exec` の中では `/bin/ps` を起動できないこと。`sandbox-exec -f deny-net.sb /bin/ps -o stat= -p 1` →
+  `execvp() of '/bin/ps' failed: Operation not permitted`（外では `Ss`）。`sandbox-exec -f deny-net.sb node -e 'spawnSync("/bin/ps", …)'` →
+  `{"status":null,"err":"EPERM"}`（外では `status 0`）。`runCommand` は起動の失敗を空の標準出力にするので、テストは `''` を見た。
+- 直し（ユーザーが「テストを直す」を選んだ。`c63f174`）: `tests/unit/helpers/sandbox.ts` に `readProcessState(pid, psPath?)` を足し、`ps` を起動できない
+  ときは `{ available: false, spawnError }` を返す（空の状態にしない）。`model-startup.test.ts` のそのテストは、`ps` が使えないとき、
+  `running.stop()` で片付けてから、理由つきで `context.skip` する。`sandbox.test.ts` に `readProcessState` の 4 件を足した（`ps` が要る 2 件は、
+  `ps` が使えなければ理由つきで skip）。
+- RED: 4 件とも `TypeError: readProcessState is not a function`（`pnpm exec vitest run tests/unit/sandbox.test.ts -t readProcessState`）。
+- PROVE（各回、戻したあと `git status` は意図した 3 ファイルだけ）:
+  - 起動の失敗を返す 1 行を消す → `expected { available: true, state: '' } to deeply equal { available: false, …(1) }` と
+    `expected { available: true, state: '' } to not have property "state"` の 2 件が赤。
+  - `model-startup.test.ts` の `if (!first.available)` を `if (false as boolean)` にして `sandbox-exec` の中で走らせる → 1 件が赤
+    （`TypeError: Cannot read properties of undefined (reading 'startsWith')`）。元の失敗の文ではなく型の失敗で赤になる。ガードを外すと
+    サンドボックスの中で失敗に戻る、という確かめとしてはこれで足りる。
+- 取り直し（`c63f174`、`ps` を使うテストの直後の 2 回目。1 回目の取り直しは、新しい 2 件が `ps` を要求して赤になり、skip を足した）:
+
+| 実行 | プローブ | `mise run verify` | 件数 |
+|---|---|---|---|
+| `sandbox-exec`（外向きを拒否） | 中: `BLOCKED EPERM` | exit=0、27 秒 | 43 files、1643 passed / 3 skipped（1646）、E2E `2 passed (3.5s)`、Branches 94.11%（256/272） |
+| ネットワークあり | — | exit=0、27 秒 | 43 files、1646 passed、E2E `2 passed (3.5s)`、Branches 94.11%（256/272） |
+
+- 違い（読む人が知っておく点）: ファイル数・総テスト数（1646）・`@smoke` の件数（2）・カバレッジ・終了コードは同じ。`sandbox-exec` の中だけ、`ps` を
+  起動できない 3 件（`model-startup.test.ts` の 1 件と `sandbox.test.ts` の 2 件）が理由つきで skip になる。「同じ件数」は、実行したテストの数ではなく、
+  テストの総数で同じである。 skip の 3 件は、`model-startup.test.ts` の「has ended and is not reaped yet」と、`sandbox.test.ts` の `readProcessState` の `ps` が要る 2 件（「reports the state letters of a process that exists」「reports an empty state, still available, for a pid that no longer exists」）。ユーザーが許容した（Codex の HIGH を「skip を許容する」で裁定。`.sdd/reviews/007-testing-and-simple-evals-ship-wave10-codex.md`）。
+
+**(b) 分岐カバレッジの値（`mise run test` を同一コミット `c63f174` で 3 回、6.4）** — 3 回とも同じ
+
+`grep -E "Branches" r_test{1,2,3}.log` → `Branches : 94.11% ( 256/272 )` が 3 回。3 回とも 43 files / 1646 tests、exit 0。
+（`9237d0d` の 3 回も同じ 94.11%、1642 tests だった。）
+
+**(c) 時間**
+
+- `mise run test`（カバレッジあり）: 21・20・23 秒（壁時計。Vitest の `Duration` は 19.82・20.32・22.51 秒）。research I-6 の
+  カバレッジなし 20 秒、カバレッジあり 18〜22 秒と、誤差の範囲（増分は 0〜2 秒程度）。
+- `mise run e2e`: exit 0、5 秒（壁時計）、Playwright の表示 `2 passed (3.7s)`。上限 `--global-timeout` の 60 秒の 1/10 以下。
+- 段 7 のモックだけのテスト 6 ファイル（plan C9 の `eval-cases`・`eval-score`・`eval-run`・`eval-contract`・`eval-session`・`gate-values`）: 171 件が緑
+  （`pnpm exec vitest run tests/unit/eval-cases.test.ts tests/unit/eval-score.test.ts tests/unit/eval-run.test.ts tests/unit/eval-contract.test.ts
+  tests/unit/eval-session.test.ts tests/unit/gate-values.test.ts --reporter=verbose`）。件ごとの最長は 26 ms、1 秒の上限の中。
+
+**(d) 実行したテストが 0 件のときの失敗** — `pnpm exec vitest run tests/unit/gate-self-check.test.ts`: 1 file / 12 tests 緑（(a)・(b) を含む）。
+
+**(e) Node 27 のレーン**（`9237d0d`） — `MISE_ENV=node27 mise run verify`: exit 1。`test` は 43 files / 1642 tests 緑で、Branches 94.11%（256/272）。
+v8 の計測は Node 27 alpha でも同じ値が出た。失敗は `e2e` の段で、`[WebServer] TypeError: rawHeaders.hasOwnProperty is not a function` のあと
+`[e2e] ERROR task failed`。これは [docs/node27/2026-11-23-initial-lane.md](../../docs/node27/2026-11-23-initial-lane.md) に記録済みの、
+Node 27 alpha の E2E の失敗と同じ種類（レーンは `continue-on-error`。合否は変えない）。修正のあとに取り直していない（テストの追加は
+`test` の段に限られ、失敗の段は変わらない）。
+
+**(f) モデル ID の grep**（`9237d0d`） — allowlist の 7 件の値（`grep -oE` で allowlist から取り出した一覧、`wc -l` が 7）を
+`grep -rnF -f <一覧> specs/007-testing-and-simple-evals .sdd/steering | wc -l` に掛けて 0 件。
+
+**実行したコマンド（秘密の値を含まない。スクリプトは `r83/run.sh`・`r83/rerun.sh`、スクラッチの絶対パスは
+`/private/tmp/claude-501/s/212303440389/scratchpad/r83/`）**
+
+- (a): `sandbox-exec -f deny-net.sb node -e "<fetch('https://1.1.1.1') のプローブ>"`（`BLOCKED EPERM` を前提の行にする）、
+  `sandbox-exec -f deny-net.sb env -u AI_PROVIDER -u AI_MODEL -u OPENAI_API_KEY -u ANTHROPIC_API_KEY -u GOOGLE_GENERATIVE_AI_API_KEY mise run verify`、
+  `env -u AI_PROVIDER -u AI_MODEL -u OPENAI_API_KEY -u ANTHROPIC_API_KEY -u GOOGLE_GENERATIVE_AI_API_KEY mise run verify`。`.env.local` は無い。
+  `deny-net.sb` は `(allow default)(deny network-outbound)` に `localhost:*` と Unix ソケットだけを許す
+  （`.sdd/patterns/offline-verify-with-sandbox-exec.md`）。
+- (b)(c): `mise run test`（3 回）、`mise run e2e`、上の 6 ファイルの `pnpm exec vitest run … --reporter=verbose`。
+- (d): `pnpm exec vitest run tests/unit/gate-self-check.test.ts`。
+- (e): `MISE_ENV=node27 mise install`、`MISE_ENV=node27 mise run verify`。
+- (f): `grep -rnF -f <allowlist の値の一覧> specs/007-testing-and-simple-evals .sdd/steering | wc -l`。
