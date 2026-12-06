@@ -33,4 +33,5 @@ metadata:
   - `specs/006-provider-abstraction/pdca/do.md` の wave 4 と、research.md R-3 の 3.2 の行。
 - **Caveats**: 期限を長くしすぎると、本当に止まらない不具合を遅く見つけるだけになる。期限は NFR より十分に短く、失敗の文に最後の
   状態を入れる。ポーリングは「揺れの原因を再現で確かめた後」に入れる。原因を確かめずに待ちを足すのは、テストを弱めるのと同じ。
+- **Evidence（007-testing-and-simple-evals）**: 子の接続の遮断（C5）は、印を試みの時点で書くので、3 秒遅れの子でも空振りしない（タスク 3.1 の PROVE）。並列の繰り返し 20 回で失敗 0。`stop()` は、SIGKILL の後にプロセスグループを観測する（「観測しない」変異は最初に生き残り、テストを 1 件足して閉じた）。遅延の変異は、タスク 3.1・3.2 の PROVE に入れた（[[guard-marks-at-the-attempt-not-at-exit]]）。
 - Related: [[prove-gates-by-breaking-their-value]], [[manual-check-proves-its-precondition]], [[006-provider-abstraction-2026-12-05]]

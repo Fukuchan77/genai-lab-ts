@@ -204,6 +204,9 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
     しきい値は `vitest.config.ts` の `coverage.thresholds.branches` だけに置く（根拠は spec 007 の research I-2）。
   - E2E の時間上限（段 7）: `mise run e2e`（`@smoke`）は全体の時間に上限を持つ。上限は `mise.toml` の `e2e` の
     `--global-timeout` だけに置く（根拠は spec 007 の research I-7）。`e2e:all` には掛けない。
+  - 観測できない環境（段 7）: OS の状態を読む補助（`readProcessState`）は、道具を起動できないとき空の値でなく
+    `{ available: false }` を返し、テストは片付けてから理由つきで skip する。子プロセスのテストは準備の合図を待ち、止めた後は期限つきで確かめる。
+  - 解説の例（段 7）: `docs/stages/` の優先度の例は `TASK_PRIORITIES` の値だけにする（`docs-structure.test.ts` が検査する）。
   - 簡易評価（段 7）: ルールで採点する。評価ケースは `parseEvalSet` が形を検査し、`mise run eval` は合格率で合否を決めない。
 - **Logging**: 生のプロンプト、ツール引数の値、秘密情報をログに出さない。
 - **Commits**: Conventional Commits（英語）。版上げは `build(deps):` / `fix(security):` で、

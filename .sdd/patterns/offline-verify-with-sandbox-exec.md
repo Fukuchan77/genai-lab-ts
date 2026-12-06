@@ -49,4 +49,5 @@ metadata:
   中で `BLOCKED EPERM`。どちらの verify も終了コード 0（26 秒・24 秒）、35 files・1416 tests、`@smoke` 2 本。学習者の不正な値と
   `changeme` のキーを置いた (b) も同じ合否。記録する Node の版は `mise run runtime` の出力から取る（プローブを mise の外のシェルの
   `node` で走らせ、その版を書いたのを wave 10 の Codex が指摘した）。
+- **Evidence（007-testing-and-simple-evals）**: タスク 8.3（`specs/007-testing-and-simple-evals/research.md` R-4 (a)）。1 回目の `sandbox-exec` の verify は終了コード 1 で、`/bin/ps` が `EPERM` で起動できず、`model-startup.test.ts` の 1 件が赤だった。ワーカーの gate は外向きを拒否しておらず、最終の確認で初めて見つかった。補助が「使えない」を返し、理由つきで skip する形に直し（c63f174）、取り直しは終了コード 0、1643 passed / 3 skipped（通常は 1646 passed）。「同じ件数」は総数が同じで skip 3 件、とユーザーが裁定した（[[unavailable-observation-is-not-empty]]）。
 - Related: [[manual-check-proves-its-precondition]], [[004-structured-output-2026-11-29]]
