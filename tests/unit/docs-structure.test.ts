@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { TASK_PRIORITIES } from "@/lib/ai/extract-task";
 
 /**
  * Structure of the written documents (spec 001, C12 "docs-structure"). Only structure is checked:
@@ -112,6 +113,21 @@ describe("docs/stages guides (13.1, 13.2)", () => {
     );
     const missing = paths.filter((path) => !existsSync(join(REPO_ROOT, path)));
     expect(missing, `${name}: names tests/ paths that do not exist`).toEqual([]);
+  });
+
+  it.each(files)("%s shows only priorities that the schema allows", (name) => {
+    const text = readFileSync(join(REPO_ROOT, "docs/stages", name), "utf8");
+    const shown = [
+      ...[...text.matchAll(/priority: "([^"]+)"/g)].map((m) => m[1]),
+      ...[...text.matchAll(/priority-match \(expected (\S+), actual (\S+)\)/g)].flatMap((m) => [
+        m[1]?.replace(/,$/, ""),
+        m[2],
+      ]),
+    ];
+    const unknown = shown.filter(
+      (value) => !(TASK_PRIORITIES as readonly unknown[]).includes(value),
+    );
+    expect(unknown, `${name}: shows priorities outside TASK_PRIORITIES`).toEqual([]);
   });
 });
 
