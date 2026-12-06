@@ -9,6 +9,7 @@ import {
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleChatRequest } from "@/lib/ai/chat";
+import { CHAT_RATE_LIMIT, createRateLimiter } from "@/lib/ai/limits";
 
 /**
  * Round trips between the real AI SDK client and `handleChatRequest` (spec 003, 2.1, 3.4, 5.2, 5.4, ADR-12).
@@ -268,6 +269,7 @@ interface Sent {
 function startClient(model: MockLanguageModelV4) {
   const state = new TestChatState();
   const sent: Sent[] = [];
+  const rateLimiter = createRateLimiter(CHAT_RATE_LIMIT);
   const chat = new TestChat({
     state,
     transport: new DefaultChatTransport({
@@ -276,7 +278,7 @@ function startClient(model: MockLanguageModelV4) {
         const request = new Request(url, init);
         const body: unknown = await request.clone().json();
         const history = ofUiMessages(state.messages);
-        const response = await handleChatRequest(request, model);
+        const response = await handleChatRequest(request, model, { rateLimiter });
         sent.push({
           status: response.status,
           trigger:

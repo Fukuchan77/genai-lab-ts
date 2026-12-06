@@ -14,6 +14,14 @@ import {
 import type { ModelObject } from "./basics.ts";
 import type { ChatMessage } from "./chat-request.ts";
 import { parseChatRequest } from "./chat-request.ts";
+import {
+  CHAT_MAX_BODY_BYTES,
+  CHAT_RATE_LIMIT,
+  CHAT_RATE_LIMIT_KEY,
+  createRateLimiter,
+  type RateLimiter,
+  readBodyWithinLimit,
+} from "./limits.ts";
 
 /** The system message. The browser cannot send one (2.4). Learners edit it in the guide's "modify" step. */
 export const CHAT_SYSTEM =
@@ -89,15 +97,45 @@ export async function streamChat(
   return createUIMessageStreamResponse({ stream: withoutStartStep });
 }
 
+export interface HandleChatRequestOptions {
+  /** Overrides the module default bucket, e.g. for isolated unit tests. */
+  readonly rateLimiter?: RateLimiter;
+}
+
+const defaultChatRateLimiter = createRateLimiter(CHAT_RATE_LIMIT);
+
 /**
- * Reads and validates the request body, then answers 400 or streams (2.1 to 2.8, 4.4).
+ * Enforces the three-stage boundary defense before calling the model (spec 008; constitution principle 7):
+ * 1. Rate limit on the single default bucket (429 + Retry-After, ignoring untrusted proxy headers);
+ * 2. Bounded UTF-8 body read (413 for oversized body, 400 invalid-body on stream failure);
+ * 3. Strict schema plus message count and character limits (400 with fixed code).
  *
- * A body that fails the check gets a 400 whose body is only the fixed code, and the model is not called.
- * A good one goes to `streamChat` with the request's own abort signal, so that a client that gives up
- * (Stop) also stops the model call (4.4). Nothing is logged here (ADR-5): a request is data from outside.
+ * Nothing is logged on rejection and no request content or header value is echoed.
  */
-export async function handleChatRequest(request: Request, model: ModelObject): Promise<Response> {
-  const parsed = parseChatRequest(await request.text());
+export async function handleChatRequest(
+  request: Request,
+  model: ModelObject,
+  options?: HandleChatRequestOptions,
+): Promise<Response> {
+  const rateLimiter = options?.rateLimiter ?? defaultChatRateLimiter;
+  const decision = rateLimiter.check(CHAT_RATE_LIMIT_KEY);
+  if (!decision.allowed) {
+    return Response.json(
+      { error: "rate-limit-exceeded" },
+      {
+        status: 429,
+        headers: { "Retry-After": String(decision.retryAfterSeconds) },
+      },
+    );
+  }
+
+  const body = await readBodyWithinLimit(request, CHAT_MAX_BODY_BYTES);
+  if (!body.ok) {
+    const status = body.error === "payload-too-large" ? 413 : 400;
+    return Response.json({ error: body.error }, { status });
+  }
+
+  const parsed = parseChatRequest(body.text);
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
   return streamChat(model, { messages: parsed.messages, abortSignal: request.signal });
 }
