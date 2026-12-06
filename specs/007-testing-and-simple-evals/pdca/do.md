@@ -51,3 +51,42 @@ Implementation Notes of tasks.md (majors 2 and 3).
 - Spec drift: `stop()` also ignores `EPERM` (macOS, a group holding only unreaped processes). The user chose to
   update the spec; plan C6, its error-handling rows, research ADR-9 and task 3.3 say so now
 - Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave2-codex.md`
+
+## Wave 3 (sdd-impl, 2026-12-06)
+
+Base 68fe6d1. Task 2.3 alone, in the main session.
+
+- RED: `tests/unit/eval-run.test.ts` failed to load, `Cannot find package '@/lib/ai/eval-run'`
+- GREEN: `pnpm exec vitest run tests/unit/eval-run.test.ts --reporter=verbose`: 13 passed, slowest 19 ms
+- Gate: `mise run gate` exit 0, 39 files / 1551 tests (1538 before), E2E @smoke 2 passed
+- Risk triggers (`risk-triggers.sh --base 68fe6d1`): none
+
+PROVE (one mutation at a time in `eval-run.ts`, each restored; failed tests out of 13):
+
+| Claim | Mutation | Observed |
+|-------|----------|----------|
+| each case once | loop over `checked.slice(0, -1)` | 7 failed |
+| order of the set | loop over the reversed set | 6 failed |
+| one at a time | `Promise.all` | 3 failed, the call-count check of the failed call among them |
+| totals | `passRate` over scored cases only | 1 failed (pass rate with not-a-task cases) |
+| unreported count is 0 | drop `?? 0` (input, then output) | 1 failed each |
+| reason and fields | `violations: []` | 1 failed |
+| goes on after not-a-task | rethrow `ExtractFailedError` | 3 failed |
+| no call after a failed call | turn the failed call into a not-a-task result | 3 failed |
+| case ID | fix `caseId` to the first case | 1 failed |
+| failure kind | fix `reason` to `retries-exhausted` | 1 failed |
+| unusable set, no call | call the first case before `parseEvalSet` | `rejects with EvalSetError before the model is called`: expected length 0, got 1 |
+| reference date | pass a fixed date | 1 failed |
+| no SDK error object | add `cause` to `EvalCallFailedError` | 1 failed |
+| no sentence in results | add `text` to the not-a-task result | 2 failed |
+| mock models only | pass `createOllamaModel()` in a test | 1 failed, `UnmockedNetworkError` (fetch to the Ollama address) |
+| never reads the clock | deferred to 2.4 | — |
+
+### Ship (wave 3)
+
+- Commit: 1359878 `feat(eval): run every case of the eval set and total the scores`
+- Validation: GO. 2.6 and 3.1-3.7 traced in `eval-run.ts`; boundary matches task 2.3; model ID grep over the spec and
+  steering (7 allowlist values): 0 matches
+- Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave3-codex.md`. One MEDIUM stands:
+  `runEval(model, null)` runs the committed set instead of rejecting (plan C3 says `cases ?? EVAL_CASES`). Open,
+  for the user to decide

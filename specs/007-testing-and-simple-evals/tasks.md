@@ -242,7 +242,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-008, REQ-009, DES-3.1, DES-3.2, DES-3.3
   deferred to 2.4; `title` の値を含めない → 結果に
   `title: task.title` を足すと漏えいの検査が赤; 入力文を含めない → 結果に `evalCase.text` を足すと漏えいの検査が赤
 
-- [ ] 2.3 評価の流れ（`eval-run.ts`）を、4 種のモックモデルと不正なセットのテストを先に書いて作る
+- [x] 2.3 評価の流れ（`eval-run.ts`）を、4 種のモックモデルと不正なセットのテストを先に書いて作る
   - 決定（plan C3、「Interfaces / Contracts」の `eval-run.ts`、「Data Model」の `CaseResult`・`EvalReport`・`EvalCallFailedError`、
     Error Handling の 6〜9 行目、ADR-10）:
     - `import "server-only"`。公開: `EvalUsage`、`CaseResult`（`kind: "scored"` は `ScoredCase` と `usage: CallUsage`、`kind: "not-a-task"` は
@@ -326,6 +326,10 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-008, REQ-009, DES-3.1, DES-3.2, DES-3.3
 - タスク 2.2（コミット 79bcddc）: RED はモジュールなしで読み込み失敗、誤ったスタブで 31 failed。GREEN は `mise run test`
   38 ファイル / 1520 テスト（新規 31 件）。`_Prove:_` の変異はすべて赤、生き残りなし（deferred の 3 件は 2.4）。新しいテストの最も
   遅い 1 件は 1.00 ms。
+- タスク 2.3: RED はモジュールなしで読み込み失敗（`Cannot find package '@/lib/ai/eval-run'`）。GREEN は
+  `pnpm exec vitest run tests/unit/eval-run.test.ts` で 13 件、`mise run gate` で 39 ファイル / 1551 テスト、E2E @smoke 2 件。
+  `_Prove:_` の変異はすべて赤、生き残りなし（deferred の「時計を読まない」は 2.4）。新しいテストの最も遅い 1 件は 19 ms
+  （各 `describe` の上限は 1000 ms）。継ぎ目での分割はしていない。
 
 ---
 
