@@ -164,3 +164,36 @@ Extension (light) — 既存の `/api/chat`（段 3）、`extractTask`（段 4�
 - ⚠️ **制限器・読み取り器自身の失敗経路（段 7 振り返りの予防策）** — mitigation: `plan.md` の Error Handling 表に、検出・制限する側が異常入力を受けた場合（`now()` が非有限数、不正な `Content-Length`、ストリーム読み取り中のエラー、キャンセル時のエラー、`maxBytes`/`maxRequests`/`windowMs` が 0・負・小数・`NaN`・`Infinity`）を明示的に含め、テストで網羅する。
 - ⚠️ **`src/lib` の分岐カバレッジ低下リスク** — mitigation: `limits.ts` の全分岐（ヘッダ超過、不正ヘッダ、null body、チャンク分割、キャンセル、時計境界、期限切れ掃除、`LimitConfigError`）をユニットテストで通す。
 - ⚠️ **卒業先 Phase 4 モジュールの未提供状態** — mitigation: 2026-12-06 実測（I-3）に基づき、未提供の `4-2`・`4-3` は実在する `docs/modules/index.md` へリンクし、テストでも未確認パスを含まないことを確認する。
+
+## Mutation Evidence (Req 8.10)
+
+2026-12-06 に波 1〜4 の実装で `plan.md` の変異 M-1〜M-8 を一時的に適用し、対象テストが赤になることを確認して元に戻した実測記録:
+
+| Mutation ID | 適用した変異 | 失敗したテストと実測出力 | 実行コマンド | 復旧後 |
+| --- | --- | --- | --- | --- |
+| M-1 | `src/lib/ai/chat.ts` の `handleChatRequest` でレート制限検査を `readBodyWithinLimit` の後ろへ移動 | `tests/unit/chat-limits.test.ts`（1 failed / 11）: `enforces rejection order: 429 takes priority over 413 and 400` → `AssertionError: expected 413 to be 429` | `pnpm exec vitest run tests/unit/chat-limits.test.ts` | 11 passed |
+| M-2a | `src/lib/ai/limits.ts` の `readBodyWithinLimit` で `totalBytes > maxBytes` を `totalBytes >= maxBytes` に変更 | `tests/unit/limits.test.ts`（6 failed / 39）: `passes exact byte limit for ASCII and multi-byte UTF-8 across chunk boundaries` (`{ ok: false, error: "payload-too-large" }`) ほか 5 件失敗 | `pnpm exec vitest run tests/unit/limits.test.ts` | 39 passed |
+| M-2b | `src/lib/ai/limits.ts` の `readBodyWithinLimit` で超過時の `await reader.cancel().catch(() => undefined)` を削除 | `tests/unit/limits.test.ts`（5 failed / 39）: `cancels stream reading once actual bytes exceed limit` 5 ケースすべてで `AssertionError: expected 4 to be 3` | `pnpm exec vitest run tests/unit/limits.test.ts` | 39 passed |
+| M-3 | `src/lib/ai/limits.ts` の `readBodyWithinLimit` で `catch` 内の例外を再送出 | `tests/unit/chat-limits.test.ts`（1 failed / 11）: `returns 400 invalid-body without leaking secret error messages when body stream fails before limit` → `Error: boom:SECRET_CHAT_MARKER_7391` | `pnpm exec vitest run tests/unit/chat-limits.test.ts` | 11 passed |
+| M-4 | `src/lib/ai/chat-request.ts` の `parseChatRequest` でステージ 9（`message-too-long`）検査を削除 | `tests/unit/chat-limits.test.ts`（2 failed / 11）: `accepts exact CHAT_MAX_MESSAGE_CHARS and rejects +1 ...` (`expected 200 to be 400`) および `enforces stage 8 -> 9 -> 10 order` (`expected "message-too-long", received "total-text-too-long"`) | `pnpm exec vitest run tests/unit/chat-limits.test.ts` | 11 passed |
+| M-5 | `src/lib/ai/extract-task.ts` の `EXTRACT_MAX_TEXT_CHARS` 検査と `src/lib/ai/agent.ts` の `start(request)` 非空白・文字数検査を削除 | `tests/unit/limits.test.ts`（4 failed / 47）: `extractTask` 超過 1 件、`agent.start` 空／空白 2 件・超過 1 件がすべて赤 | `pnpm exec vitest run tests/unit/limits.test.ts` | 47 passed |
+| M-6 | `src/lib/ai/agent.ts` の `TOOL_APPROVAL` から `deleteTask: "user-approval"` を削除 | `tests/unit/prompt-injection.test.ts`（2 failed / 7）: 直接注入 (`expected 'stopped' to be 'awaiting-approval'`) および間接注入（`task-2` がストアから削除され `store.list()` 不一致）が両方赤 | `pnpm exec vitest run tests/unit/prompt-injection.test.ts` | 7 passed |
+| M-7 | `src/lib/ai/agent.ts` に `const MAX_APPROVAL_ROUNDS = 5;` を一時重複宣言 | `tests/unit/limits-contract.test.ts`（1 failed / 8）: `declares all 11 limit constants in limits.ts and nowhere else` → `Received: ["src/lib/ai/agent.ts: MAX_APPROVAL_ROUNDS"]` | `pnpm exec vitest run tests/unit/limits-contract.test.ts` | 8 passed |
+| M-8 | `docs/stages/8-safety-and-next-steps.md` から MCP の卒業先リンクを削除し、`README.md` ロードマップ表から段 8 リンクを削除 | `tests/unit/graduation-links.test.ts`（2 failed / 4）: `contains verified graduation URLs for all six out-of-scope domains`（MCP URL 欠落）および `lists all 8 stage guides in the roadmap table`（段 8 行リンク欠落）の両方が赤（初回実行で `README.md` 本文中の重複リンクが検査をすり抜ける抜け穴を発見し、表行限定チェックへ強化済み） | `pnpm exec vitest run tests/unit/graduation-links.test.ts` | 4 passed |
+
+## Final Verification (Req 8.9)
+
+2026-12-06 に全ファイル完成後（コミット `33fca3c` 時点）に実行した実測結果:
+
+- `mise run verify`（終了コード 0、全体 32s）:
+  - `check`: `Checked 116 files in 93ms. No fixes applied.`
+  - `typecheck`: `next typegen` + `tsc --noEmit` 0 errors
+  - `check:model-ids`: `scanned 115 files, 0 findings`
+  - `check:secrets`: `301 commits scanned (21.59 MB), no leaks found`
+  - `test`: **48 test files passed (48)** / **1,737 tests passed (1,737)**（24.57s）
+  - Coverage (`src/lib/**/*.ts`): Statements **97.09%** (535/551), Branches **95.03%** (306/322), Functions **98.37%** (121/123), Lines **97.10%** (469/483)
+  - `e2e` (`--grep @smoke --global-timeout=60000`): **2 passed (4.3s)**
+- `mise run e2e:all`（終了コード 0）:
+  - **24 passed (15.9s)**（`tests/e2e/chat.spec.ts` のモック `413` / `429` テスト 2 本を含む全 spec が緑）
+- モデル ID の文書 grep（`AGENTS.md`, `.sdd/steering/`, `specs/008-safety-and-next-steps/` に対し `MODEL_ALLOWLIST` の全 7 ID を `grep -rn -F`）: **0 件**
+- 新規第三者依存確認（`git diff main -- package.json pnpm-lock.yaml`）: **差分 0 行**（新規依存ゼロ）

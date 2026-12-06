@@ -146,7 +146,7 @@ _Traces:_ REQ-008, REQ-010, DES-6, DES-10
   _Done when:_ `AGENTS.md` と `.sdd/steering/` 3 ファイルが段 8 の実装・テスト・単一定義と一致し、モデル ID の直書きが 0 件であり、`package.json` に未宣言依存がなく、`mise run verify` が緑になる
   _Prove:_ none (governance documentation sync verified by `mise run verify` including `repo-policy.test.ts`, `check:model-ids`, and model-ID grep across `.sdd/steering/` and `AGENTS.md`)
 
-- [ ] 5.2 `specs/008-safety-and-next-steps/research.md` に、波 1〜4 で確かめた非空虚変異検証（M-1〜M-8、各変異の赤出力と実行コマンド）と、全ファイル完成後の最終ゲート実測（`mise run verify` のテスト件数・分岐カバレッジ・`@smoke` 時間、`mise run e2e:all` の全 E2E 件数、モデル ID grep 0 件、`git diff --stat` で新規依存なし）を Mutation Evidence / Final Verification 節として追記する。
+- [x] 5.2 `specs/008-safety-and-next-steps/research.md` に、波 1〜4 で確かめた非空虚変異検証（M-1〜M-8、各変異の赤出力と実行コマンド）と、全ファイル完成後の最終ゲート実測（`mise run verify` のテスト件数・分岐カバレッジ・`@smoke` 時間、`mise run e2e:all` の全 E2E 件数、モデル ID grep 0 件、`git diff --stat` で新規依存なし）を Mutation Evidence / Final Verification 節として追記する。
   _Boundary:_ `specs/008-safety-and-next-steps/research.md`
   _Depends:_ 5.1
   _Requirements:_ 8.9, 8.10
@@ -156,4 +156,5 @@ _Traces:_ REQ-008, REQ-010, DES-6, DES-10
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- Synced `AGENTS.md` and `.sdd/steering/{product,tech,structure}.md` to Stage 8 complete with zero model IDs and zero new third-party dependencies.
+- Recorded Mutation Evidence (M-1 through M-8) and Final Verification gate logs (`mise run verify`: 48 files / 1,737 tests / 95.03% branches / 2 `@smoke` in 4.3s; `mise run e2e:all`: 24 passed in 15.9s) in `research.md` and finalized `traceability.md`.

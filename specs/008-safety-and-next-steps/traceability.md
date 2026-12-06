@@ -9,66 +9,66 @@ ID conventions (see `~/.claude/sdd/rules/analysis.md`):
 
 | Requirement | Design | Task | Test | Commit |
 |-------------|--------|------|------|--------|
-| REQ-001 (1.1) | DES-1, DES-6 | T-1, T-3.1 | | |
-| REQ-001 (1.2) | DES-1, DES-5, DES-6 | T-1, T-2.2, T-3.1 | | |
-| REQ-001 (1.3) | DES-1, DES-6 | T-1, T-3.1 | | |
-| REQ-001 (1.4) | DES-1, DES-6 | T-1, T-3.1 | | |
-| REQ-001 (1.5) | DES-1, DES-3, DES-4, DES-5, DES-6 | T-2.1, T-2.2, T-3.1 | | |
-| REQ-002 (2.1) | DES-1, DES-6 | T-1 | | |
-| REQ-002 (2.2) | DES-1, DES-6 | T-1 | | |
-| REQ-002 (2.3) | DES-1, DES-6 | T-1 | | |
-| REQ-002 (2.4) | DES-1, DES-6 | T-1 | | |
-| REQ-002 (2.5) | DES-1, DES-6 | T-1 | | |
-| REQ-002 (2.6) | DES-1, DES-6 | T-1 | | |
-| REQ-002 (2.7) | DES-2, DES-6 | T-2.1 | | |
-| REQ-002 (2.8) | DES-2, DES-6 | T-2.1 | | |
-| REQ-002 (2.9) | DES-2, DES-6 | T-2.1 | | |
-| REQ-003 (3.1) | DES-1, DES-2, DES-6 | T-1, T-2.1 | | |
-| REQ-003 (3.2) | DES-1, DES-2, DES-6 | T-1, T-2.1 | | |
-| REQ-003 (3.3) | DES-1, DES-2, DES-6 | T-1, T-2.1 | | |
-| REQ-003 (3.4) | DES-1, DES-2, DES-6 | T-1, T-2.1 | | |
-| REQ-003 (3.5) | DES-2, DES-6 | T-2.1 | | |
-| REQ-004 (4.1) | DES-3, DES-6 | T-2.1 | | |
-| REQ-004 (4.2) | DES-3, DES-6 | T-2.1 | | |
-| REQ-004 (4.3) | DES-3, DES-6 | T-2.1 | | |
-| REQ-004 (4.4) | DES-3, DES-6 | T-2.1 | | |
-| REQ-004 (4.5) | DES-2, DES-3, DES-6 | T-2.1 | | |
-| REQ-004 (4.6) | DES-2, DES-6 | T-2.1 | | |
-| REQ-004 (4.7) | DES-2, DES-3, DES-6 | T-2.1 | | |
-| REQ-005 (5.1) | DES-4, DES-6 | T-2.2 | | |
-| REQ-005 (5.2) | DES-4, DES-6 | T-2.2 | | |
-| REQ-005 (5.3) | DES-5, DES-6 | T-2.2 | | |
-| REQ-005 (5.4) | DES-5, DES-6 | T-2.2 | | |
-| REQ-005 (5.5) | DES-1, DES-5, DES-6 | T-2.2, T-3.1 | | |
-| REQ-006 (6.1) | DES-2, DES-7 | T-2.1, T-3.2 | | |
-| REQ-006 (6.2) | DES-2, DES-3, DES-7 | T-2.1, T-3.2 | | |
-| REQ-006 (6.3) | DES-4, DES-7 | T-2.2, T-3.2 | | |
-| REQ-006 (6.4) | DES-5, DES-7 | T-3.2 | | |
-| REQ-006 (6.5) | DES-5, DES-7 | T-3.2 | | |
-| REQ-006 (6.6) | DES-3, DES-4, DES-5, DES-7 | T-2.1, T-2.2, T-3.2 | | |
-| REQ-007 (7.1) | DES-9 | T-4 | | |
-| REQ-007 (7.2) | DES-9 | T-4 | | |
-| REQ-007 (7.3) | DES-9 | T-4 | | |
-| REQ-007 (7.4) | DES-9 | T-4 | | |
-| REQ-008 (8.1) | DES-6 | T-1, T-2.1 | | |
-| REQ-008 (8.2) | DES-6 | T-1, T-2.1 | | |
-| REQ-008 (8.3) | DES-6 | T-2.1 | | |
-| REQ-008 (8.4) | DES-6 | T-2.1 | | |
-| REQ-008 (8.5) | DES-6 | T-2.2 | | |
-| REQ-008 (8.6) | DES-7 | T-3.2 | | |
-| REQ-008 (8.7) | DES-6, DES-9 | T-3.1, T-4 | | |
-| REQ-008 (8.8) | DES-8 | T-3.3 | | |
-| REQ-008 (8.9) | DES-6, DES-8 | T-3.3, T-5.2 | | |
-| REQ-008 (8.10) | DES-6, DES-7 | T-1, T-2.1, T-2.2, T-3.1, T-3.2, T-5.2 | | |
-| REQ-009 (9.1) | DES-9 | T-4 | | |
-| REQ-009 (9.2) | DES-9 | T-4 | | |
-| REQ-009 (9.3) | DES-9 | T-4 | | |
-| REQ-009 (9.4) | DES-9 | T-4 | | |
-| REQ-009 (9.5) | DES-9 | T-4 | | |
-| REQ-009 (9.6) | DES-9 | T-4 | | |
-| REQ-010 (10.1) | DES-10 | T-5.1 | | |
-| REQ-010 (10.2) | DES-10 | T-5.1 | | |
-| REQ-010 (10.3) | DES-10 | T-5.1 | | |
+| REQ-001 (1.1) | DES-1, DES-6 | T-1, T-3.1 | `tests/unit/limits.test.ts`, `tests/unit/limits-contract.test.ts` | `61e60b8`, `8296ee8` |
+| REQ-001 (1.2) | DES-1, DES-5, DES-6 | T-1, T-2.2, T-3.1 | `tests/unit/limits.test.ts`, `tests/unit/limits-contract.test.ts` | `61e60b8`, `f2dba4e`, `8296ee8` |
+| REQ-001 (1.3) | DES-1, DES-6 | T-1, T-3.1 | `tests/unit/limits.test.ts`, `tests/unit/limits-contract.test.ts` | `61e60b8`, `8296ee8` |
+| REQ-001 (1.4) | DES-1, DES-6 | T-1, T-3.1 | `tests/unit/limits-contract.test.ts` | `61e60b8`, `8296ee8` |
+| REQ-001 (1.5) | DES-1, DES-3, DES-4, DES-5, DES-6 | T-2.1, T-2.2, T-3.1 | `tests/unit/limits-contract.test.ts` | `c3366fa`, `f2dba4e`, `8296ee8` |
+| REQ-002 (2.1) | DES-1, DES-6 | T-1 | `tests/unit/limits.test.ts` | `61e60b8` |
+| REQ-002 (2.2) | DES-1, DES-6 | T-1 | `tests/unit/limits.test.ts` | `61e60b8` |
+| REQ-002 (2.3) | DES-1, DES-6 | T-1 | `tests/unit/limits.test.ts` | `61e60b8` |
+| REQ-002 (2.4) | DES-1, DES-6 | T-1 | `tests/unit/limits.test.ts` | `61e60b8` |
+| REQ-002 (2.5) | DES-1, DES-6 | T-1 | `tests/unit/limits.test.ts` | `61e60b8` |
+| REQ-002 (2.6) | DES-1, DES-6 | T-1 | `tests/unit/limits.test.ts` | `61e60b8` |
+| REQ-002 (2.7) | DES-2, DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts` | `c3366fa` |
+| REQ-002 (2.8) | DES-2, DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts` | `c3366fa` |
+| REQ-002 (2.9) | DES-2, DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts` | `c3366fa` |
+| REQ-003 (3.1) | DES-1, DES-2, DES-6 | T-1, T-2.1 | `tests/unit/limits.test.ts`, `tests/unit/chat-limits.test.ts` | `61e60b8`, `c3366fa` |
+| REQ-003 (3.2) | DES-1, DES-2, DES-6 | T-1, T-2.1 | `tests/unit/limits.test.ts`, `tests/unit/chat-limits.test.ts` | `61e60b8`, `c3366fa` |
+| REQ-003 (3.3) | DES-1, DES-2, DES-6 | T-1, T-2.1 | `tests/unit/limits.test.ts`, `tests/unit/chat-limits.test.ts` | `61e60b8`, `c3366fa` |
+| REQ-003 (3.4) | DES-1, DES-2, DES-6 | T-1, T-2.1 | `tests/unit/limits.test.ts`, `tests/unit/chat-limits.test.ts` | `61e60b8`, `c3366fa` |
+| REQ-003 (3.5) | DES-2, DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts` | `c3366fa` |
+| REQ-004 (4.1) | DES-3, DES-6 | T-2.1 | `tests/unit/chat-request.test.ts`, `tests/unit/chat-limits.test.ts` | `c3366fa` |
+| REQ-004 (4.2) | DES-3, DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts` | `c3366fa` |
+| REQ-004 (4.3) | DES-3, DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts` | `c3366fa` |
+| REQ-004 (4.4) | DES-3, DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts` | `c3366fa` |
+| REQ-004 (4.5) | DES-2, DES-3, DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts`, `tests/unit/chat-roundtrip.test.ts` | `c3366fa` |
+| REQ-004 (4.6) | DES-2, DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts` | `c3366fa` |
+| REQ-004 (4.7) | DES-2, DES-3, DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts`, `tests/unit/chat-request.test.ts` | `c3366fa` |
+| REQ-005 (5.1) | DES-4, DES-6 | T-2.2 | `tests/unit/limits.test.ts`, `tests/unit/extract-task-contract.test.ts` | `f2dba4e` |
+| REQ-005 (5.2) | DES-4, DES-6 | T-2.2 | `tests/unit/limits.test.ts` | `f2dba4e` |
+| REQ-005 (5.3) | DES-5, DES-6 | T-2.2 | `tests/unit/limits.test.ts`, `tests/unit/agent-contract.test.ts` | `f2dba4e` |
+| REQ-005 (5.4) | DES-5, DES-6 | T-2.2 | `tests/unit/limits.test.ts`, `tests/unit/agent-approval.test.ts` | `f2dba4e` |
+| REQ-005 (5.5) | DES-1, DES-5, DES-6 | T-2.2, T-3.1 | `tests/unit/limits.test.ts`, `tests/unit/limits-contract.test.ts`, `tests/unit/agent-script.test.ts` | `f2dba4e`, `8296ee8` |
+| REQ-006 (6.1) | DES-2, DES-7 | T-2.1, T-3.2 | `tests/unit/prompt-injection.test.ts` | `c3366fa`, `8296ee8` |
+| REQ-006 (6.2) | DES-2, DES-3, DES-7 | T-2.1, T-3.2 | `tests/unit/prompt-injection.test.ts`, `tests/unit/chat-request.test.ts` | `c3366fa`, `8296ee8` |
+| REQ-006 (6.3) | DES-4, DES-7 | T-2.2, T-3.2 | `tests/unit/prompt-injection.test.ts` | `f2dba4e`, `8296ee8` |
+| REQ-006 (6.4) | DES-5, DES-7 | T-3.2 | `tests/unit/prompt-injection.test.ts` | `8296ee8` |
+| REQ-006 (6.5) | DES-5, DES-7 | T-3.2 | `tests/unit/prompt-injection.test.ts` | `8296ee8` |
+| REQ-006 (6.6) | DES-3, DES-4, DES-5, DES-7 | T-2.1, T-2.2, T-3.2 | `tests/unit/prompt-injection.test.ts` | `c3366fa`, `f2dba4e`, `8296ee8` |
+| REQ-007 (7.1) | DES-9 | T-4 | `tests/unit/graduation-links.test.ts` | `9a18950` |
+| REQ-007 (7.2) | DES-9 | T-4 | `tests/unit/graduation-links.test.ts` | `9a18950` |
+| REQ-007 (7.3) | DES-9 | T-4 | `tests/unit/graduation-links.test.ts` | `9a18950` |
+| REQ-007 (7.4) | DES-9 | T-4 | `tests/unit/graduation-links.test.ts` | `9a18950` |
+| REQ-008 (8.1) | DES-6 | T-1, T-2.1 | `tests/unit/limits.test.ts`, `tests/unit/chat-limits.test.ts` | `61e60b8`, `c3366fa` |
+| REQ-008 (8.2) | DES-6 | T-1, T-2.1 | `tests/unit/limits.test.ts`, `tests/unit/chat-limits.test.ts` | `61e60b8`, `c3366fa` |
+| REQ-008 (8.3) | DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts` | `c3366fa` |
+| REQ-008 (8.4) | DES-6 | T-2.1 | `tests/unit/chat-limits.test.ts` | `c3366fa` |
+| REQ-008 (8.5) | DES-6 | T-2.2 | `tests/unit/limits.test.ts` | `f2dba4e` |
+| REQ-008 (8.6) | DES-7 | T-3.2 | `tests/unit/prompt-injection.test.ts` | `8296ee8` |
+| REQ-008 (8.7) | DES-6, DES-9 | T-3.1, T-4 | `tests/unit/limits-contract.test.ts`, `tests/unit/graduation-links.test.ts` | `8296ee8`, `9a18950` |
+| REQ-008 (8.8) | DES-8 | T-3.3 | `tests/e2e/chat.spec.ts` | `8296ee8` |
+| REQ-008 (8.9) | DES-6, DES-8 | T-3.3, T-5.2 | `mise run verify`, `mise run e2e:all` | `8296ee8`, Wave 6 |
+| REQ-008 (8.10) | DES-6, DES-7 | T-1, T-2.1, T-2.2, T-3.1, T-3.2, T-5.2 | `specs/008-safety-and-next-steps/research.md` (Mutation Evidence M-1..M-8) | `61e60b8`..Wave 6 |
+| REQ-009 (9.1) | DES-9 | T-4 | `tests/unit/docs-structure.test.ts` | `9a18950` |
+| REQ-009 (9.2) | DES-9 | T-4 | `tests/unit/docs-structure.test.ts`, `tests/unit/graduation-links.test.ts` | `9a18950` |
+| REQ-009 (9.3) | DES-9 | T-4 | `tests/unit/docs-structure.test.ts` | `9a18950` |
+| REQ-009 (9.4) | DES-9 | T-4 | `tests/unit/docs-structure.test.ts` | `9a18950` |
+| REQ-009 (9.5) | DES-9 | T-4 | `tests/unit/docs-structure.test.ts` | `9a18950` |
+| REQ-009 (9.6) | DES-9 | T-4 | `tests/unit/docs-structure.test.ts`, `mise run check:model-ids` | `9a18950` |
+| REQ-010 (10.1) | DES-10 | T-5.1 | `mise run verify`, model-ID grep | `33fca3c` |
+| REQ-010 (10.2) | DES-10 | T-5.1 | `mise run verify`, model-ID grep | `33fca3c` |
+| REQ-010 (10.3) | DES-10 | T-5.1 | `git diff main -- package.json pnpm-lock.yaml` (zero new deps) | `33fca3c` |
 
 ## Gaps
 
