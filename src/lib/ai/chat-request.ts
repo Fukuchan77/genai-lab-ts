@@ -1,4 +1,4 @@
-// Stage 3: the check of a chat request body, done once at the route's boundary (spec 003, 2.1 to 2.8).
+// Stage 3: the check of a chat request body, done once at the route's boundary.
 // Only erasable syntax: the Node-run checks load this module through Node's type stripping, and
 // tsconfig.json (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
 import "server-only";
@@ -6,13 +6,13 @@ import { z } from "zod";
 import { CHAT_MAX_MESSAGE_CHARS, CHAT_MAX_MESSAGES, CHAT_MAX_TOTAL_CHARS } from "./limits.ts";
 
 // ---------------------------------------------------------------------------------------------------
-// The schema: what `useChat` sends and nothing else (ADR-3)
+// The schema: what `useChat` sends and nothing else (ADR 3-3)
 // ---------------------------------------------------------------------------------------------------
 
-// Every object is strict, so a key that is not listed here is refused (2.3). Nothing is `.readonly()`:
+// Every object is strict, so a key that is not listed here is refused. Nothing is `.readonly()`:
 // `convertToModelMessages` takes a mutable array, so a `readonly` one would not be accepted.
 
-/** The user's text. The client never sets `state` on it, so it is not accepted (2.3). */
+/** The user's text. The client never sets `state` on it, so it is not accepted. */
 const userTextPartSchema = z.strictObject({
   type: z.literal("text"),
   text: z.string(),
@@ -22,7 +22,7 @@ const userTextPartSchema = z.strictObject({
  * The assistant's text, as the client rebuilt it from the stream. `state` is `streaming` while it grows
  * and `done` once it is complete; Stop can leave `streaming` behind. `providerMetadata` and `citations`
  * are not accepted: `convertToModelMessages` turns `providerMetadata` into provider settings, so the
- * browser must not supply it (ADR-3, research.md I-13).
+ * browser must not supply it (ADR 3-3).
  */
 const assistantTextPartSchema = z.strictObject({
   type: z.literal("text"),
@@ -68,7 +68,7 @@ export type ChatMessage = z.output<typeof chatMessageSchema>;
 // The result
 // ---------------------------------------------------------------------------------------------------
 
-/** The kinds of invalid request. Fixed values; the response never echoes the request (2.8). */
+/** The kinds of invalid request. Fixed values; the response never echoes the request. */
 export type ChatRequestErrorCode =
   | "invalid-json" // 2.2
   | "unknown-key" // 2.3
@@ -77,9 +77,9 @@ export type ChatRequestErrorCode =
   | "unsupported-part" // 2.6
   | "invalid-history" // 2.5: empty, or the last message is not from the user
   | "empty-text" // 2.7
-  | "too-many-messages" // stage 8 (spec 008, 4.2)
-  | "message-too-long" // stage 9 (spec 008, 4.3)
-  | "total-text-too-long"; // stage 10 (spec 008, 4.4)
+  | "too-many-messages" // stage 8
+  | "message-too-long" // stage 9
+  | "total-text-too-long"; // stage 10
 
 export type ChatRequestResult =
   | { readonly ok: true; readonly messages: ChatMessage[] }
@@ -191,10 +191,10 @@ export function parseChatRequest(bodyText: string): ChatRequestResult {
   );
   if (emptyUserText) return refused("empty-text");
 
-  // Stage 8: message count ceiling (spec 008, 4.2).
+  // Stage 8: message count ceiling.
   if (messages.length > CHAT_MAX_MESSAGES) return refused("too-many-messages");
 
-  // Stage 9: per-message character ceiling, checked across every message before stage 10 (spec 008, 4.3).
+  // Stage 9: per-message character ceiling, checked across every message before stage 10.
   let totalChars = 0;
   for (const message of messages) {
     let messageChars = 0;
@@ -205,7 +205,7 @@ export function parseChatRequest(bodyText: string): ChatRequestResult {
     totalChars += messageChars;
   }
 
-  // Stage 10: combined text character ceiling across all messages (spec 008, 4.4).
+  // Stage 10: combined text character ceiling across all messages.
   if (totalChars > CHAT_MAX_TOTAL_CHARS) return refused("total-text-too-long");
 
   return { ok: true, messages };

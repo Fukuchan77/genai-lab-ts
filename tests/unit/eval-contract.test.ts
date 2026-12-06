@@ -20,7 +20,7 @@ import { API } from "typescript/sync";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
- * Contract of the three eval modules that a behavior test cannot show (spec 007, 1.8, 3.6, plan C9):
+ * Contract of the three eval modules that a behavior test cannot show:
  * `eval-run.ts` carries the `server-only` mark, the case set and the scoring import only what plan C1 and
  * C2 allow (so no clock, environment, file, network or model module), none of the three reads a clock, and
  * `extractTask` is called in one place of them. The scans guard against ordinary regressions, not against a

@@ -222,8 +222,8 @@ function readSupportsStructuredOutputs(model: ModelObject): unknown {
 
 describe("the Ollama model sends the JSON schema (6.1, 9.4)", { timeout: 1000 }, () => {
   it("has supportsStructuredOutputs set to true, so that responseFormat reaches Ollama with its schema", () => {
-    // Only creates the model object: nothing is sent, so the test stays offline (ADR-7). Without the
-    // flag the provider keeps its default (false), drops the schema and warns (research.md I-8).
+    // Only creates the model object: nothing is sent, so the test stays offline (ADR 4-7). Without the
+    // flag the provider keeps its default (false), drops the schema and warns.
     const model = createOllamaModel();
 
     expect(readSupportsStructuredOutputs(model)).toBe(true);

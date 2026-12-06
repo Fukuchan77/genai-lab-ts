@@ -18,16 +18,16 @@ import { createOllamaModel } from "@/lib/ai/ollama";
 import { isolatedEnv, resolveTool, runCommand } from "./helpers/sandbox";
 
 // Keeps the real implementation and records the calls, so that the Ollama branch can be seen passing the
-// validated ID on (ADR-6). The allowlist has one ollama ID today, so the model ID alone cannot show it.
+// validated ID on (ADR 6-6). The allowlist has one ollama ID today, so the model ID alone cannot show it.
 vi.mock("@/lib/ai/ollama", { spy: true });
 
 /**
- * Acceptance tests of the model selection (spec 006, requirements 1, 2, 3.5, 5.5 and 7.1 to 7.5).
+ * Acceptance tests of the model selection (2, 5.5 and 7.1 to 7.5).
  *
  * Every value reaches `selectModel` through a fake `read`, built from an object literal: the test process
- * never reads or writes its own environment (1.1, 6.3). The fake records each name it was asked for, so
- * that "reads only the chosen key" (1.6) is observable. The API key is the obviously fake `changeme` (5.7).
- * Model IDs come from MODEL_ALLOWLIST, never typed here (9.3). Only the key usage and the Ollama schema
+ * never reads or writes its own environment. The fake records each name it was asked for, so
+ * that "reads only the chosen key" is observable. The API key is the obviously fake `changeme`.
+ * Model IDs come from MODEL_ALLOWLIST, never typed here. Only the key usage and the Ollama schema
  * tests send a request, and those go to a fake `fetch` that answers at once: nothing leaves the process.
  */
 

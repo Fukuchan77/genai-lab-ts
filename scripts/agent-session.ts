@@ -1,6 +1,6 @@
 // Stage 5: the approval round trip of the agent script, as a function that takes everything it touches as an
 // argument. `task-agent.ts` wires it to Ollama, the terminal and the console; the unit tests wire it to fakes
-// (spec 005, 9.1, 9.3, 9.4, 9.5, 9.7, 9.8, ADR-10).
+// (ADR 5-10).
 //
 // Only erasable syntax, and `../src/lib/ai/limits.ts` as the sole runtime import: the types of the agent
 // and the store come in through `import type`, so this module loads neither the AI SDK nor a model.
@@ -35,7 +35,7 @@ export function describePending(pending: PendingApproval): string {
 export interface AgentSessionDeps {
   readonly agent: GuardedAgent;
   readonly request: string;
-  /** The tasks in the store, read after the run ends (9.1). */
+  /** The tasks in the store, read after the run ends. */
   readonly listTasks: () => readonly StoredTask[];
   /** `process.stdin.isTTY === true`. When false, nobody can be asked. */
   readonly interactive: boolean;
@@ -48,7 +48,7 @@ export interface AgentSessionDeps {
   /**
    * The lines that help after a failed model call with this HTTP status (`undefined`: no response), for the
    * provider that was chosen; none when there is nothing to say. The caller binds it to the chosen model with
-   * `connectionHelp` of `model-choice.ts` (spec 006, 4.6, 4.7).
+   * `connectionHelp` of `model-choice.ts`.
    */
   readonly connectionHelp: (statusCode: number | undefined) => readonly string[];
 }
@@ -56,7 +56,7 @@ export interface AgentSessionDeps {
 /**
  * The `code`s with which `node:readline/promises` rejects a question when the input has ended: Ctrl-D at the
  * question, and any question after the input was closed. Ending the input is not a `y`, so the call is denied
- * (9.3, task 4.3).
+ *
  */
 const INPUT_ENDED_CODES: ReadonlySet<unknown> = new Set(["ABORT_ERR", "ERR_USE_AFTER_CLOSE"]);
 
@@ -72,13 +72,13 @@ async function askOrDeny(deps: AgentSessionDeps, question: string): Promise<stri
     if (!isInputEnded(error)) {
       throw error;
     }
-    // The call itself stays out of the error output (9.8).
+    // The call itself stays out of the error output.
     deps.err("The input ended at the question: the call is denied.");
     return "";
   }
 }
 
-/** The decision for every pending call: asked one by one in a terminal, otherwise all denied (9.3, 9.4). */
+/** The decision for every pending call: asked one by one in a terminal, otherwise all denied. */
 async function decide(
   deps: AgentSessionDeps,
   previous: AwaitingApproval,
@@ -88,7 +88,7 @@ async function decide(
     for (const pending of previous.pending) {
       decisions.set(pending.approvalId, "deny");
     }
-    // Only the count is printed: the calls themselves stay out of the error output (9.8).
+    // Only the count is printed: the calls themselves stay out of the error output.
     deps.err(
       `Standard input is not a terminal: denied ${previous.pending.length} pending call(s) without asking.`,
     );
@@ -104,7 +104,7 @@ async function decide(
 
 /**
  * How to recover from a failed model call: the lines of `connectionHelp` for its status, or else the reason and
- * the attempts. Nothing else of the failure is printed (9.7, 9.8; spec 006, 4.6, 4.7).
+ * the attempts. Nothing else of the failure is printed.
  */
 function explainFailure(deps: AgentSessionDeps, failure: AgentFailure): void {
   const help = deps.connectionHelp(failure.statusCode);
@@ -115,7 +115,7 @@ function explainFailure(deps: AgentSessionDeps, failure: AgentFailure): void {
   deps.err(`The model call failed: ${failure.reason} after ${failure.attempts} attempt(s).`);
 }
 
-/** The stop reason, the steps, the cumulative tokens and the final task list (9.1). The model's answer is not shown (9.8). */
+/** The stop reason, the steps, the cumulative tokens and the final task list. The model's answer is not shown. */
 function printSummary(deps: AgentSessionDeps, stopped: AgentStopped): void {
   const { inputTokens, outputTokens } = stopped.usage;
   deps.out(`stopReason: ${stopped.stopReason}`);
@@ -138,7 +138,7 @@ function printSummary(deps: AgentSessionDeps, stopped: AgentStopped): void {
 
 /**
  * Runs `start`, then asks and `resume`s until the run stops, and resolves to the exit code: 0 when the run
- * completed, 1 for any other stop reason and for more than `MAX_APPROVAL_ROUNDS` pauses (9.5, ADR-10).
+ * completed, 1 for any other stop reason and for more than `MAX_APPROVAL_ROUNDS` pauses (ADR 5-10).
  * A rejection of the agent itself (a setting that is invalid) is not caught: it is not a stop.
  */
 export async function runAgentSession(deps: AgentSessionDeps): Promise<0 | 1> {

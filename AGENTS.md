@@ -9,7 +9,7 @@ keys or network access.
 
 ## Current state (2026-12-06)
 
-Stage 1 ([spec 001](specs/001-dev-environment-and-gates/spec.md), development environment
+Stage 1 (development environment
 and gates) is complete. Its PR (#2) was merged into `main` on 2026-11-25, and the required
 CI check `verify` is enforced by the `protect-main` ruleset. The Node 27 lane
 (`verify-node27`) is informational: its E2E step fails on Node 27 alpha, and that failure is
@@ -19,15 +19,14 @@ Stage 1 brings the foundation: the toolchain and dependency pins (`mise.toml`,
 CI workflows, a placeholder home page (stage 3 replaced it with the chat screen), the model ID
 allowlist, the gate scripts in `scripts/`, and tests that check the gates themselves.
 
-Stage 2 ([spec 002](specs/002-llm-call-basics/spec.md), LLM call basics) is complete. Its PR (#10)
+Stage 2 (LLM call basics) is complete. Its PR (#10)
 was merged into `main` on 2026-11-28 (merge commit `30a0785`). It added `callModel`
 (`src/lib/ai/basics.ts`: one `generateText` call with an injected model, five settings, a two-field
 usage, and failures normalised to `CallFailedError`), the manual `mise run hello` script
 (`scripts/hello.ts`, which needs a local Ollama by default), and mock-model acceptance tests.
 
-Stage 3 ([spec 003](specs/003-streaming-ui/spec.md), streaming UI) is complete. Its PR (#11) was merged
-into `main` on 2026-11-29 (merge commit `f521840`), and its reflection is in
-[specs/003-streaming-ui/pdca/act.md](specs/003-streaming-ui/pdca/act.md). It adds a
+Stage 3 (streaming UI) is complete. Its PR (#11) was merged
+into `main` on 2026-11-29 (merge commit `f521840`). It adds a
 chat screen that shows the reply while it is generated. `POST /api/chat` (`src/app/api/chat/route.ts`)
 hands the request and the model (the Ollama model in stage 3; stage 6 chooses it) to `handleChatRequest` (`src/lib/ai/chat.ts`), which checks the
 body with `parseChatRequest` (`src/lib/ai/chat-request.ts`: strict Zod, a fixed 400 code for a bad body)
@@ -38,9 +37,8 @@ Tailwind CSS v4 through `@tailwindcss/turbopack`. Stage 3 also adds the tasks `m
 `mise run e2e:all` (the CI `verify` job runs the latter), unit tests with mock models, and E2E tests that
 mock `/api/chat`.
 
-Stage 4 ([spec 004](specs/004-structured-output/spec.md), structured output) is complete. Its PR (#13) was merged
-into `main` on 2026-11-29 (merge commit `86ae5c9`), and its reflection is in
-[specs/004-structured-output/pdca/act.md](specs/004-structured-output/pdca/act.md). It adds `extractTask` and `TASK_SCHEMA`
+Stage 4 (structured output) is complete. Its PR (#13) was merged
+into `main` on 2026-11-29 (merge commit `86ae5c9`). It adds `extractTask` and `TASK_SCHEMA`
 (`src/lib/ai/extract-task.ts`: one `generateText` call with `Output.object({ schema })` that turns a
 sentence into a task with a title, a priority, and a due date or `null`; the caller passes the reference
 date). A reply that is not a task is reported as `ExtractFailedError` (reason `unparsable` or
@@ -52,9 +50,8 @@ schema reaches Ollama. Stage 4 also adds the manual `mise run extract` script (`
 which needs a local Ollama by default) and the scan test `tests/unit/forbidden-apis.test.ts`, which fails when
 `generateObject` or `streamObject` appears in `src/`, `scripts/`, or `tests/`.
 
-Stage 5 ([spec 005](specs/005-tools-and-approval/spec.md), tools and approval) is complete. Its PR (#17) was
-merged into `main` on 2026-12-04 (merge commit `70be09c`), and its reflection is in
-[specs/005-tools-and-approval/pdca/act.md](specs/005-tools-and-approval/pdca/act.md). It adds `createGuardedAgent` (`src/lib/ai/agent.ts`), the one place that builds an
+Stage 5 (tools and approval) is complete. Its PR (#17) was
+merged into `main` on 2026-12-04 (merge commit `70be09c`). It adds `createGuardedAgent` (`src/lib/ai/agent.ts`), the one place that builds an
 AI SDK agent. The caller gives only a model, a task store, and optional limits; the module fixes the system
 text, the three tools (`listTasks`, `addTask`, `deleteTask`), and the approval rule: `addTask` and `deleteTask`
 wait for a decision, and `listTasks` runs at once. No option, request, or tool input changes which tools need
@@ -78,9 +75,8 @@ appears outside `src/lib/ai/agent.ts`, or `eval(` or `new Function` appears anyw
 excepted). It does not read `docs/`, the specs, or the steering files; `check:model-ids` is a different scan, and
 it does read `docs/`.
 
-Stage 6 ([spec 006](specs/006-provider-abstraction/spec.md), provider abstraction) is complete. Its PR (#21) was
-merged into `main` on 2026-12-05 (merge commit `11bbf1e`), and its reflection is in
-[specs/006-provider-abstraction/pdca/act.md](specs/006-provider-abstraction/pdca/act.md). It adds
+Stage 6 (provider abstraction) is complete. Its PR (#21) was
+merged into `main` on 2026-12-05 (merge commit `11bbf1e`). It adds
 `src/lib/ai/model.ts`, the one place that chooses the provider and the model. `selectModel(read)` takes the
 values through a reader, validates them with one Zod schema, and builds the model object from allowlisted IDs
 only; `selectModelFromEnv()` is the thin entry that reads the process environment. The five variables are
@@ -106,9 +102,8 @@ that the shell and `.env.local` of a learner never reach the E2E server (Next.js
 set, even an empty one). The default is unchanged: with nothing set, every entry uses the local Ollama and needs
 no API key.
 
-Stage 7 ([spec 007](specs/007-testing-and-simple-evals/spec.md), testing and simple evals) is complete. Its PR
-(#23) was merged into `main` on 2026-12-06 (merge commit `35d2055`), and its reflection is in
-[specs/007-testing-and-simple-evals/pdca/act.md](specs/007-testing-and-simple-evals/pdca/act.md). It adds a
+Stage 7 (testing and simple evals) is complete. Its PR
+(#23) was merged into `main` on 2026-12-06 (merge commit `35d2055`). It adds a
 rule-based eval of `extractTask`. `src/lib/ai/eval-cases.ts` holds the committed eval set (`EVAL_CASES`) and
 `parseEvalSet`, which checks its shape and throws `EvalSetError` with case labels and field names only, never a
 sentence or a value. `src/lib/ai/eval-score.ts` (`scoreTask`) scores one task by three rules (`priority-match`,
@@ -128,9 +123,8 @@ test. The `stop()` of a started command signals the process group only, and `rea
 that cannot start (as under `sandbox-exec`) as unavailable, so the tests that need it skip with a reason instead of
 failing. The stage guide is [docs/stages/7-testing-and-simple-evals.md](docs/stages/7-testing-and-simple-evals.md).
 
-Stage 8 ([spec 008](specs/008-safety-and-next-steps/spec.md), safety and next steps) is implemented (no new
-third-party dependencies). It adds `src/lib/ai/limits.ts` as the single point of definition for all 10 numeric/frozen
-limit constants and the default chat bucket key (`CHAT_MAX_BODY_BYTES`, `CHAT_MAX_MESSAGES`,
+Stage 8 (safety and next steps) is complete. Its PR (#26) was merged into `main` on 2026-12-06 (merge commit
+`6b42a2c`), with no new third-party dependency. It adds `src/lib/ai/limits.ts` as the single point of definition for the 10 limit constants and the default chat bucket key (`CHAT_MAX_BODY_BYTES`, `CHAT_MAX_MESSAGES`,
 `CHAT_MAX_MESSAGE_CHARS`, `CHAT_MAX_TOTAL_CHARS`, `CHAT_RATE_LIMIT`, `CHAT_RATE_LIMIT_KEY`,
 `EXTRACT_MAX_TEXT_CHARS`, `AGENT_MAX_REQUEST_CHARS`, `DEFAULT_AGENT_LIMITS`, `AGENT_LIMIT_CEILINGS`,
 `MAX_APPROVAL_ROUNDS`), along with `LimitConfigError`, the injectable-clock in-memory fixed-window rate limiter
@@ -154,7 +148,7 @@ and offline link verification (`tests/unit/graduation-links.test.ts`). The comma
 | Topic | File |
 | --- | --- |
 | Non-negotiable principles (MUST / MUST NOT) | [.sdd/memory/constitution.md](.sdd/memory/constitution.md) |
-| Stages, milestones, decisions D1–D6 | [specs/000-development-plan/plan.md](specs/000-development-plan/plan.md) |
+| Design decisions (D1–D6 and each stage's ADRs), dependency policy, lessons | [docs/design/](docs/design/) |
 | Product, tech, and structure conventions | [.sdd/steering/](.sdd/steering/) |
 | Versions | `mise.toml`, `package.json`, `pnpm-lock.yaml` (version numbers in docs are dated reference values only) |
 
@@ -292,15 +286,22 @@ without a mock.
 
 ### Stage layout
 
-The stage number is the spec number. A stage is complete only when it has all four parts,
-and they reference each other:
+The stage number is the spec number. What stays on `main` for a stage:
 
 ```
-specs/<NNN>-<slug>/              spec, plan, tasks, traceability, pdca
 docs/stages/<n>-<slug>.md        read -> run -> modify -> pass the tests
+docs/design/                     the stage's decisions (ADR N-M), distilled
 src/...                          implementation
 tests/...                        acceptance tests, linked from the stage doc
 ```
+
+The SDD working files of a stage (`specs/<NNN>-<slug>/`: spec, plan, research, tasks, traceability, pdca;
+and `.sdd/reviews/`) live only on the stage's branch. Before the stage PR merges, distill them: add the
+stage's ADRs to `docs/design/decisions.md`, any version or supply-chain rule to
+`docs/design/dependency-policy.md`, any lasting lesson to `docs/design/lessons.md`, then delete the working
+files in the same PR. Learners must not need them. Code comments cite a decision as `ADR <stage>-<number>`
+and never cite requirement numbers, task numbers, or working-file paths. Stages 1–8 were built this way
+before the rule existed; their working files are in the history at `6b42a2c`.
 
 Stages 001–008 are implemented in order. Unplanned work uses 009 and later. One stage
 is one PR; a large stage can have a spec PR and an implementation PR. Node 27
@@ -361,11 +362,11 @@ verification notes go to `docs/node27/YYYY-MM-DD-<topic>.md`.
   fixes and in the weekly update; do not hard-code version numbers in tests or docs
   checks.
 - Raise `ai` and `@ai-sdk/react` in the same update: each `@ai-sdk/react` release depends on one exact
-  `ai` version, so raising only one leaves them mismatched (ADR-1 in
-  [specs/003-streaming-ui/research.md](specs/003-streaming-ui/research.md)). The pairing is the output of
+  `ai` version, so raising only one leaves them mismatched (ADR 3-1 in
+  [docs/design/decisions.md](docs/design/decisions.md)). The pairing is the output of
   `pnpm view @ai-sdk/react@<version> dependencies.ai`.
 - Base claims about library APIs, versions, and model IDs on official docs plus an actual
-  install and run, and record the evidence in the stage's `research.md`. AI SDK 7,
+  install and run, and record the evidence in the stage's working notes (see "Stage layout"). AI SDK 7,
   TypeScript 7.1 beta, and Next.js canary often differ from what older write-ups say.
 - Next.js ships its docs for the installed version in `node_modules/next/dist/docs/`. Read
   the relevant guide there before writing Next.js code, and heed its deprecation notices:
@@ -384,11 +385,10 @@ verification notes go to `docs/node27/YYYY-MM-DD-<topic>.md`.
   a failing reproduction test. When a test fails unexpectedly, find the root cause instead
   of skipping, retrying, or loosening the assertion.
 - After each implementation phase, a reviewer from a different model family does one
-  adversarial review. Store one file per round in `.sdd/reviews/` and never overwrite past
-  rounds. A review file holds the reviewer's final message and the adjudication, not the
-  whole transcript (save Codex output with `codex exec -o`);
-  `tests/unit/review-size.test.ts` fails a review file over 400 lines, except the full
-  transcripts saved before the limit, which it lists by name.
+  adversarial review. Store one file per round in `.sdd/reviews/` on the stage branch and never
+  overwrite past rounds. A review file holds the reviewer's final message and the adjudication, not
+  the whole transcript (save Codex output with `codex exec -o`). The reviews are working files:
+  they are deleted with the rest before the stage PR merges.
 - After a stage PR is merged, the `/sdd-reflect` PR also updates "Current state" in this
   file and the steering (`.sdd/steering/structure.md`) to the merged state, with the PR
   number and merge commit. No separate docs PR follows the merge.

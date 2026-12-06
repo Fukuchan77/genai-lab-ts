@@ -1,8 +1,8 @@
-# Git hooks (spec 001, requirement 7). Each job runs the same check as the matching mise task, so the
+# Git hooks. Each job runs the same check as the matching mise task, so the
 # hook and `mise run verify` / `mise run security` cannot drift apart. The hooks need mise active in
 # the shell: without it the tools are missing and the hook fails instead of silently passing.
 
-# A hook that cannot find lefthook must fail, not pass with a message (7.7, research.md I-4).
+# A hook that cannot find lefthook must fail, not pass with a message.
 assert_lefthook_installed: true
 
 # Fast checks on what is about to be committed. They run at the same time.
@@ -10,7 +10,7 @@ pre-commit:
   parallel: true
   jobs:
     # Staged changes only. --redact keeps a found value out of the output. --ignore-gitleaks-allow makes
-    # an inline `gitleaks:allow` comment useless, so a secret cannot be waved through (8.5).
+    # an inline `gitleaks:allow` comment useless, so a secret cannot be waved through.
     - name: secrets
       run: gitleaks git --pre-commit --staged --redact --ignore-gitleaks-allow --verbose
     # Lint and format of the staged files only. The two flags keep Biome from failing on a commit that

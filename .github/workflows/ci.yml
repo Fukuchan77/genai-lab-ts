@@ -1,8 +1,8 @@
-# CI for spec 001 (requirement 10). Both jobs run the same mise tasks as the local gate and the hooks,
+# CI. Both jobs run the same mise tasks as the local gate and the hooks,
 # so a commit made with --no-verify is still checked here.
 #
 # Every action is pinned to a commit SHA, with its tag in a comment. The chosen tags were published at
-# least 24 hours before they were adopted; see specs/001-dev-environment-and-gates/research.md R-1.
+# least 24 hours before they were adopted; see docs/design/dependency-policy.md.
 name: ci
 
 on:
@@ -39,7 +39,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: mise run verify
       - run: mise run security
-      # Every E2E spec, including the ones that are not @smoke (spec 003, 8.5, ADR-8). It reuses the
+      # Every E2E spec, including the ones that are not @smoke (ADR 3-8). It reuses the
       # browser installed above and runs before the check below, so a file it writes is still caught.
       - run: mise run e2e:all
       # verify must not change tracked files (for example a tsconfig.json rewritten by next).

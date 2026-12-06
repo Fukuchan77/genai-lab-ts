@@ -108,7 +108,7 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   - 起動時の検証: `src/instrumentation.ts` の `register` が、Node.js の実行環境（`NEXT_RUNTIME` が `nodejs`）のときだけ
     `model-startup.ts` の `checkModelEnvAtStartup()` を動的に import して呼ぶ。`ModelConfigError` は固定の文を標準エラーに出して終了コード 1、
     ほかのエラーは投げ直し、成功では何も出さない。`process.exit` を持つモジュールを `instrumentation.ts` に直接書かないのは、Turbopack が
-    Edge Runtime の警告を毎回出すため（段 6 の research I-5）。ルートは要求ごとに `selectModelFromEnv()` を呼び、結果を覚えない
+    Edge Runtime の警告を毎回出すため（ADR 6-4）。ルートは要求ごとに `selectModelFromEnv()` を呼び、結果を覚えない
     （ADR-5）。設定を変えたら Web サーバーもスクリプトも再起動する（`.env.example` の案内と同じ）。
   - スクリプトは `scripts/model-choice.ts` の `chooseModel` でモデルを得て、呼ぶ前にプロバイダとモデル ID を表示する（どちらも allowlist の
     値）。不正な設定は固定の文を標準エラーに出し、モデルを呼ばずに終了コード 1 で終わる。失敗の後の案内（`connectionHelp`）は、
@@ -216,9 +216,9 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
     `tests/unit/helpers/sandbox.ts` の `runScriptTask`（任意の子は `runGuardedNode`）で起動する。これが
     `tests/unit/helpers/child-network-guard.mjs` を子に先読みさせ、子が接続を試みるとテストを失敗させる。
   - 分岐カバレッジ（段 7）: `mise run test` だけが `src/lib` の分岐カバレッジを測り、しきい値を下回ると失敗する。
-    しきい値は `vitest.config.ts` の `coverage.thresholds.branches` だけに置く（根拠は spec 007 の research I-2）。
+    しきい値は `vitest.config.ts` の `coverage.thresholds.branches` だけに置く（根拠は ADR 7-1）。
   - E2E の時間上限（段 7）: `mise run e2e`（`@smoke`）は全体の時間に上限を持つ。上限は `mise.toml` の `e2e` の
-    `--global-timeout` だけに置く（根拠は spec 007 の research I-7）。`e2e:all` には掛けない。
+    `--global-timeout` だけに置く（根拠は ADR 7-4）。`e2e:all` には掛けない。
   - 観測できない環境（段 7）: OS の状態を読む補助（`readProcessState`）は、道具を起動できないとき空の値でなく
     `{ available: false }` を返し、テストは片付けてから理由つきで skip する。子プロセスのテストは準備の合図を待ち、止めた後は期限つきで確かめる。
   - 解説の例（段 7）: `docs/stages/` の優先度の例は `TASK_PRIORITIES` の値だけにする（`docs-structure.test.ts` が検査する）。
@@ -250,6 +250,6 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 - 段 8 以降、`/api/chat` は rate limit → body size → strict schema の順でモデル呼び出し前に拒否し、
   件数・文字数・バイト数・レート・反復回数に明示的な上限を持つ（400 / 413 / 429）。
 - ライブラリの API・版・モデル ID に関する主張は、公式ドキュメントと実インストール・実行で確かめて
-  `research.md` の Evidence に残す。記憶や ZIP ガイドの記述を根拠にしない。
+  段のブランチの `research.md` の Evidence に残す（マージ前に要点を `docs/design/` へ移す）。記憶や ZIP ガイドの記述を根拠にしない。
 - 分岐カバレッジのしきい値と E2E の時間上限は、`vitest.config.ts` の `coverage.thresholds.branches` と
   `mise.toml` の `e2e` の `--global-timeout` に置く（憲章 1.2.0）。値はこのファイルに書かない。

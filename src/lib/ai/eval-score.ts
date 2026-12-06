@@ -1,5 +1,5 @@
 // Stage 7: rule-based scoring. A pure function that judges one task against one eval case by three rules
-// (spec 007, requirement 1, plan C2, research ADR-7). The same input always gives the same result, and the
+// (ADR 7-7). The same input always gives the same result, and the
 // input is not changed.
 // Only erasable syntax: Node runs this file through its type stripping, and tsconfig.json
 // (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.

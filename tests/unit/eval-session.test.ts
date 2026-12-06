@@ -16,13 +16,13 @@ import { MODEL_ALLOWLIST } from "@/lib/ai/model-allowlist";
 import { type EvalSessionDeps, runEvalSession } from "../../scripts/eval-session.ts";
 
 /**
- * Behavior of `scripts/eval-session.ts` (spec 007, 4.1 to 4.6, 9.4, 9.5, plan C4). The session takes the model
+ * Behavior of `scripts/eval-session.ts`. The session takes the model
  * choice, the evaluation and the two output lines as arguments, so a fake of each is enough: no model call, no
  * Ollama, no cloud provider, no network. The model object of a choice is a `MockLanguageModelV4` that is never
  * called. Model IDs come from MODEL_ALLOWLIST, never typed here. The expected lines are written out from plan
  * C4 and the stage 6 guidance, not computed from the implementation.
  *
- * Threat scope (spec 007, "Prerequisites"): the leak checks stop an ordinary change from printing the message,
+ * Threat scope: the leak checks stop an ordinary change from printing the message,
  * the cause or the value of an error. They do not try to stop a rewrite written to evade them.
  */
 

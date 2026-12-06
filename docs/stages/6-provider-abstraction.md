@@ -2,8 +2,7 @@
 
 この段では、モデルを得る場所を 1 つにまとめる `src/lib/ai/model.ts` を読み、環境変数だけでプロバイダとモデルを切り替え、
 わざと不正な値を書いて起動時の拒否を確かめる。学ぶのは、`AI_PROVIDER` による 4 つのプロバイダ（OpenAI、Anthropic、Google、
-Ollama）の切り替え、モデル allowlist、環境変数を Zod で 1 回だけ検証すること、API キーをサーバー側だけで読むこと。仕様は
-[specs/006-provider-abstraction/spec.md](../../specs/006-provider-abstraction/spec.md)。
+Ollama）の切り替え、モデル allowlist、環境変数を Zod で 1 回だけ検証すること、API キーをサーバー側だけで読むこと。設計の背景（読まなくてもよい）は[設計判断の段 6](../design/decisions.md#段-6-プロバイダ抽象化)にある。
 
 段 6 の合格条件は、モックと偽のキーで次の 2 つを検証できること。ネットワークも本物の API キーも Ollama も要らない。
 
@@ -112,7 +111,7 @@ OpenAI と Anthropic のパッケージは、`baseURL` を渡さないと、環�
 リクエストを送る。学習者の環境にその変数があると、キーの送り先が公式の URL から変わってしまう。そこで `model.ts` は、3 つのクラウドの
 プロバイダの `create*` に `{ apiKey, baseURL }` を渡し、`baseURL` には `PROVIDER_BASE_URLS` の公式の URL を明示する。明示した値が
 あると、パッケージは環境変数を読まない。パッケージの既定のインスタンス（`openai(...)` のような書き方）は、キーを読む場所が
-`model.ts` の外（パッケージ）になるので、使わない（[research.md の ADR-1 と I-3](../../specs/006-provider-abstraction/research.md)）。
+`model.ts` の外（パッケージ）になるので、使わない（[設計判断 6-1](../design/decisions.md#段-6-プロバイダ抽象化)）。
 
 Ollama の接続先は、段 3 から変わらず `ollama.ts` の固定値である。環境変数から読まない（段 3 の 7.3）。
 
@@ -305,4 +304,4 @@ mise run verify               # lint、型、モデル ID、秘密値、単体�
 - プロバイダのフォールバック（1 つが失敗したら別のプロバイダへ）、コストの比較、プロバイダ固有の設定（推論の強さ、キャッシュなど）:
   AI SDK の同梱の文書（`node_modules/ai/docs/`）と、卒業先の
   [from-genai-to-agentic-ai](https://github.com/Fukuchan77/from-genai-to-agentic-ai) の該当モジュールを見る。
-- 入力の上限とレート制限: 段 8。[全体計画の学習ロードマップ](../../specs/000-development-plan/plan.md)の §5 の表を見る。
+- 入力の上限とレート制限: 段 8。[README の全 8 段のロードマップ](../../README.md#全-8-段のロードマップ)の表を見る。

@@ -2,7 +2,7 @@ import { test as base, expect } from "@playwright/test";
 
 /**
  * E2E tests import `test` and `expect` from this file, never from @playwright/test directly
- * (enforced by Biome's noRestrictedImports; spec 001, 3.11, ADR-5).
+ * (enforced by Biome's noRestrictedImports, ADR 1-5).
  *
  * The auto fixture `networkGuard` routes every request of the browser context. A request to any
  * origin other than `baseURL` is aborted and recorded, and the test fails in teardown. A test that
@@ -10,7 +10,7 @@ import { test as base, expect } from "@playwright/test";
  * never reaches the guard. Without a `baseURL` there is no allowed origin and everything is blocked.
  * `data:` and `blob:` URLs are not network requests and are left alone.
  *
- * The app's own `/api/chat` is guarded the same way (spec 003, 7.7, 8.3, 8.8; plan ADR-11): a request
+ * The app's own `/api/chat` is guarded the same way (ADR 3-11): a request
  * to the allowed origin whose path starts with `/api/chat` and that reaches this route was not
  * answered by a `page.route` mock, so it would hit the real chat route and a real model. It is
  * aborted and recorded like an external request, and the test fails in teardown. Other paths of the

@@ -4,16 +4,16 @@ import { describe, expect, it } from "vitest";
 import { TASK_PRIORITIES } from "@/lib/ai/extract-task";
 
 /**
- * Structure of the written documents (spec 001, C12 "docs-structure"). Only structure is checked:
+ * Structure of the written documents (C12 "docs-structure"). Only structure is checked:
  * headings and file names, never the prose or any version number.
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 
-/** The five headings every Node 27 verification record carries, in this order (11.5). */
+/** The five headings every Node 27 verification record carries, in this order. */
 const NODE27_HEADINGS = ["結論", "検証した版", "通したゲート", "未解決事項", "再現手順"] as const;
 
-/** The four sections every stage guide carries, in this order: read, run, modify, pass the tests (13.1). */
+/** The four sections every stage guide carries, in this order: read, run, modify, pass the tests. */
 const STAGE_HEADINGS = ["読む", "動かす", "改造する", "テストで合格を確かめる"] as const;
 
 /** `<n>-<slug>.md` */
@@ -25,7 +25,7 @@ const STAGE_FILE_NAME = /^\d+-[a-z0-9][a-z0-9-]*\.md$/;
  */
 const TEST_PATH = /\btests\/[\w./-]*\w/g;
 
-/** Commands the README must show: mise activation, one-step setup, and the Node 27 worktree (13.3, 11.7). */
+/** Commands the README must show: mise activation, one-step setup, and the Node 27 worktree. */
 const README_COMMANDS = ["mise activate", "mise run setup", "git worktree add"] as const;
 
 /** `YYYY-MM-DD-<topic>.md` */

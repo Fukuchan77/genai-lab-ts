@@ -1,7 +1,7 @@
 // Stage 2: one LLM call, with the settings that shape it and the failures that can happen.
 // Only erasable syntax: scripts/hello.ts runs this file through Node's type stripping, and
 // tsconfig.json (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
-// The only imports are `server-only` and `ai` (spec 002, 1.1, 1.9).
+// The only imports are `server-only` and `ai`.
 import "server-only";
 import { APICallError, generateText, type LanguageModel, RetryError } from "ai";
 

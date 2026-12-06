@@ -1,6 +1,6 @@
 // Stage 7: the eval run. Every case of the eval set goes through `extractTask` with the model that the caller
-// passes, one case at a time and in the order of the set, and each task is scored by rules (spec 007,
-// requirement 3, plan C3, research ADR-10). The clock is never read: each case brings its own reference date.
+// passes, one case at a time and in the order of the set, and each task is scored by rules (ADR 7-10).
+// The clock is never read: each case brings its own reference date.
 // Only erasable syntax: Node runs this file through its type stripping, and tsconfig.json
 // (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
 import "server-only";

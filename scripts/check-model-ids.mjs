@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-// check:model-ids — finds model IDs written anywhere except src/lib/ai/model-allowlist.ts
-// (spec 001, C8, requirements 6.1 to 6.7).
+// check:model-ids — finds model IDs written anywhere except src/lib/ai/model-allowlist.ts.
 //
 // Usage: node scripts/check-model-ids.mjs [--root <dir>]
 // Exit codes: 0 no findings, 1 at least one finding, 2 usage error or environment failure.
 //
 // Candidates are the files git lists (tracked, plus untracked that are not ignored), so a local
-// .env.local that git ignores is never read (ADR-6). Two kinds of match are reported:
+// .env.local that git ignores is never read (ADR 1-6). Two kinds of match are reported:
 //   allowlist  an ID registered in the allowlist
 //   pattern:<provider>  a string that follows a provider's naming scheme but is not registered
 //

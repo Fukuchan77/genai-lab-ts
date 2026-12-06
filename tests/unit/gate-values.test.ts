@@ -5,7 +5,7 @@ import vitestConfig from "../../vitest.config";
 import { taskArgv } from "./helpers/sandbox";
 
 /**
- * Spec 007, 6.3, 7.2, 8.3 (plan C9): the coverage threshold and the time limit each have exactly one place.
+ * Spec 007, 6.3, 7.2, 8.3: the coverage threshold and the time limit each have exactly one place.
  * The tests count places and never copy a number, so that raising a value in its one place needs no change here.
  *   - threshold: `test.coverage.thresholds` in `vitest.config.ts`; the `test` task only turns coverage on.
  *   - time limit: the `--global-timeout` argument of the `e2e` task; `e2e:all` and `playwright.config.ts` have none.

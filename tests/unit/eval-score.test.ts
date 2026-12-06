@@ -5,9 +5,9 @@ import { RULE_NAMES, type RuleName, type ScoredCase, scoreTask } from "@/lib/ai/
 import type { Task } from "@/lib/ai/extract-task";
 
 /**
- * Acceptance tests of the scoring rules (spec 007, requirement 1, plan C2, research ADR-7): each rule with an
+ * Acceptance tests of the scoring rules (ADR 7-7): each rule with an
  * input that passes and one that fails, the verdict of the case, and what the result may not hold. No model
- * is involved. Every `describe` has a 1000 ms timeout per test (requirement 8.3).
+ * is involved. Every `describe` has a 1000 ms timeout per test.
  */
 
 const PER_TEST_TIMEOUT = { timeout: 1000 } as const;
@@ -153,7 +153,7 @@ describe("scoreTask: the title rule (1.5, 1.6)", PER_TEST_TIMEOUT, () => {
     expect(titleRule("send the quote to the client", ["Quote", "CLIENT"])).toEqual(PASSED);
   });
 
-  // Models change the form of a word, so a word counts inside a longer one (ADR-7).
+  // Models change the form of a word, so a word counts inside a longer one (ADR 7-7).
   it("finds a word inside a longer word", () => {
     expect(titleRule("Send the quotes to the clients", ["quote", "client"])).toEqual(PASSED);
   });

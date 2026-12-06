@@ -14,11 +14,11 @@ import {
 /**
  * A commit that contains a secret is refused by the pre-commit `secrets` job (spec 001, requirements 8.1
  * to 8.8, the stage 1 acceptance condition). The arguments come from `lefthook.yml` through
- * `lefthook dump`, so a changed job is tested as changed (8.3).
+ * `lefthook dump`, so a changed job is tested as changed.
  *
  * The fake key is built at run time from random bytes, and its recognisable prefix is joined from two
- * parts, so no file in the repository contains a value that gitleaks detects (8.4). No output check
- * prints the key: comparisons are booleans, and failure messages carry only its length (8.6).
+ * parts, so no file in the repository contains a value that gitleaks detects. No output check
+ * prints the key: comparisons are booleans, and failure messages carry only its length.
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
@@ -88,7 +88,7 @@ function leaks(output: string, key: string): boolean {
   return output.includes(key);
 }
 
-// Real gitleaks, lefthook and git run in child processes (spec 001, C6).
+// Real gitleaks, lefthook and git run in child processes.
 describe("secret commit refusal", { timeout: 120_000 }, () => {
   it("defines the secrets job as a plain gitleaks command without shell syntax (8.3)", () => {
     const argv = secretsArgv();
@@ -173,7 +173,7 @@ describe("secret commit refusal", { timeout: 120_000 }, () => {
     });
   });
 
-  // `check:secrets` is the scan of the commit history that `verify` runs (3.1, 3.12). It uses the same
+  // `check:secrets` is the scan of the commit history that `verify` runs. It uses the same
   // fake key, but commits it first, because it reads history and not the index.
   describe("check:secrets over the commit history (3.12)", () => {
     function commitWithoutHook(dir: string, message: string) {

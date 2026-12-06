@@ -1,5 +1,5 @@
 # mise.toml — 既定レーン（Node 26 LTS）。検査の定義はこのファイルの [tasks] に 1 か所だけ置く。
-# 版は exact pin。採用時点（公開から 24 時間以上）の根拠は specs/001-dev-environment-and-gates/research.md R-1。
+# 版は exact pin。採用時点（公開から 24 時間以上）の方針は docs/design/dependency-policy.md。
 # Node 27 alpha の検証レーンは mise.node27.toml（MISE_ENV=node27）で node だけを上書きする。
 
 [tools]
@@ -36,7 +36,7 @@ run = "pnpm exec vitest run --coverage"
 
 [tasks.e2e]
 description = "E2E smoke tests (Playwright, @smoke only). Fails when none runs, or when the whole run outlasts the time limit."
-# The limit is for the whole run, the start of the web server included (spec 007, 7.1, research I-7, ADR-4). A run took
+# The limit is for the whole run, the start of the web server included (ADR 7-4). A run took
 # 3.2 to 4.5 seconds locally and 4.6 to 5.6 seconds in CI, so the limit is about ten times the largest. The one place
 # for the value is this line; `e2e:all` has no limit.
 run = "pnpm exec playwright test --grep @smoke --global-timeout=60000"
@@ -44,12 +44,12 @@ run = "pnpm exec playwright test --grep @smoke --global-timeout=60000"
 [tasks."e2e:all"]
 description = "All E2E specs, @smoke included (Playwright). Runs in the CI verify job; not part of verify or the pre-push hook."
 # Not tagged: it runs every spec under tests/e2e/. `verify` and the pre-push hook keep running only the
-# @smoke specs (`e2e`), so the local gate stays small. CI runs this after `security` (spec 003, 8.5, ADR-8).
+# @smoke specs (`e2e`), so the local gate stays small. CI runs this after `security` (ADR 3-8).
 run = "pnpm exec playwright test"
 
 [tasks.dev]
 description = "Start the development server (http://localhost:3000). The chat route calls the model chosen by AI_PROVIDER / AI_MODEL (a local Ollama by default); the server ends at start when the settings are invalid; not part of verify."
-# Manual only: verify, security, the git hooks and CI never run it (spec 003, 7.6, 7.7, ADR-10).
+# Manual only: verify, security, the git hooks and CI never run it (ADR 3-10).
 run = "pnpm exec next dev"
 
 [tasks."security:osv"]
@@ -82,28 +82,28 @@ run = [
 
 [tasks.hello]
 description = "Call the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default) once and print the reply and token usage (not part of verify)"
-# Manual only: verify, security, the git hooks and CI never run it (spec 002, 5.9). The react-server
-# condition lets `server-only` load outside Next.js (research.md I-9). `--env-file-if-exists` reads `.env.local`
-# and keeps a value that the shell already sets (spec 006, 4.4, ADR-7); Node prints one line when the file is missing.
+# Manual only: verify, security, the git hooks and CI never run it. The react-server
+# condition lets `server-only` load outside Next.js. `--env-file-if-exists` reads `.env.local`
+# and keeps a value that the shell already sets (ADR 6-7); Node prints one line when the file is missing.
 run = "node --env-file-if-exists=.env.local --conditions=react-server scripts/hello.ts"
 
 [tasks.extract]
 description = "Extract one task from a fixed sentence with the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default) and print it (not part of verify)"
-# Manual only: verify, security, the git hooks and CI never run it (spec 004, 6.9). The react-server
-# condition lets `server-only` load outside Next.js, and `.env.local` is read as for `hello` (spec 006, 4.4, ADR-7).
+# Manual only: verify, security, the git hooks and CI never run it. The react-server
+# condition lets `server-only` load outside Next.js, and `.env.local` is read as for `hello` (ADR 6-7).
 run = "node --env-file-if-exists=.env.local --conditions=react-server scripts/extract-task.ts"
 
 [tasks.agent]
 description = "Let the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default) work on an in-memory task list, asking y/n before each write (not part of verify)"
-# Manual only: verify, security, the git hooks and CI never run it (spec 005, 9.10). The react-server
+# Manual only: verify, security, the git hooks and CI never run it. The react-server
 # condition lets `server-only` load outside Next.js, and `.env.local` is read as for `hello` and `extract`
-# (spec 006, 4.4, ADR-7).
+# (ADR 6-7).
 run = "node --env-file-if-exists=.env.local --conditions=react-server scripts/task-agent.ts"
 
 [tasks.eval]
 description = "Score the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default) on the committed eval set and print the pass rate (not part of verify)"
-# Manual only: verify, security, the git hooks and CI never run it (spec 007, 4.7). The react-server condition
-# lets `server-only` load outside Next.js, and `.env.local` is read as for `hello` (spec 006, 4.4, ADR-7).
+# Manual only: verify, security, the git hooks and CI never run it. The react-server condition
+# lets `server-only` load outside Next.js, and `.env.local` is read as for `hello` (ADR 6-7).
 run = "node --env-file-if-exists=.env.local --conditions=react-server scripts/eval.ts"
 
 [tasks.runtime]

@@ -12,7 +12,7 @@ import { handleChatRequest } from "@/lib/ai/chat";
 import { CHAT_RATE_LIMIT, createRateLimiter } from "@/lib/ai/limits";
 
 /**
- * Round trips between the real AI SDK client and `handleChatRequest` (spec 003, 2.1, 3.4, 5.2, 5.4, ADR-12).
+ * Round trips between the real AI SDK client and `handleChatRequest` (ADR 3-12).
  *
  * `AbstractChat` is the class that `useChat` is built on, and `DefaultChatTransport` is the transport
  * `useChat` uses. Both are the SDK's own; only the `ChatState` (where the messages live) is written here,

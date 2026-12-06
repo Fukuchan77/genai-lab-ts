@@ -6,9 +6,9 @@ import { EVAL_CASES, type EvalCase, EvalSetError, parseEvalSet } from "@/lib/ai/
 import { EvalCallFailedError, type EvalReport, runEval } from "@/lib/ai/eval-run";
 
 /**
- * Acceptance tests of `runEval` (spec 007, requirement 3). Only `MockLanguageModelV4` is used: no real model
+ * Acceptance tests of `runEval`. Only `MockLanguageModelV4` is used: no real model
  * and no network. The mock finds the case from the user message of the request, so no test depends on the
- * order of the calls (research ADR-6). A failed call is not retryable, so no real time passes.
+ * order of the calls (ADR 7-6). A failed call is not retryable, so no real time passes.
  */
 
 type GenerateResult = Awaited<ReturnType<MockLanguageModelV4["doGenerate"]>>;

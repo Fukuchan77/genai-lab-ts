@@ -11,7 +11,7 @@ const FIXTURE_CONFIG = "tests/fixtures/gate/vitest.fixture.config.ts";
 
 /**
  * Runs one fixture file in a nested Vitest. The positional filter selects a single file, so the
- * output can be checked for "exactly one file ran" (spec 001, 2.2).
+ * output can be checked for "exactly one file ran".
  */
 function runNestedVitest(fixtureFile: string) {
   return runCommand(
@@ -29,7 +29,7 @@ function runNestedVitest(fixtureFile: string) {
   );
 }
 
-// Nested runs start real Vitest processes, which are slow on a cold cache (spec 001, C6).
+// Nested runs start real Vitest processes, which are slow on a cold cache.
 describe("unit network guard", { timeout: 120_000 }, () => {
   it("(a) fails a test that reaches the network without a mock", () => {
     const result = runNestedVitest("tests/fixtures/gate/unmocked-network.fixture.ts");

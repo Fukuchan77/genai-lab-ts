@@ -9,7 +9,7 @@ import {
 } from "./helpers/repo-scan.ts";
 
 /**
- * Scan for the two forbidden structured-output APIs (spec 004, requirement 5, plan C5, ADR-8). Structured
+ * Scan for the two forbidden structured-output APIs (ADR 4-8). Structured
  * output goes through `Output.object`, so a file under `src/`, `scripts/` or `tests/` that names the two
  * old entry points fails `mise run verify`, whether the name sits in code or in a comment.
  *
@@ -50,7 +50,7 @@ function findForbiddenApis(
   );
 }
 
-// The fixture is the control: the same scan, pointed at it, must find what it holds (5.3). Its lines are
+// The fixture is the control: the same scan, pointed at it, must find what it holds. Its lines are
 // fixed here from the fixture text, not read back from the scan. Lines 5 and 6 are code; lines 7, 8, 10 and
 // 12 put a name in a line comment, a trailing comment, a doc comment and an inline block comment, so a scan
 // that skipped comments would fail here (spec 004 前提: a name in a comment also fails the scan). Lines 13 and
@@ -100,7 +100,7 @@ describe("the repository code names no forbidden API (5.1, 5.2)", { timeout: 100
 });
 
 describe("the scan reaches the code it is about (5.1)", { timeout: 1000 }, () => {
-  // Without this, a mistyped exclusion would make the empty list above prove nothing (plan C5).
+  // Without this, a mistyped exclusion would make the empty list above prove nothing.
   it("reads a known file in each of src, scripts and tests, and skips only itself and the fixtures", () => {
     const all = listFiles(REPO_ROOT, SCANNED_DIRECTORIES);
     const scanned = scannedFiles(REPO_ROOT, SCANNED_DIRECTORIES, EXCLUDED_PATHS, EXCLUDED_PREFIXES);

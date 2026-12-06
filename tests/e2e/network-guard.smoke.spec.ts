@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures";
 
 // The guard normally fails a test in teardown when it reaches an external origin. This smoke test
 // switches that teardown failure off so it can assert on the guard's own record instead. `test.fail()`
-// is not used: it passes on any failure, including an unrelated `page.goto` error (spec 001, 3.11).
+// is not used: it passes on any failure, including an unrelated `page.goto` error.
 test.use({ failOnBlockedRequest: false });
 
 test("the external-origin guard blocks and records an unmocked request @smoke", async ({

@@ -1,10 +1,10 @@
 import { expect, type Page, test } from "./fixtures";
 import { installStreamingChat } from "./helpers/chat-mock";
 
-// The one @smoke test of stage 3 (spec 003, 8.4). It proves two things against a mock that holds the
+// The one @smoke test of stage 3. It proves two things against a mock that holds the
 // reply open and stays willing to send more text:
-//   (1) text shows on screen before the reply is complete (3.2), and
-//   (2) after Stop, the screen's text does not grow, although the mock still delivers a piece (4.2).
+//   (1) text shows on screen before the reply is complete, and
+//   (2) after Stop, the screen's text does not grow, although the mock still delivers a piece.
 // No fixed waits: every step waits on the mock's state or on the screen's state.
 
 const TEXT_ID = "text-1";
@@ -29,7 +29,7 @@ test("streams the reply piece by piece and adds no text after Stop @smoke", asyn
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("Hello");
   await page.getByRole("button", { name: "Send", exact: true }).click();
 
-  // The page's request reached this test's mock, not the real route (ADR-11).
+  // The page's request reached this test's mock, not the real route (ADR 3-11).
   const request = await chat.waitForRequest();
   expect(request.body).toMatchObject({
     trigger: "submit-message",
@@ -41,7 +41,7 @@ test("streams the reply piece by piece and adds no text after Stop @smoke", asyn
   // `toHaveText` with a string matches the whole text of the element, not a part of it.
   const assistantText = assistantMessage.locator("p");
 
-  // Piece 1. No part that completes the reply has been sent, so any text on screen is partial (3.2).
+  // Piece 1. No part that completes the reply has been sent, so any text on screen is partial.
   await chat.push({ type: "start" });
   await chat.push({ type: "text-start", id: TEXT_ID });
   await chat.push({ type: "text-delta", id: TEXT_ID, delta: PIECE_1 });
@@ -63,7 +63,7 @@ test("streams the reply piece by piece and adds no text after Stop @smoke", asyn
   await chat.push({ type: "text-delta", id: TEXT_ID, delta: PIECE_3 });
   await afterRender(page);
 
-  // The text is exactly pieces 1 and 2 joined (4.2).
+  // The text is exactly pieces 1 and 2 joined.
   await expect(assistantText).toHaveText(PIECE_1 + PIECE_2);
   await expect(conversation).not.toContainText(PIECE_3);
 });

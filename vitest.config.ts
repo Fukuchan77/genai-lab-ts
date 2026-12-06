@@ -5,7 +5,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: "@", replacement: fileURLToPath(new URL("./src", import.meta.url)) },
-      // Exact match only: `server-only` must not capture other package names. Spec 002, ADR-8.
+      // Exact match only: `server-only` must not capture other package names. ADR 2-8.
       {
         find: /^server-only$/,
         replacement: fileURLToPath(
@@ -17,16 +17,16 @@ export default defineConfig({
   test: {
     include: ["tests/unit/**/*.test.ts"],
     environment: "node",
-    // Fails any test that reaches the network without a mock (spec 001, 3.10).
+    // Fails any test that reaches the network without a mock.
     setupFiles: ["tests/unit/setup/network-guard.ts"],
-    // Fails the run when no test was executed, e.g. only todo/skip (spec 001, 3.8).
+    // Fails the run when no test was executed, e.g. only todo/skip.
     reporters: ["default", "./tests/unit/setup/require-executed-tests.ts"],
-    // Same as the defaults, written out so that a changed default cannot weaken the gate (3.8).
+    // Same as the defaults, written out so that a changed default cannot weaken the gate.
     passWithNoTests: false,
     allowOnly: false,
-    // Branch coverage of src/lib (spec 007, 6.1 to 6.4). Only the `test` task turns it on (`--coverage`), so
-    // that a run of a single file is not measured (ADR-2). The threshold is defined here and nowhere else.
-    // Baseline: 93.36% of branches on 2026-12-05 at b1edd55, the same in three runs (spec 007, research I-2).
+    // Branch coverage of src/lib. Only the `test` task turns it on (`--coverage`), so
+    // that a run of a single file is not measured (ADR 7-2). The threshold is defined here and nowhere else.
+    // Baseline: 93.36% of branches on 2026-12-05 at b1edd55, the same in three runs.
     // The value does not change within one commit; the margin is there so that a small branch that a learner
     // adds to src/lib does not fail the gate at once.
     coverage: {

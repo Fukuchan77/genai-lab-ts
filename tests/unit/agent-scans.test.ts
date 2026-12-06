@@ -20,7 +20,7 @@ import {
  *
  * The patterns are written here and in `tests/fixtures/agent-scans/`, which is why this file and the fixtures
  * are outside the scan. Docs, specs, `AGENTS.md` and the steering files are outside the scanned directories,
- * so they may name the patterns. That `agent.ts` holds exactly one constructor call (8.5) is checked by
+ * so they may name the patterns. That `agent.ts` holds exactly one constructor call is checked by
  * `agent-contract.test.ts`, which uses the same helper, so that this scan depends on no later task.
  */
 
@@ -41,11 +41,11 @@ interface AgentScan {
   readonly label: string;
   /** Whole words only (`evaluate(` and `new ToolLoopAgentFactory` are not hits). The `g` flag finds every hit on a line. */
   readonly pattern: RegExp;
-  /** The one file that may hold the pattern, or `undefined` when no file may (8.1, 8.2). */
+  /** The one file that may hold the pattern, or `undefined` when no file may. */
   readonly exceptionPath: string | undefined;
-  /** The first line of the failure message; the helper adds one `path:line name` line per finding (8.3). */
+  /** The first line of the failure message; the helper adds one `path:line name` line per finding. */
   readonly title: string;
-  /** What the scan must find in the fixture, fixed here from the fixture text and not read back from the scan (8.4). */
+  /** What the scan must find in the fixture, fixed here from the fixture text and not read back from the scan. */
   readonly fixtureFindings: readonly Finding[];
 }
 
@@ -149,7 +149,7 @@ describe("the repository code holds none of the forbidden patterns (8.1, 8.2)", 
 });
 
 describe("the scans reach the code they are about (8.6)", { timeout: 2000 }, () => {
-  // Without this, a mistyped exclusion would make the empty lists above prove nothing (plan C4).
+  // Without this, a mistyped exclusion would make the empty lists above prove nothing.
   it.each(SCANS)(
     "reads a known file in each of src, scripts and tests, and skips only itself, the fixtures and its exception ($label)",
     (scan) => {
@@ -197,7 +197,7 @@ function withTree<T>(files: Readonly<Record<string, string>>, use: (root: string
 
 // The checks above run the helpers on the real repository, where the patterns have no capture group, no line
 // holds two matches, no hidden file exists and no path repeats an excluded prefix. A small tree built here has
-// them all, so a helper that drops one of these cases cannot pass unseen (spec 005, 8.3, 8.6).
+// them all, so a helper that drops one of these cases cannot pass unseen.
 describe("the scan helpers on a small tree (8.3, 8.6)", { timeout: 1000 }, () => {
   it("reports the first capture group as the name, and each match of a line on its own", () => {
     withTree({ "src/a.ts": ["foo=1", "none", "foo=2 foo=3", "bar bar"].join("\n") }, (root) => {

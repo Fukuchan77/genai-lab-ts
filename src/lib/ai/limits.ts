@@ -1,5 +1,5 @@
 // Stage 8: the single point of definition for all input limits, rate limits, and agent iteration
-// limits across the lab (spec 008, Req 1–3; constitution principle 7).
+// limits across the lab (constitution principle 7).
 // Only erasable syntax: Node-run scripts load this module through Node's type stripping, and
 // tsconfig.json (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
 // No model IDs, environment variables, network calls, or filesystem access belong here.

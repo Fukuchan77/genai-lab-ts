@@ -4,7 +4,7 @@
 //
 // This file only wires the pieces together: the request and the first tasks, the model, the store, the agent,
 // the terminal and the console. The approval loop and what it prints are in `agent-session.ts`, which the unit
-// tests cover with fakes (spec 005, 9.1 to 9.9, ADR-10).
+// tests cover with fakes (ADR 5-10).
 // Only erasable syntax and `import type`, because Node runs this file with its type stripping.
 import { createInterface } from "node:readline/promises";
 import { createGuardedAgent } from "../src/lib/ai/agent.ts";
@@ -37,7 +37,7 @@ if (selected === null) {
   const agent = createGuardedAgent({ model: selected.model, store });
 
   // Only a person at a terminal can answer. When standard input is not a terminal, runAgentSession denies every
-  // pending call without asking (9.4).
+  // pending call without asking.
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   try {
     process.exitCode = await runAgentSession({

@@ -5,12 +5,12 @@ import { MODEL_ALLOWLIST } from "@/lib/ai/model-allowlist";
 import { expectGateSuccess, resolveTool, runCommand } from "./helpers/sandbox";
 
 /**
- * Static checks of `scripts/task-agent.ts` and the `agent` task (spec 005, 9.2, 9.6, 9.8, 9.9, 9.10, 10.13).
- * The script is only read, as text, and never imported or run here: it needs a local Ollama (10.13). The
+ * Static checks of `scripts/task-agent.ts` and the `agent` task.
+ * The script is only read, as text, and never imported or run here: it needs a local Ollama. The
  * approval loop, the messages and the exit code are tested with fakes in `agent-session.test.ts`; this file
  * checks the wiring that `runAgentSession` does not see.
  *
- * Threat scope (spec 005, "Prerequisites"): the checks stop an ordinary change from reading an API key from the
+ * Threat scope: the checks stop an ordinary change from reading an API key from the
  * environment or writing the model and its address into the script. They do not try to stop a rewrite that is
  * written to evade them.
  */
@@ -188,9 +188,9 @@ describe("scripts/task-agent.ts, read as text only (9.2, 9.6, 9.8)", { timeout: 
       text.indexOf("chooseModel("),
       "chooseModel( comes before createGuardedAgent(",
     ).toBeLessThan(text.indexOf("createGuardedAgent("));
-    // The model and its connection come from model.ts only (spec 006, 4.3): nothing of ollama.ts is left.
+    // The model and its connection come from model.ts only: nothing of ollama.ts is left.
     expect(text, "no word of Ollama in the code").not.toMatch(/ollama/i);
-    // The port is left out on purpose: chat-contract.test.ts (7.2) already fails any file under tests/ that
+    // The port is left out on purpose: chat-contract.test.ts already fails any file under tests/ that
     // writes it, and this list must not repeat the literal there.
     for (const literal of ["localhost", "127.0.0.1", "createOpenAICompatible", ...ALLOWED_IDS]) {
       expect(text, `${literal} must not appear`).not.toContain(literal);
@@ -311,7 +311,7 @@ describe("scripts/agent-session.ts loads only limits.ts at run time (ADR-10; spe
   });
 });
 
-// Child processes run mise and git (spec 001 convention).
+// Child processes run mise and git.
 describe("the agent task and the script's wiring (9.9, 9.10)", { timeout: 120_000 }, () => {
   it("runs one command that reads .env.local, `node --env-file-if-exists=.env.local --conditions=react-server scripts/task-agent.ts` (9.9; spec 006, 4.4)", () => {
     const task = readMiseTasks().get("agent");

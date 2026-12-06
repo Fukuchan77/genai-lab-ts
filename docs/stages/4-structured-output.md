@@ -2,8 +2,7 @@
 
 この段では、自由な文から「タスク」（題名・優先度・期限）を取り出す関数 `extractTask` を読み、手元の Ollama で動かし、
 スキーマを書き換えて挙動を確かめる。学ぶのは `Output.object({ schema })`、スキーマが担う 2 つの役目、スキーマに合わない
-応答の扱い、そして `generateObject` / `streamObject` を使わない理由。仕様は
-[specs/004-structured-output/spec.md](../../specs/004-structured-output/spec.md)。
+応答の扱い、そして `generateObject` / `streamObject` を使わない理由。設計の背景（読まなくてもよい）は[設計判断の段 4](../design/decisions.md#段-4-構造化出力)にある。
 
 段 4 の合格条件は、モックモデルで次の 2 つを検証できること。ネットワークも API キーも Ollama も要らない。
 
@@ -78,7 +77,7 @@ generateText({ model, instructions: systemText(referenceDate), prompt: text,
 書かなかった方法にも理由がある。`z.string().trim().min(1)` は空白だけの文字列を拒否できるが、`"  a "` を `"a"` に変えて
 しまう。`regex(/\S/)` は値を変えずに検査だけする。独自の `refine` で実在する日付を調べる方法は、規則が JSON スキーマに
 出ないので、次の「2 つの役目」の片方にしか効かない。そこで、JSON スキーマに出る組み合わせだけを使っている
-（[research.md の I-5](../../specs/004-structured-output/research.md)）。
+（[設計判断 4-2](../design/decisions.md#段-4-構造化出力)）。
 
 型は `export type Task = z.infer<typeof TASK_SCHEMA>` で、スキーマから導く。規則と型が別々に書かれないので、ずれない。
 `TASK_FIELDS`（項目名の並び）だけは手で書くが、スキーマと同じ並びであることをテストが確かめる。
@@ -99,14 +98,14 @@ generateText({ model, instructions: systemText(referenceDate), prompt: text,
 
 Ollama では、1 に 1 つ条件が付く。`@ai-sdk/openai-compatible` は、既定ではスキーマを捨てて `response_format` に
 `json_object` だけを入れ、警告を出す。そこで `createOllamaModel` は `supportsStructuredOutputs: true` を渡し、
-`json_schema` としてスキーマを送らせる（[research.md の I-8](../../specs/004-structured-output/research.md)）。
+`json_schema` としてスキーマを送らせる（[設計判断 4-7](../design/decisions.md#段-4-構造化出力)）。
 この設定は `output` を使わない要求（段 3 のチャット）には影響しない。モデルが持つこの設定は、
 [tests/unit/extract-task-contract.test.ts](../../tests/unit/extract-task-contract.test.ts) が確かめる。Ollama がスキーマに
 従って生成を制約するかどうかは、この段のテストでは確かめない。2 の検証が最後の砦だからである。
 
 SDK は、スキーマに合わない応答を再試行しない。`maxRetries` が効くのは呼び出しの失敗（接続の失敗や 503 など）だけで、
 違反の応答 1 つに対する生成の要求は 1 回である。呼び出しが 1 度失敗してから違反の応答が来たときは、失敗した試行の数
-に 1 を足した回数になる（[research.md の ADR-6](../../specs/004-structured-output/research.md)）。
+に 1 を足した回数になる（[設計判断 4-6](../design/decisions.md#段-4-構造化出力)）。
 
 ### スキーマ違反の 2 つの理由
 
@@ -144,14 +143,14 @@ SDK は、スキーマに合わない応答を再試行しない。`maxRetries` 
 | `ExtractFailedError` | 応答がタスクでなかった | 呼んだ |
 
 `toExtractError` は、`NoObjectGeneratedError` を先に調べる。この例外は SDK の `RetryError` に包まれないので、先に段 2 の
-規則に渡すと、「再試行できない呼び出しの失敗」と取り違えてしまうからである（[research.md の ADR-3](../../specs/004-structured-output/research.md)）。
+規則に渡すと、「再試行できない呼び出しの失敗」と取り違えてしまうからである（[設計判断 4-3](../design/decisions.md#段-4-構造化出力)）。
 
 ### `ExtractFailedError` が生の応答を持たない理由
 
 SDK の `NoObjectGeneratedError` は、モデルの生の応答（`text`）を持つ。`TypeValidationError` は検証した値を、`ZodError` は
 余分なキーの名前を持つ。どれも外から来るデータで、送った自由文の一部が入りうる。これらを `cause` に持つと、エラーを受け取った
 側が画面やログに出せてしまう。そこで `ExtractFailedError` は `cause` を持たず、`reason` と `violations` だけを持ち、
-メッセージもこの 2 つだけで組み立てる（[research.md の ADR-4](../../specs/004-structured-output/research.md)）。
+メッセージもこの 2 つだけで組み立てる（[設計判断 4-4](../design/decisions.md#段-4-構造化出力)）。
 
 代わりに、エラーからは生の応答を見られない。調べたいときは、「改造する」の課題 3 のように、テストのモックで応答を
 作って確かめる。
@@ -169,8 +168,7 @@ SDK の `NoObjectGeneratedError` は、モデルの生の応答（`text`）を�
 ### 禁止 API を使わない理由
 
 憲章の原則 5 は、構造化出力に `Output.object` を使い、`generateObject` と `streamObject` を使わないことを求める。非推奨の
-API を使うと、卒業先と異なる書き方を教えることになるからである。ところが `ai` 7 は、この 2 つをまだ公開している
-（[research.md の I-9](../../specs/004-structured-output/research.md)）。型検査では防げないので、走査のテストが要る。
+API を使うと、卒業先と異なる書き方を教えることになるからである。ところが `ai` 7 は、この 2 つをまだ公開している。型検査では防げないので、走査のテストが要る。
 
 [tests/unit/forbidden-apis.test.ts](../../tests/unit/forbidden-apis.test.ts) は、`src`・`scripts`・`tests` のすべての
 ファイルを読み、2 つの名前を探す。コメントの中の名前も見つける。見つかると、`path:line name` の形で報告して失敗する。
@@ -204,24 +202,24 @@ inputTokens: 138
 outputTokens: 35
 ```
 
-これは手動の確認（[research.md の R-1](../../specs/004-structured-output/research.md)）で得た出力の例で、`model:` の行は
-allowlist のモデル ID である（`provider:` の行は、段 6 のあとの実行で加わる行で、R-1 の時点にはなかった）。期限がない文のときは、`dueDate: none` と表示される。モデルがトークン数を報告しなかった
+これは段 4 を作ったときの手動の確認（以下「手動の確認」）で得た出力の例で、`model:` の行は
+allowlist のモデル ID である（`provider:` の行は、段 6 のあとの実行で加わる行で、手動の確認の時点にはなかった）。期限がない文のときは、`dueDate: none` と表示される。モデルがトークン数を報告しなかった
 ときは、数ではなく `unknown` と表示される。
 
-この例には、読み取るべき点がある。R-1 を実行した 2026-11-29 は日曜日で、基準日はその日だった。「by Friday」を基準日から
+この例には、読み取るべき点がある。手動の確認をした 2026-11-29 は日曜日で、基準日はその日だった。「by Friday」を基準日から
 数えれば 2026-12-04 のはずだが、モデルは基準日より前の 2026-11-26 を返した。この日付は実在するので、スキーマの検証を通る。
 スキーマが保証するのは値の形で、値が正しいことではない。小さなモデルは、日付の計算を間違えることがある。
 
 失敗したときは、標準エラーに理由を表示して、終了コード 1 で止まる。応答の中身、送った 1 文、エラーオブジェクトは表示しない。
 
 - Ollama が起動していない（プロバイダが `ollama` のとき）: `Could not connect to Ollama.` と、起動の方法、`ollama pull` の
-  コマンドが表示される。SDK が再試行を 2 回してから案内するので、数秒かかる（R-1 では 6 秒）。クラウドのプロバイダのときは、
+  コマンドが表示される。SDK が再試行を 2 回してから案内するので、数秒かかる（手動の確認では 6 秒）。クラウドのプロバイダのときは、
   Ollama の案内は出ない（[段 6 の解説](6-provider-abstraction.md)）。
 - モデルが未取得（プロバイダが `ollama` のとき）: `Ollama is running, but the model is not pulled yet. Pull it:` と `ollama pull` の
   コマンドが表示される。
 - 応答がタスクでない: `The reply was not a task: schema-mismatch (priority)` のように、理由と、合わなかった項目の
   名前だけが表示される。読めない応答なら `The reply was not a task: unparsable` になる。実モデルが違反の応答を返すかどうかは、
-  モデルと文による。R-1 の実行では起きなかった。起きたときの挙動は、モックのテストが確かめる。
+  モデルと文による。手動の確認では起きなかった。起きたときの挙動は、モックのテストが確かめる。
 
 `node scripts/extract-task.ts` と直接実行してはいけない。`extract-task.ts` が `server-only` を読み込み、Node の既定の条件では
 「サーバー専用のモジュールをクライアントから読んだ」という例外になるため。`mise run extract` は
@@ -363,5 +361,5 @@ mise run verify     # lint、型、モデル ID、秘密値、単体テスト、
   ツールの呼び出しの入力を直す仕組みは、`node_modules/ai/docs/03-ai-sdk-core/15-tools-and-tool-calling.mdx` の
   「Tool Call Repair」の節にある。違反の応答を見て尋ね直す処理は、自分で書くことになる。
 - ツールの入力スキーマ: ツールは、入力を同じ 2 つの役目を持つスキーマで決める（`inputSchema`）。ツールと承認は段 5 で扱う。
-  [全体計画の学習ロードマップ](../../specs/000-development-plan/plan.md)の §5 の表を見る。同梱の文書は
+  [README の全 8 段のロードマップ](../../README.md#全-8-段のロードマップ)の表を見る。同梱の文書は
   `node_modules/ai/docs/03-ai-sdk-core/15-tools-and-tool-calling.mdx`。

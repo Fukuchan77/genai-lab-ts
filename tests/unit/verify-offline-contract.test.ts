@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { expectGateSuccess, resolveTool, runCommand, taskRun } from "./helpers/sandbox";
 
 /**
- * `mise run verify` is the single offline, deterministic gate (spec 001, requirements 3.1 to 3.6).
- * This file checks its composition. It does not run the network off: that is measured once in
- * research.md R-3. What it can prove is that nothing needing the network is wired into verify.
+ * `mise run verify` is the single offline, deterministic gate.
+ * This file checks its composition. It does not run the network off: that was measured by hand when
+ * stage 1 was built. What it can prove is that nothing needing the network is wired into verify.
  */
 
-/** The six checks verify runs, in order (3.1, 3.6). */
+/** The six checks verify runs, in order. */
 const VERIFY_TASKS = [
   "check",
   "typecheck",
@@ -20,7 +20,7 @@ const VERIFY_TASKS = [
 /** Tools that work without the network. A tool that is not here must be judged before it joins verify. */
 const OFFLINE_TOOLS = ["biome", "tsc", "next", "vitest", "playwright", "gitleaks", "node"];
 
-/** Words that mean "needs the network or changes the install" (3.6). */
+/** Words that mean "needs the network or changes the install". */
 const FORBIDDEN_IN_VERIFY = [
   "security",
   "pnpm audit",
@@ -39,7 +39,7 @@ function referencedTask(entry: string | { readonly task: string }): string | und
   return match?.[1];
 }
 
-/** The leaf commands of a task, following task references recursively (3.5, 3.6). */
+/** The leaf commands of a task, following task references recursively. */
 function leafCommands(name: string, seen: Set<string> = new Set()): string[] {
   if (seen.has(name)) throw new Error(`task "${name}" refers to itself`);
   const next = new Set(seen).add(name);
@@ -74,7 +74,7 @@ function programOf(command: string): string {
   return words[0] ?? "";
 }
 
-// `mise tasks ls` runs in a child process (spec 001, C6).
+// `mise tasks ls` runs in a child process.
 describe("verify offline contract", { timeout: 120_000 }, () => {
   it("runs the six checks in order and nothing else, one after another (3.1, 3.6)", () => {
     const direct = taskRun("verify").map(referencedTask);

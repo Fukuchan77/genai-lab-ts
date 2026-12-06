@@ -6,7 +6,7 @@ import { callModel } from "@/lib/ai/basics";
 import { resolveTool, runCommand } from "./helpers/sandbox";
 
 /**
- * Contract of `src/lib/ai/basics.ts` that a behavior test cannot show (spec 002, 1.1, 1.2, 1.3, 1.9):
+ * Contract of `src/lib/ai/basics.ts` that a behavior test cannot show:
  * the compile-time shape of the settings and the model, the imports of the module, and the
  * `server-only` mark. The `@ts-expect-error` lines are checked by `mise run typecheck`, which is part of
  * `mise run verify`: a directive that is no longer needed is itself a type error.

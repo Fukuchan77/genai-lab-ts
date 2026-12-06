@@ -1,8 +1,7 @@
 # 段 3: ストリーミング UI
 
 この段では、手元の Ollama の応答を、届いた分から画面に表示するチャットを読み、動かし、改造する。学ぶのは
-`streamText`、UI message stream、`useChat`、Stop による中断、再生成、失敗したときの定型のエラー文。仕様は
-[specs/003-streaming-ui/spec.md](../../specs/003-streaming-ui/spec.md)。
+`streamText`、UI message stream、`useChat`、Stop による中断、再生成、失敗したときの定型のエラー文。設計の背景（読まなくてもよい）は[設計判断の段 3](../design/decisions.md#段-3-ストリーミング-ui)にある。
 
 段 3 の合格条件は、モックで次の 2 つを検証できること。ネットワークも API キーも Ollama も要らない。
 
@@ -100,7 +99,7 @@ Stop を押すと、次の順に止まる。
    送られない。Ollama の生成も止まる。
 
 2 は、サーバーの実行環境が切断を `AbortSignal` に伝えて初めて成り立つ。`next dev` で発火することは、手動の確認で
-確かめた（[specs/003-streaming-ui/research.md](../../specs/003-streaming-ui/research.md) の R-5）。3 と 4 は
+確かめた。3 と 4 は
 [tests/unit/chat-request.test.ts](../../tests/unit/chat-request.test.ts) と
 [tests/unit/chat-stream.test.ts](../../tests/unit/chat-stream.test.ts) が確かめる。1 の画面の側は、E2E の `@smoke` が確かめる
 （「テストで合格を確かめる」を見る）。
@@ -158,33 +157,33 @@ SDK のエラーのメッセージや原因には、送った本文、system 文
 3. `mise run dev` を実行する。開発サーバーが起動する。
 4. ブラウザで `http://localhost:3000` を開く。
 
-送信・Stop・再生成で見えるものを順に確かめる。ここに書く結果は、手動の確認の記録（research.md の R-5）に合わせてある。R-5 にない点（ターミナルに出る `chat stream failed: <種類>` の 1 行と、Ollama のログの場所）は、コード（`src/lib/ai/chat.ts`）と手元の Ollama で確かめた。
+送信・Stop・再生成で見えるものを順に確かめる。ここに書く結果は、段 3 を作ったときの手動の確認（以下「手動の確認」）に合わせてある。手動の確認にない点（ターミナルに出る `chat stream failed: <種類>` の 1 行と、Ollama のログの場所）は、コード（`src/lib/ai/chat.ts`）と手元の Ollama で確かめた。
 
 1. **送信**: 入力欄 `Message` に書いて、Send を押すか Enter を押す。自分のメッセージが `You` として一覧に加わり、入力欄が
    空になる。応答が終わるまで、`Generating…` が出て、Stop が押せて、Send は押せない。`Assistant` のテキストは、届いた分から
-   少しずつ伸びる（R-5 では、長い物語を頼み、250 ミリ秒ごとに文字数を 12 秒間測って、38 回増えた）。終わると
+   少しずつ伸びる（手動の確認では、長い物語を頼み、250 ミリ秒ごとに文字数を 12 秒間測って、38 回増えた）。終わると
    `Generating…` が消えて、Stop が押せなくなる。2 回目以降の送信は、それまでの会話をすべて送る。
 2. **Stop**: 長い応答の途中で Stop を押す。表示済みのテキストはそのまま残り、それ以降は増えない。定型のエラー文は出ず、
    Send と Regenerate がまた押せる。サーバー側も止まったことは、Ollama のサーバーログで確かめられる。macOS のアプリなら
-   `~/.ollama/logs/server.log` の、`POST "/v1/chat/completions"` の行の所要時間を見る。R-5 では、Stop した要求は
+   `~/.ollama/logs/server.log` の、`POST "/v1/chat/completions"` の行の所要時間を見る。手動の確認では、Stop した要求は
    2.47 秒で終わり、最後まで生成した同じ種類の応答は 8.8〜9.5 秒かかった。
-3. **Regenerate**: 押すと、最後の `Assistant` のメッセージが新しい応答に置き換わる。一覧の件数は変わらず（R-5 では
+3. **Regenerate**: 押すと、最後の `Assistant` のメッセージが新しい応答に置き換わる。一覧の件数は変わらず（手動の確認では
    `You` が 2、`Assistant` が 2 のまま）、エラー文は出ない。
 4. **再読み込み**: 一覧が空に戻る。会話は保存していない。
 
 `mise run dev` のログに `/favicon.ico` の 404 が出ることがある。段 3 の範囲外で、動作に影響しない。
 
 Ollama が起動していないときも試す。Ollama を終了してから、メッセージを送る。アプリを終了しても `ollama serve` の
-プロセスが残っていることがあるので、`lsof -nP -iTCP:11434 -sTCP:LISTEN` が空であることを確かめる（R-5 で実際に
+プロセスが残っていることがあるので、`lsof -nP -iTCP:11434 -sTCP:LISTEN` が空であることを確かめる（手動の確認で実際に
 起きた）。
 
 - 送信すると、`Generating…` が出たまま数秒待つ。`streamChat` は再試行の回数を決めず、SDK の既定の 2 回に任せるので、
   段 2 の `hello` と同じく、再試行してから失敗になる。
 - そのあと、画面に定型のエラー文 `The response could not be generated.` が出る。Regenerate を押しても同じ文が出る
-  （R-5）。このとき Send と Regenerate は押せるままである。
+  （手動の確認）。このとき Send と Regenerate は押せるままである。
 - `mise run dev` を動かしているターミナルには、失敗の記録として `chat stream failed: <失敗の種類>` の 1 行が出る。
   本文や接続先は出ない。
-- Ollama を起動し直して、Regenerate か送信を押すと、応答が戻る（R-5）。
+- Ollama を起動し直して、Regenerate か送信を押すと、応答が戻る（手動の確認）。
 - 画面は失敗の原因を区別しない。モデルが未取得のときも、生成の途中で失敗したときも、同じ文になる。
 
 ## 改造する
@@ -274,7 +273,7 @@ pnpm exec playwright test tests/e2e/chat.spec.ts
   [from-genai-to-agentic-ai](https://github.com/Fukuchan77/from-genai-to-agentic-ai) の該当モジュールを見る。
   インストール済みの AI SDK の同梱の文書（`node_modules/ai/docs/04-ai-sdk-ui/`）にも、この 2 つの解説がある。
 - 入力の件数・文字数・バイト数の上限とレート制限: 段 8。段 3 のルートは、要求の大きさの上限を設けていない。
-  [全体計画の学習ロードマップ](../../specs/000-development-plan/plan.md)の §5 の表を見る。
+  [README の全 8 段のロードマップ](../../README.md#全-8-段のロードマップ)の表を見る。
 - ツールとツール承認、停止条件（ステップ数・トークン・実行時間）: 段 5。同じ表を見る。段 3 の中断は、利用者の Stop だけである。
 - 構造化出力（`Output.object`）: 段 4。環境変数によるプロバイダの切り替え（`AI_PROVIDER`、`AI_MODEL`）: 段 6。
   Ollama の接続先は固定のまま（段 3 の 7.3）で、環境変数から読まない。同じ表を見る。

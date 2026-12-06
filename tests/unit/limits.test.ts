@@ -143,7 +143,7 @@ describe("createRateLimiter", { timeout: 1000 }, () => {
     now = 11_000;
     expect(limiter.check("chat")).toEqual({ allowed: true });
 
-    // Remaining 3,500ms -> ceil(3.5) = 4 seconds
+    // Remaining 3,500ms -> ceil = 4 seconds
     now = 11_500;
     expect(limiter.check("chat")).toEqual({ allowed: false, retryAfterSeconds: 4 });
 

@@ -2,7 +2,7 @@
 
 この段では、これまでの段で使ってきたテストの作りを読み直し、同じ文を何度でも採点できる「簡易評価」を足す。学ぶのは、モックモデルで
 LLM を使うコードをテストすること、E2E でチャットの返答をモックすること、ネットワークを遮断する 3 つの層、ルールで採点する評価、
-そしてその評価の限界である。仕様は [specs/007-testing-and-simple-evals/spec.md](../../specs/007-testing-and-simple-evals/spec.md)。
+そしてその評価の限界である。設計の背景（読まなくてもよい）は[設計判断の段 7](../design/decisions.md#段-7-テストと簡易評価)にある。
 
 段 7 の合格条件は、API キーもネットワークも Ollama も使わずに、次の 3 つを検証できること。
 
@@ -77,7 +77,7 @@ E2E は、本物のチャットのルートも本物のモデルも呼ばない�
 - 分岐カバレッジのしきい値: [vitest.config.ts](../../vitest.config.ts) の `coverage.thresholds.branches`。`mise run test` だけが測る。
 - E2E の時間の上限: [mise.toml](../../mise.toml) の `e2e` タスクの `--global-timeout`。
 
-根拠は [research.md](../../specs/007-testing-and-simple-evals/research.md) の I-2 と I-7 にある。
+根拠は[設計判断 7-1、7-2、7-4](../design/decisions.md#段-7-テストと簡易評価)にある。
 
 ### 簡易評価の限界
 

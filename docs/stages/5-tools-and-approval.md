@@ -2,8 +2,7 @@
 
 この段では、ツールを呼ぶエージェントを作る関数 `createGuardedAgent` を読み、手元の Ollama で動かし、承認の規則と上限を
 書き換えて挙動を確かめる。学ぶのは `ToolLoopAgent`、`toolApproval`、停止条件 3 種（最大ステップ数・累積トークン・実行時間）
-と 6 つの停止理由、そしてツール結果をデータとして扱うこと。仕様は
-[specs/005-tools-and-approval/spec.md](../../specs/005-tools-and-approval/spec.md)。
+と 6 つの停止理由、そしてツール結果をデータとして扱うこと。設計の背景（読まなくてもよい）は[設計判断の段 5](../design/decisions.md#段-5-ツールと承認)にある。
 
 段 5 の合格条件は、モックモデルで次の 2 つを検証できること。ネットワークも API キーも Ollama も要らない。
 
@@ -128,8 +127,7 @@ type AgentResult =
   （`inputTokens` と `outputTokens`）を持つ。`completed` のときだけ答えの `text` を、`error` のときだけ `failure` を持つ。
 
 承認待ちが停止理由を持たないのは、承認待ちが停止ではなく一時停止だからである。人が決めれば、同じ会話が続く。憲章 原則 6 の
-「停止理由を結果に含める」は、止まった結果についての規則として読む（[spec の Clarifications](../../specs/005-tools-and-approval/spec.md)
-の 3 問目）。停止理由の語彙を足さないので、憲章の改正は要らない。
+「停止理由を結果に含める」は、止まった結果についての規則として読む（段 5 の仕様を決めるときに、この読み方で合意した）。停止理由の語彙を足さないので、憲章の改正は要らない。
 
 どちらの結果にも、AI SDK の結果オブジェクトも SDK のエラーも入れない。`error` の結果が持つ `failure` は、`reason`
 （段 2 の `retries-exhausted` か `not-retryable`）、`attempts`、`statusCode`（応答が無ければ `undefined`）の 3 つだけで、
@@ -230,7 +228,7 @@ SDK の `stoppedBy` は、`"stop-condition"` だけではどの条件で止ま�
 
 時間切れは、実行中のツールを打ち切らない。SDK は、次の生成要求の前に `TimeoutError` を投げる。したがって「それ以上のツールを
 実行しない」は、「時間切れのあとに新しい生成要求を送らず、新しいツールを始めない」という意味になる。この段のツールは、
-メモリの中で即座に終わる（[research.md の I-7 と ADR-4](../../specs/005-tools-and-approval/research.md)）。
+メモリの中で即座に終わる（[設計判断 5-4](../design/decisions.md#段-5-ツールと承認)）。
 
 ### ツール結果をデータとして扱う理由
 
@@ -323,12 +321,12 @@ tasks:
   task-2  high  no due date  Write the report
 ```
 
-これは手動の確認（[research.md の R-1](../../specs/005-tools-and-approval/research.md)、2026-12-03）で、`addTask` を承認して得た
+これは段 5 を作ったときの手動の確認（以下「手動の確認」、2026-12-03）で、`addTask` を承認して得た
 出力である。表示されるのは、停止理由、`steps`、累積トークン、最後のタスクの一覧である。`steps` とトークンは、**最後の実行**
 （承認を挟んだなら、最後に再開した実行）の分だけで、全体の合計ではない（上限を実行ごとに数えるため）。終了コードは、
 `completed` なら 0 である。
 
-R-1 では、小さなモデルが期待どおりに動かないこともわかった。`deleteTask` に渡す ID を、一覧を見ずに推測して（実在しない ID を
+手動の確認では、小さなモデルが期待どおりに動かないこともわかった。`deleteTask` に渡す ID を、一覧を見ずに推測して（実在しない ID を
 渡して）、何も消えない実行があった。ツールが `{ notFound: id }` を返すだけで、エラーにはならない。小さなモデルがツールを正しく
 呼ばないことは、この段の不合格ではない。合否はモックのテストが決めるので、モデルの出来は合否に関係しない。
 
@@ -347,7 +345,7 @@ R-1 では、小さなモデルが期待どおりに動かないこともわか�
 終了コード 1 で止まる。
 
 - Ollama が起動していない（プロバイダが `ollama` のとき）: `Could not connect to Ollama.` と、起動の方法、`ollama pull` のコマンドが
-  表示される。SDK が再試行をしてから案内するので、数秒かかる（R-1 では 7 秒）。標準出力は `stopReason: error`、`steps: 0` になる。
+  表示される。SDK が再試行をしてから案内するので、数秒かかる（手動の確認では 7 秒）。標準出力は `stopReason: error`、`steps: 0` になる。
   クラウドのプロバイダのときは、Ollama の案内は出ない（[段 6 の解説](6-provider-abstraction.md)）。
 - モデルが未取得（プロバイダが `ollama` のとき）: `Ollama is running, but the model is not pulled yet. Pull it:` と `ollama pull` の
   コマンドが表示される。
@@ -404,7 +402,7 @@ const agent = createGuardedAgent({ model: selected.model, store, limits: { maxSt
 ```
 
 1. `mise run typecheck` を実行する。通る。`limits` は決められた引数の 1 つである。
-2. `mise run agent` を実行して、`stopReason:` の行と `steps:` の行、終了コード（`echo $?`）を見る。R-1 の実行では、モデルは
+2. `mise run agent` を実行して、`stopReason:` の行と `steps:` の行、終了コード（`echo $?`）を見る。手動の確認では、モデルは
    最大 2 ステップで答えを終えたので、`maxSteps: 2` でも `completed` のまま終わることがある。`step-limit` は、2 ステップ目の
    終わりでも、モデルがまだ（承認の要らない）ツールを呼んでいるときに出る。承認が要るツールを呼んだステップは、上限でも承認
    待ちになり、問いが出る。小さなモデルの動きは毎回違う。
@@ -484,7 +482,7 @@ mise run verify     # lint、型、モデル ID、秘密値、単体テスト、
   for Sensitive Tools」に書かれている。署名は承認の要求を出す時点で付き、要求が再開されるときに照合される。確かめられるのは、
   承認の要求（ツール名、呼び出しの ID、入力）が、サーバーが出したもので、あとから変えられていないことである。承認するか
   拒否するかという利用者の決定そのものは、署名の対象ではない。この段は、呼び出し側がサーバーのコードなので署名を採らず、偽の
-  要求と偽の承認を両方書いた履歴は扱わない（[research.md の ADR-7](../../specs/005-tools-and-approval/research.md)）。署名の
+  要求と偽の承認を両方書いた履歴は扱わない（[設計判断 5-7](../design/decisions.md#段-5-ツールと承認)）。署名の
   失敗は `node_modules/ai/docs/07-reference/05-ai-sdk-errors/ai-invalid-tool-approval-signature-error.mdx` にある。
 - サブエージェント: エージェントが別のエージェントをツールとして呼ぶ方法。`node_modules/ai/docs/03-agents/06-subagents.mdx` と、
   卒業先のモジュール
@@ -499,6 +497,6 @@ mise run verify     # lint、型、モデル ID、秘密値、単体テスト、
   承認の前後の書き込みは、同じストアに残る。
 - 注入された文の検出: ツール結果に紛れた指示を見つけて除く処理。この段は、承認の規則を変えられないようにして、人が承認する
   までは書き込みを実行しないだけで、文の検出はしない。段 8 で扱う。
-  [全体計画の学習ロードマップ](../../specs/000-development-plan/plan.md)の §5 の段 8 の行を見る。
+  [README の全 8 段のロードマップ](../../README.md#全-8-段のロードマップ)の段 8 の行を見る。
 - ストリーミングでの実行: この段は、1 回の実行の結果だけを扱い、`agent.stream()` は使わない。
   `node_modules/ai/docs/03-agents/04-loop-control.mdx` が、ループの制御（停止条件）を説明している。

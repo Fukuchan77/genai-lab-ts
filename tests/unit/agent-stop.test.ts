@@ -37,8 +37,8 @@ import {
  * ADR-8, ADR-11). The first half covers the defaults, the validation of the three limits, and how many generation
  * requests `maxSteps` allows (task 3.1). The second half covers the six stop reasons, their order, and what an
  * ended run records (task 3.4). The defaults and the ceilings are read from the constants: the numbers are
- * estimates (ADR-8) and are not written here. Time limits use a model that does not return until its signal
- * fires, never fake timers, so the results do not depend on how fast the machine is (ADR-11, 10.5).
+ * estimates (ADR 5-8) and are not written here. Time limits use a model that does not return until its signal
+ * fires, never fake timers, so the results do not depend on how fast the machine is (ADR 5-11).
  */
 
 const LIMIT_FIELDS = ["maxSteps", "maxTotalTokens", "timeoutMs"] as const;
@@ -192,7 +192,7 @@ describe("maxSteps given (6.2)", { timeout: 1000 }, () => {
 describe("invalid limits are refused before the model is called (6.3, 6.4, 6.5)", () => {
   const timeout = { timeout: 1000 } as const;
 
-  // Not a positive integer (6.3). `-0` is zero. The strings and `null` are what a caller that ignores the types
+  // Not a positive integer. `-0` is zero. The strings and `null` are what a caller that ignores the types
   // can pass; none of them is a positive integer.
   const NOT_POSITIVE_INTEGERS: ReadonlyArray<readonly [string, number]> = [
     ["0", 0],
@@ -382,7 +382,7 @@ function notRetryable(fields: Partial<ConstructorParameters<typeof APICallError>
   });
 }
 
-/** An error the SDK retries, with a zero wait so that no real time passes (stage 2 ADR-6). */
+/** An error the SDK retries, with a zero wait so that no real time passes (ADR 2-6). */
 function retryable(fields: Partial<ConstructorParameters<typeof APICallError>[0]> = {}) {
   return new APICallError({
     message: "busy",
@@ -754,7 +754,7 @@ describe("error (5.7, ADR-5)", { timeout: 1000 }, () => {
 
   it("returns retries-exhausted with every attempt counted when the retries run out", async () => {
     // The SDK wraps this failure in a RetryError, a path of its own: the result is checked whole, with the same
-    // markers as the leak checks below, so that no part of the wrapped errors reaches it (5.10, 5.11).
+    // markers as the leak checks below, so that no part of the wrapped errors reaches it.
     const model = failingModel(
       retryable({
         message: `${SDK_MESSAGE_MARKER} ${REQUEST_MARKER}`,
@@ -906,7 +906,7 @@ describe("limits given and left out, by behavior (6.1, 6.2)", { timeout: 1000 },
 });
 
 // ---------------------------------------------------------------------------------------------------
-// What a stopped result holds (5.9, 5.10, 5.11, 10.4, 10.8)
+// What a stopped result holds
 // ---------------------------------------------------------------------------------------------------
 
 const REQUEST_MARKER = "REQUEST-MARKER-7c41";

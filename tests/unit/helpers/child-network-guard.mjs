@@ -1,4 +1,4 @@
-// Preload of the child processes that unit tests start (spec 007, 5.1 to 5.3, ADR-5). It has side effects only:
+// Preload of the child processes that unit tests start (ADR 7-5). It has side effects only:
 // the guard of the unit tests (setup/network-guard.ts) does not reach a child, so `runGuardedNode` in
 // sandbox.ts loads this file there with `NODE_OPTIONS=--import=...`.
 //

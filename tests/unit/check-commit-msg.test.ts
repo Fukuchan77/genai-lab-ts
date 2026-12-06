@@ -10,7 +10,7 @@ import {
 } from "./helpers/sandbox";
 
 /**
- * commit-msg check (spec 001, requirement 7.4, research.md ADR-8). The rule applies to the first line
+ * commit-msg check (ADR 1-8). The rule applies to the first line
  * that is neither blank nor a git comment (a line starting with "#"). The line must follow Conventional
  * Commits, or be a message that git writes itself.
  */
@@ -35,7 +35,7 @@ function expectRejected(text: string): void {
   expect(result.status, "a rejected message exits with 1").toBe(1);
 }
 
-// The check runs as a child process (spec 001, C6).
+// The check runs as a child process.
 describe("check-commit-msg", { timeout: 120_000 }, () => {
   describe("accepts Conventional Commits (7.4)", () => {
     it.each([

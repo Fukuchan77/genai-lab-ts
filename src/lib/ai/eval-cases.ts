@@ -1,5 +1,5 @@
 // Stage 7: the eval set. The committed cases, the Zod schema that fixes their shape, and `parseEvalSet`,
-// which turns raw data into checked cases before any model is called (spec 007, requirement 2, plan C1).
+// which turns raw data into checked cases before any model is called.
 // Only erasable syntax: Node runs this file through its type stripping, and tsconfig.json
 // (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
 // The only imports are `zod` and the priorities of `./extract-task.ts`.

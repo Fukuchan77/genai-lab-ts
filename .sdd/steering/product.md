@@ -2,7 +2,7 @@
 
 genai-lab-ts の目的と価値。機能一覧ではなく、判断の拠り所を残す。
 統治規範の正本は [.sdd/memory/constitution.md](../memory/constitution.md)、段の設計と決定事項
-（D1〜D6）の正本は [specs/000-development-plan/plan.md](../../specs/000-development-plan/plan.md)。
+（D1〜D6）と各段の設計判断は [docs/design/decisions.md](../../docs/design/decisions.md)。
 
 > 状態（2026-12-06 確認）: 全 8 段（段 1〜8）の実装が完了（段 7 は PR #23 で 2026-12-06 にマージ、段 8「安全性と卒業」で
 > `src/lib/ai/limits.ts`・`/api/chat` の 429 / 413 / 400 防御・プロンプトインジェクション構造的防御テスト・
@@ -60,7 +60,7 @@ Level 1（LLM 呼び出し・ストリーミング・構造化出力）から Le
 - 長時間実行ハーネス
 - 本格的な Agent Evals（段 7 のルールベース採点までに留める）
 
-段の追加・削除・範囲変更は、spec 000 の改訂を先に行う。
+段の追加・削除・範囲変更は、`docs/design/decisions.md` の全体の方針の改訂を先に行う。
 
 ## Related Repositories
 

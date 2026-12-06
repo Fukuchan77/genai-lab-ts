@@ -1,8 +1,7 @@
 # 段 1: 開発環境とゲート
 
 この段では、まだ AI を呼ばない。以後のすべての段が乗る土台として、ツールの版を固定し、1 つのコマンドで
-lint・型・テストをまとめて検査できるようにする。仕様は
-[specs/001-dev-environment-and-gates/spec.md](../../specs/001-dev-environment-and-gates/spec.md)。
+lint・型・テストをまとめて検査できるようにする。設計の背景（読まなくてもよい）は[設計判断の段 1](../design/decisions.md#段-1-開発環境とゲート)にある。
 
 段 1 の合格条件は 2 つ。
 
@@ -58,7 +57,7 @@ mise run runtime     # 使っている Node・pnpm・TypeScript などの版を�
 
 ネットワークを切った状態でも `mise run verify` を実行してみる。`verify` はネットワークを使わない設計なので、
 結果は変わらないはずである。逆に `mise run security` はネットワークがないと失敗するように作ってある。到達できない
-ことを「問題なし」と扱わないためである（どちらも spec 001 の最終検証で実測し、research.md の R-3・R-4 に記録する）。
+ことを「問題なし」と扱わないためである（どちらも段 1 を作ったときに実測した）。
 
 commit すると pre-commit フックが動く。ターミナルに `secrets`・`biome`・`typecheck`・`model-ids` の 4 つの
 ジョブが並んで表示されることを確かめる。

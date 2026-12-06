@@ -1,5 +1,5 @@
 # pnpm settings (pnpm-specific settings live here, not in .npmrc).
-# Supply-chain gates: see specs/001-dev-environment-and-gates/research.md (I-8, R-1, R-2).
+# Supply-chain gates: see docs/design/dependency-policy.md.
 
 # A version must be at least 24h (1440 minutes) old. Never add minimumReleaseAgeExclude.
 minimumReleaseAge: 1440
@@ -15,12 +15,12 @@ savePrefix: ""
 # "Ignored build scripts", so nothing is allowed.
 allowBuilds:
   # sharp (a dependency of next) is only used for next/image optimization, which this lab does not
-  # use. Its install script stays blocked (spec 001, requirement 1.5).
+  # use. Its install script stays blocked.
   sharp: false
 
 # Agent skills bundled by a dependency are third-party instructions for coding agents. This repository's
 # own guidance lives in AGENTS.md, so `ai`'s skill is not approved (same result as `pnpm approve '!ai'`).
-# The bundled docs in node_modules/ai/docs/ stay readable without the skill (spec 002, ADR-9).
+# The bundled docs in node_modules/ai/docs/ stay readable without the skill (ADR 2-9).
 permissions:
   ai:
     skills: false

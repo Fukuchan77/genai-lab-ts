@@ -15,9 +15,9 @@ import {
 } from "@/lib/ai/extract-task";
 
 /**
- * Acceptance tests of `extractTask` (spec 004). Only `MockLanguageModelV4` is used: no real model, no
+ * Acceptance tests of `extractTask`. Only `MockLanguageModelV4` is used: no real model, no
  * Ollama, no network. Requests are counted and read with `doGenerateCalls` / `doStreamCalls`. Every
- * `describe` has a 1000 ms timeout per test (non-functional requirement, plan ADR-10).
+ * `describe` has a 1000 ms timeout per test (non-functional requirement, ADR 4-10).
  */
 
 type GenerateResult = Awaited<ReturnType<MockLanguageModelV4["doGenerate"]>>;
@@ -26,7 +26,7 @@ const PER_TEST_TIMEOUT = { timeout: 1000 } as const;
 const REFERENCE_DATE = "2026-12-04";
 const OTHER_REFERENCE_DATE = "2027-03-09";
 const TEXT_MARKER = "TEXT-BODY-MARKER-77d1";
-/** Surrounding whitespace must reach the model as it is (1.5). */
+/** Surrounding whitespace must reach the model as it is. */
 const FREE_TEXT = `  Send the quarterly report to Ayumi by next Friday. ${TEXT_MARKER}  `;
 const CONFIG: ExtractConfig = { text: FREE_TEXT, referenceDate: REFERENCE_DATE };
 
@@ -68,7 +68,7 @@ function replying(result: GenerateResult = success(taskReply())): MockLanguageMo
   return new MockLanguageModelV4({ doGenerate: result });
 }
 
-/** An error the SDK retries, with a zero wait so that no real time passes (plan ADR-10). */
+/** An error the SDK retries, with a zero wait so that no real time passes (ADR 4-10). */
 function retryable(): APICallError {
   return new APICallError({
     message: "busy",
@@ -207,7 +207,7 @@ describe("the request the model receives (1.2, 1.4, 1.5, 1.6, 1.7)", PER_TEST_TI
 
     expect(model.doGenerateCalls).toHaveLength(1);
     expect(model.doStreamCalls).toHaveLength(0);
-    // toolChoice is not checked: the SDK fills in { type: "auto" } by itself (research I-2b).
+    // toolChoice is not checked: the SDK fills in { type: "auto" } by itself.
     expect(model.doGenerateCalls[0]?.tools).toBeUndefined();
   });
 
@@ -633,7 +633,7 @@ describe(
     /**
      * A model that throws the SDK's own "no object" error with `cause` as the validation cause. The SDK schema
      * emits issues in schema order with at most one per field, so only a built error reaches the rule that
-     * removes duplicates, sorts, and calls an issue list that is not a ZodError `shape` (plan C4).
+     * removes duplicates, sorts, and calls an issue list that is not a ZodError `shape`.
      */
     function throwingMismatch(cause: unknown): MockLanguageModelV4 {
       return new MockLanguageModelV4({
@@ -769,7 +769,7 @@ describe("a model call that fails (1.8, 3.5, 3.7, 7.5)", PER_TEST_TIMEOUT, () =>
 
   /**
    * Asserts the rejection is a CallFailedError with `reason` and `attempts`, that its message holds neither the
-   * free text nor a line of the system message (3.7), and that it keeps the last API error as its `cause`.
+   * free text nor a line of the system message, and that it keeps the last API error as its `cause`.
    * Returns the error so that a test can read it further.
    */
   function expectCallFailed(
