@@ -92,10 +92,13 @@ async function runCase(model: ModelObject, evalCase: EvalCase): Promise<CaseResu
 
 /**
  * Runs every case of `cases` (the committed set when omitted) with `model`. The set is checked first, so an
- * unusable set throws `EvalSetError` before the model is called.
+ * unusable set, `null` included, throws `EvalSetError` before the model is called.
  */
-export async function runEval(model: ModelObject, cases?: unknown): Promise<EvalReport> {
-  const checked = parseEvalSet(cases ?? EVAL_CASES);
+export async function runEval(
+  model: ModelObject,
+  cases: unknown = EVAL_CASES,
+): Promise<EvalReport> {
+  const checked = parseEvalSet(cases);
   const results: CaseResult[] = [];
   // One at a time: a local model serves one request at a time, and a failed call must stop the rest.
   for (const evalCase of checked) {

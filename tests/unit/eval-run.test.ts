@@ -340,4 +340,14 @@ describe("an eval set that is not usable (2.6)", PER_TEST_TIMEOUT, () => {
     expect(error).toMatchObject({ issues: [{ caseLabel: "second-case", field: "referenceDate" }] });
     expect(model.doGenerateCalls).toHaveLength(0);
   });
+
+  it("rejects null instead of running the committed set", async () => {
+    const model = modelFor(parseEvalSet(EVAL_CASES));
+
+    const error = await runEval(model, null).catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(EvalSetError);
+    expect(error).toMatchObject({ issues: [{ caseLabel: "set", field: "shape" }] });
+    expect(model.doGenerateCalls).toHaveLength(0);
+  });
 });

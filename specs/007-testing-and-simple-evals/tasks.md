@@ -250,7 +250,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-008, REQ-009, DES-3.1, DES-3.2, DES-3.3
       `caseCount`・`passRate`・`usage`）、`class EvalCallFailedError`（`name` は `"EvalCallFailedError"`、`cause` なし、`caseId`・`reason`・
       `attempts`・`statusCode: number | undefined`）、`runEval(model: ModelObject, cases?: unknown): Promise<EvalReport>`（`cases` の既定は
       `EVAL_CASES`）。
-    - 手順: 「`parseEvalSet(cases ?? EVAL_CASES)` → ケースごとに `extractTask(model, { text, referenceDate })` を `await`（直列）→ 結果を
+    - 手順: 「`parseEvalSet(cases)`（`cases` の既定値は引数を省いたときだけ使う。`null` は不正なセット） → ケースごとに `extractTask(model, { text, referenceDate })` を `await`（直列）→ 結果を
       `scoreTask` か `not-a-task` にする → 合計」。`maxRetries` は渡さない。`ExtractFailedError` はそのケースを `not-a-task` にして次へ
       進む。`CallFailedError` は残りのケースを呼ばずに `EvalCallFailedError` にする（`statusCode` は `cause` が `APICallError` のときだけ
       その値。`cause` は持ち越さない。`agent.ts` と同じ形）。メッセージは「`The model call failed at case <caseId> after <n> attempt(s): <why>`」。

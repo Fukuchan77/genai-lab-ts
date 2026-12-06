@@ -337,7 +337,7 @@ export class EvalCallFailedError extends Error {  // name "EvalCallFailedError",
 export function runEval(model: ModelObject, cases?: unknown): Promise<EvalReport>;
 ```
 
-- 手順: `parseEvalSet(cases ?? EVAL_CASES)` → ケースごとに `extractTask(model, { text, referenceDate })` を `await`（直列）→ 結果を `scoreTask` か
+- 手順: `parseEvalSet(cases)`（`cases` の既定値は引数を省いたときだけ使う。`null` は不正なセット） → ケースごとに `extractTask(model, { text, referenceDate })` を `await`（直列）→ 結果を `scoreTask` か
   `not-a-task` にする → 合計。`EvalCallFailedError` のメッセージは `The model call failed at case <caseId> after <n> attempt(s): <why>`。
 - 評価の 3 つのファイルの中で `extractTask` を呼ぶのはこのファイルの 1 か所だけ（`eval-contract.test.ts`。段 4 の `scripts/extract-task.ts` は対象の外）。
 

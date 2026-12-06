@@ -88,5 +88,14 @@ PROVE (one mutation at a time in `eval-run.ts`, each restored; failed tests out 
 - Validation: GO. 2.6 and 3.1-3.7 traced in `eval-run.ts`; boundary matches task 2.3; model ID grep over the spec and
   steering (7 allowlist values): 0 matches
 - Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave3-codex.md`. One MEDIUM stands:
-  `runEval(model, null)` runs the committed set instead of rejecting (plan C3 says `cases ?? EVAL_CASES`). Open,
-  for the user to decide
+  `runEval(model, null)` runs the committed set instead of rejecting (plan C3 said to fall back with `??`). The user
+  chose to fix it: see "Fix after wave 3"
+
+### Fix after wave 3: `null` is an unusable set
+
+- RED: `rejects null instead of running the committed set` failed (1 failed / 13 passed): `runEval(model, null)`
+  resolved with a report of the committed set
+- GREEN: `cases: unknown = EVAL_CASES` replaces the `??` fallback; plan C3 and task 2.3 say so now
+- Verified: `mise run gate` exit 0, 39 files / 1552 tests (the new test among the 14 of `eval-run.test.ts`),
+  E2E @smoke 2 passed
+- Re-review of the fix diff: `.sdd/reviews/007-testing-and-simple-evals-ship-wave3-fix-codex.md`
