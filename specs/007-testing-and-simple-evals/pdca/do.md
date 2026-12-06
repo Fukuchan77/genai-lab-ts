@@ -156,3 +156,34 @@ Base 09598bd. `/sdd-impl`, one task in the main session.
 - Validation: GO. `mise run gate` after the fix; task 4.2's four files only, plus the SDD records
 - Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave5-codex.md` and `-ship-wave5-fix-codex.md`.
   APPROVE_WITH_NOTES: one MEDIUM fixed, one MEDIUM dismissed, one LOW fixed
+
+## Wave 6 (task 5.1)
+
+Base 37a362b. `/sdd-impl`, one task in the main session.
+
+- RED: (g) `status should be non-zero: expected +0 not to be +0`; the two `coverageDir` tests (`expected [] to deeply
+  equal [ '/tmp/report' ]`, `expected [ 'old' ] to deeply equal [ 'new' ]`)
+- GREEN: `coverage` in `vitest.config.ts`, `--coverage` on the `test` task, `editArgv({ coverageDir })`, and a report
+  directory per nested Vitest. `mise run gate`, 42 files / 1634 tests, E2E @smoke 2 passed. Branches 94.11% (256/272)
+- PROVE, each restored afterwards:
+
+| Mutation | Observed failure |
+|----------|------------------|
+| drop `--coverage` from the `test` task | (g): the nested run exits 0 |
+| `thresholds: { branches: 0 }` | (g): the nested run exits 0 |
+| `thresholds: { lines: 90 }` | (g): output has `Coverage for lines (4.03%)`, not the branches line |
+| (a) uses `taskArgv("test")` without `coverageDir` (run with `mise run test`) | (a): `The coverage report directory ... is already in use by another Vitest process` |
+| `coverageDir` appends beside the existing flag | `expected [ 'old', 'new' ] to deeply equal [ 'new' ]` |
+| drop `require-executed-tests.ts` from `reporters` | (b) fails: `Tests 1 todo (1)` without the reporter's sentence |
+
+- Time: `pnpm exec vitest run` 21.9 s and 20.2 s; with `--coverage` 21.1 s and 21.0 s
+- Risk triggers: `test-modified` on `gate-self-check.test.ts`, `helpers/sandbox.ts`, `sandbox.test.ts` (all inside the
+  task's boundary); passed to the ship review
+
+### Ship (wave 6)
+
+- Commit: ffc2ff0 `feat(gate): measure branch coverage of src/lib in the test task`
+- Validation: GO. `mise run gate` exit 0, 42 files / 1634 tests, E2E @smoke 2 passed, Branches 94.11% (256/272); model ID
+  grep over the spec and steering (7 allowlist values): 0 matches; boundary: the five product files of task 5.1 only
+- Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave6-codex.md`. APPROVE: one MEDIUM (records
+  outside the boundary) dismissed as in waves 1 to 5

@@ -568,7 +568,7 @@ _Depends:_ 1, 2, 3, 4
 _Requirements:_ 6.1, 6.2, 6.3, 6.4, 6.5, 7.1, 7.2, 7.3, 8.3, 8.4
 _Traces:_ REQ-006, REQ-007, REQ-008, DES-3.7, DES-3.8, DES-3.9
 
-- [ ] 5.1 分岐カバレッジを `mise run test` に入れ、しきい値で落ちることを入れ子の実行で確かめる
+- [x] 5.1 分岐カバレッジを `mise run test` に入れ、しきい値で落ちることを入れ子の実行で確かめる
   - 決定（plan C7、「Interfaces / Contracts」の mise タスクの表・`editArgv` の追加・自己検査 (g)、Error Handling の 15・16 行目、
     research I-2〜I-4・I-6、ADR-2・ADR-3）:
     - `vitest.config.ts` の `test.coverage` は「`provider: "v8"`、`include: ["src/lib/**/*.ts"]`、`reporter: ["text-summary"]`、
@@ -655,6 +655,12 @@ _Traces:_ REQ-006, REQ-007, REQ-008, DES-3.7, DES-3.8, DES-3.9
   に掛からない (from 5.2) → `e2e:all` の `run` に `--global-timeout=60000` を足すと赤
 
 ### Implementation Notes
+
+- タスク 5.1（コミット ffc2ff0）: RED は (g) の `status should be non-zero: expected +0 not to be +0` と、`coverageDir` の 2 件（`expected [] to deeply
+  equal [ '/tmp/report' ]`、`expected [ 'old' ] to deeply equal [ 'new' ]`）。GREEN は `mise run gate` で 42 ファイル / 1634 テスト、
+  E2E @smoke 2 件。実装後の分岐カバレッジは 94.11%（256/272）。`_Prove:_` の 6 件の変異はすべて赤、生き残りなし（pdca/do.md の表）。
+  時間は `pnpm exec vitest run` が 21.9 秒と 20.2 秒、`--coverage` つきが 21.1 秒と 21.0 秒。新しいテストの最も遅い 1 件は (g) の
+  596 ms（上限 120 秒の `describe`）、`sandbox.test.ts` の 2 件は 1 ms 未満。継ぎ目での分割はしていない。
 
 ---
 
