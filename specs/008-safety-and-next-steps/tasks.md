@@ -30,7 +30,7 @@
 
 ## 1. 上限定義とインメモリレート制限・本文読み取り器の構築
 
-- [ ] 1 `src/lib/ai/limits.ts` と単体テスト `tests/unit/limits.test.ts` を TDD で実装する。`import "server-only";` を先頭に置き、環境変数・モデル ID・ネットワーク・ファイルシステムに触れず、以下の 10 個の数値／凍結オブジェクト上限定数（すべての数値は 1 以上の有限整数、オブジェクトは `Object.freeze`）と 1 個の文字列バケットキー定数（計 11 定数）を定義する: `CHAT_MAX_BODY_BYTES = 65_536`、`CHAT_MAX_MESSAGES = 40`、`CHAT_MAX_MESSAGE_CHARS = 4_000`、`CHAT_MAX_TOTAL_CHARS = 20_000`、`CHAT_RATE_LIMIT = Object.freeze({ maxRequests: 20, windowMs: 60_000 })`、`EXTRACT_MAX_TEXT_CHARS = 2_000`、`AGENT_MAX_REQUEST_CHARS = 2_000`、`DEFAULT_AGENT_LIMITS = Object.freeze({ maxSteps: 8, maxTotalTokens: 20_000, timeoutMs: 120_000 })`、`AGENT_LIMIT_CEILINGS = Object.freeze({ maxSteps: 20, maxTotalTokens: 100_000, timeoutMs: 300_000 })`、`MAX_APPROVAL_ROUNDS = 5`、および文字列定数 `CHAT_RATE_LIMIT_KEY = "chat"`。`LimitConfigError`（`field: "maxRequests" | "windowMs" | "maxBytes"`、入力値・`cause` なし）、キー指定・時計注入可能で挿入順 `Map` 先頭削除による償却 O(1) 期限切れ掃除を行う `createRateLimiter`（`reset()` なし、非有限時計で `RangeError`、上限超過で 1 以上の整数秒 `retryAfterSeconds`、枠消費なし）、および `readBodyWithinLimit(request, maxBytes)`（妥当超過 `Content-Length` の早期 413 拒否、省略・不正・過小偽装 `Content-Length` に対するストリーム実 UTF-8 バイト計測と超過時 `reader.cancel()` 打ち切り、マルチバイト UTF-8 チャンク跨ぎ復元、上限前 `reader.read()` 失敗の `{ ok: false, error: "invalid-body" }` 変換、`null` body の空文字返却、`finally` での `reader.releaseLock()`）を実装し、`tests/unit/limits.test.ts`（`{ timeout: 1000 }`）で全分岐を検証する。
+- [x] 1 `src/lib/ai/limits.ts` と単体テスト `tests/unit/limits.test.ts` を TDD で実装する。`import "server-only";` を先頭に置き、環境変数・モデル ID・ネットワーク・ファイルシステムに触れず、以下の 10 個の数値／凍結オブジェクト上限定数（すべての数値は 1 以上の有限整数、オブジェクトは `Object.freeze`）と 1 個の文字列バケットキー定数（計 11 定数）を定義する: `CHAT_MAX_BODY_BYTES = 65_536`、`CHAT_MAX_MESSAGES = 40`、`CHAT_MAX_MESSAGE_CHARS = 4_000`、`CHAT_MAX_TOTAL_CHARS = 20_000`、`CHAT_RATE_LIMIT = Object.freeze({ maxRequests: 20, windowMs: 60_000 })`、`EXTRACT_MAX_TEXT_CHARS = 2_000`、`AGENT_MAX_REQUEST_CHARS = 2_000`、`DEFAULT_AGENT_LIMITS = Object.freeze({ maxSteps: 8, maxTotalTokens: 20_000, timeoutMs: 120_000 })`、`AGENT_LIMIT_CEILINGS = Object.freeze({ maxSteps: 20, maxTotalTokens: 100_000, timeoutMs: 300_000 })`、`MAX_APPROVAL_ROUNDS = 5`、および文字列定数 `CHAT_RATE_LIMIT_KEY = "chat"`。`LimitConfigError`（`field: "maxRequests" | "windowMs" | "maxBytes"`、入力値・`cause` なし）、キー指定・時計注入可能で挿入順 `Map` 先頭削除による償却 O(1) 期限切れ掃除を行う `createRateLimiter`（`reset()` なし、非有限時計で `RangeError`、上限超過で 1 以上の整数秒 `retryAfterSeconds`、枠消費なし）、および `readBodyWithinLimit(request, maxBytes)`（妥当超過 `Content-Length` の早期 413 拒否、省略・不正・過小偽装 `Content-Length` に対するストリーム実 UTF-8 バイト計測と超過時 `reader.cancel()` 打ち切り、マルチバイト UTF-8 チャンク跨ぎ復元、上限前 `reader.read()` 失敗の `{ ok: false, error: "invalid-body" }` 変換、`null` body の空文字返却、`finally` での `reader.releaseLock()`）を実装し、`tests/unit/limits.test.ts`（`{ timeout: 1000 }`）で全分岐を検証する。
   _Boundary:_ `src/lib/ai/limits.ts`, `tests/unit/limits.test.ts`
   _Depends:_ none
   _Requirements:_ 1.1, 1.2, 1.3, 1.4, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.3, 3.4, 8.1, 8.2, 8.10
@@ -40,7 +40,8 @@
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- Implemented `src/lib/ai/limits.ts` with all 10 limit constants + `CHAT_RATE_LIMIT_KEY`, `LimitConfigError`, `createRateLimiter` (amortized O(1) Map head pruning + non-monotonic clock fallback), and `readBodyWithinLimit` (early oversized `Content-Length` rejection, incremental `TextDecoder({ stream: true })`, cancel-on-overflow, and pre-limit exception conversion to `"invalid-body"`).
+- Verified M-2 mutations (`>` → `>=`: 6 failures; removing `reader.cancel()`: 5 failures) and full `mise run test` (44 files, 1696 tests, 94.7% branch coverage).
 
 ---
 
