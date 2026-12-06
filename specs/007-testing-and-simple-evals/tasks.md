@@ -294,7 +294,7 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-008, REQ-009, DES-3.1, DES-3.2, DES-3.3
     - `eval-score.ts` と `eval-cases.ts` が時計・環境・ファイル・ネットワークのモジュール（`node:` で始まる指定子、`server-only` 以外の
       副作用の import）を import しない。許す import は plan のとおり（`eval-score.ts` は `./extract-task.ts` と `./eval-cases.ts` の型だけ、
       `eval-cases.ts` は `zod` と `./extract-task.ts`）。
-    - 評価の 3 つのファイルが時計を読まない: 「コメントを除いた本文に `Date`・`performance`・`process.hrtime`・`node:perf_hooks` が無い
+    - 評価の 3 つのファイルが時計を読まない: 「コメントを除いた本文に `Date`・`performance`・`process.hrtime`・`node:perf_hooks`（段 7 のマージ後に `process.uptime`・`Temporal` を足した）が無い
       こと。各パターンを検出できることを文字列の対照で確かめる」。`Date` と `performance` は単語の全体で照合する（`\bDate\b`）。3 つの
       ファイルは `dueDate`・`referenceDate` を持つので、それらを許される形の文字列の対照に入れ、走査が正しいコードで赤にならないことも
       確かめる。

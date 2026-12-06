@@ -87,10 +87,9 @@ PDCA Act: Check の結果から学びを整理し、再利用できるパター�
 1. **【済】`AGENTS.md` の Current state と steering（product・tech・structure）を、段 7 のマージ済み（PR #23、マージコミット `35d2055`）の
    状態に直した**。AGENTS.md の Process どおり、別の docs PR は出さず、`/sdd-reflect` の PR（`docs/stage7-reflection`）に含めた。
    product.md の「次」は段 8（安全性と卒業: 入力上限・レート制限）。
-2. **【ユーザー】5.1 の `passWithNoTests` を二重の防御と見なしてよいか決める**（research R-3 の (3)）。Vitest はファイル 0 件でも、レポーターと
-   カバレッジのしきい値で 0 以外で終わるので、(a) は赤にならない。見なす場合は、`AGENTS.md` の一文を契約の文として引用する。
-3. **【ユーザー】時計の走査の範囲を決める**（wave 4 の MEDIUM）。`CLOCK_PATTERNS` は 4 つの名前だけ。段 8 は時計を使うので、段 8 の plan で
-   広げるかを決める。
+2. **【済】5.1 の `passWithNoTests` をテストで閉じた**（research R-3 の「マージ後の対応」）。二重の防御とは見なさず、`repo-policy.test.ts` が
+   `vitest.config.ts` の値と、タスク・フック・ワークフローのフラグを確かめる。変異 4 件が赤。
+3. **【済】時計の走査に `process.uptime` と `Temporal` を足した**（同上）。plan C9 とタスク 2.4 の文も直した。添字のアクセスは見ない。
 4. **【ユーザー】Learnings → Rules の候補を判断する**: plan のレビューの観点（検出側が止められる行）、`/sdd-ship` の `sandbox-exec` 1 回、
    `/sdd-impl` の記録の突き合わせ、tasks の規約の記録ファイルの例外、（`docs-structure.test.ts` の優先度の検査と tech.md の Testing の 2 行は済）。段 5・6 から残る「解説の例を憲章に照らす」も未判断。
 5. **【段 8 の spec】段 7 の予防策を入力に入れる**: 検出側の行、OS の 3 つの行（時間・権限・道具）、プロセスを扱うタスクの `sandbox-exec`、
