@@ -127,7 +127,27 @@ its mark when the child tries to connect, not at exit, so a child that is killed
 test. The `stop()` of a started command signals the process group only, and `readProcessState` reports a `ps`
 that cannot start (as under `sandbox-exec`) as unavailable, so the tests that need it skip with a reason instead of
 failing. The stage guide is [docs/stages/7-testing-and-simple-evals.md](docs/stages/7-testing-and-simple-evals.md).
-Stage 8 adds input limits and rate limiting. The commands below are the tasks that `mise tasks ls` lists.
+
+Stage 8 ([spec 008](specs/008-safety-and-next-steps/spec.md), safety and next steps) is implemented (no new
+third-party dependencies). It adds `src/lib/ai/limits.ts` as the single point of definition for all 10 numeric/frozen
+limit constants and the default chat bucket key (`CHAT_MAX_BODY_BYTES`, `CHAT_MAX_MESSAGES`,
+`CHAT_MAX_MESSAGE_CHARS`, `CHAT_MAX_TOTAL_CHARS`, `CHAT_RATE_LIMIT`, `CHAT_RATE_LIMIT_KEY`,
+`EXTRACT_MAX_TEXT_CHARS`, `AGENT_MAX_REQUEST_CHARS`, `DEFAULT_AGENT_LIMITS`, `AGENT_LIMIT_CEILINGS`,
+`MAX_APPROVAL_ROUNDS`), along with `LimitConfigError`, the injectable-clock in-memory fixed-window rate limiter
+`createRateLimiter`, and the bounded UTF-8 body reader `readBodyWithinLimit`. `handleChatRequest`
+(`src/lib/ai/chat.ts`) now enforces `rate limit (429 + Retry-After) → body size (413 / 400 invalid-body) → strict schema + count/length limits (400)`
+before calling the model, using the single default bucket key (ignoring untrusted `X-Forwarded-For` / `X-Real-IP`
+headers) and logging nothing on rejection; `src/app/api/chat/route.ts` is unchanged. `parseChatRequest`
+(`src/lib/ai/chat-request.ts`) adds stages 8–10 (`too-many-messages`, `message-too-long`, `total-text-too-long`).
+`extractTask` (`src/lib/ai/extract-task.ts`) enforces `EXTRACT_MAX_TEXT_CHARS`, `createGuardedAgent`
+(`src/lib/ai/agent.ts`) enforces non-blank requests and `AGENT_MAX_REQUEST_CHARS`, and `agent.ts` and
+`scripts/agent-session.ts` re-export agent/session limits from `limits.ts` so numeric definitions live in one place.
+Stage 8 also adds structural prompt-injection boundary tests (`tests/unit/prompt-injection.test.ts`; no keyword
+blocklist filter), mocked `413` / `429` E2E tests in `tests/e2e/chat.spec.ts`, the Stage 8 guide
+[docs/stages/8-safety-and-next-steps.md](docs/stages/8-safety-and-next-steps.md) with verified
+`from-genai-to-agentic-ai` module links for all six out-of-scope domains, the 8-stage roadmap table in `README.md`,
+and offline link verification (`tests/unit/graduation-links.test.ts`). The commands below are the tasks that
+`mise tasks ls` lists.
 
 ## Sources of truth
 
@@ -214,7 +234,7 @@ and record the skip in the PR body.
 
 One Next.js App Router app. UI and route handlers live in `src/app/`. Server-side AI
 logic lives in `src/lib/ai/`, one concept per file. `app` may import `lib`; `lib` never
-imports `app`. Gate scripts live in `scripts/`. As of stage 7, `src/` holds:
+imports `app`. Gate scripts live in `scripts/`. As of stage 8, `src/` holds:
 
 - `src/app/layout.tsx`, `src/app/page.tsx` (Server Components; the page renders `<Chat />`), and
   `src/app/globals.css` (Tailwind CSS v4).
@@ -226,7 +246,8 @@ imports `app`. Gate scripts live in `scripts/`. As of stage 7, `src/` holds:
   runtime only, it loads `model-startup.ts` and runs the startup check. It reads `NEXT_RUNTIME` and no other
   environment variable.
 - `src/lib/ai/model-allowlist.ts`, `model.ts` (`selectModel`, `selectModelFromEnv`, `ModelConfigError`,
-  `PROVIDER_BASE_URLS`), `model-startup.ts` (`checkModelEnvAtStartup`), `basics.ts` (`callModel`,
+  `PROVIDER_BASE_URLS`), `model-startup.ts` (`checkModelEnvAtStartup`), `limits.ts` (all 10 limit constants +
+  `CHAT_RATE_LIMIT_KEY`, `LimitConfigError`, `createRateLimiter`, `readBodyWithinLimit`), `basics.ts` (`callModel`,
   `toCallFailedError`), `chat.ts` (`streamChat`, `handleChatRequest`), `chat-request.ts` (`parseChatRequest`),
   `extract-task.ts` (`extractTask`, `TASK_SCHEMA`), `agent.ts` (`createGuardedAgent`, `STOP_REASONS`,
   `AgentConfigError`), `task-store.ts` (`createTaskStore`), `ollama.ts` (among the files of `src/` and
@@ -234,7 +255,8 @@ imports `app`. Gate scripts live in `scripts/`. As of stage 7, `src/` holds:
   `parseEvalSet`, `EvalSetError`), `eval-score.ts` (`scoreTask`, the three rules), and `eval-run.ts` (`runEval`,
   `EvalCallFailedError`). `eval-run.ts` is the only one that calls a model, through `extractTask`; `eval-cases.ts` imports
   `extract-task.ts` for the priority constants only, and `eval-score.ts` imports types only; neither reads a clock,
-  an environment variable, a file, or the network.
+  an environment variable, a file, or the network. `limits.ts` imports only `server-only` and touches no model ID,
+  environment variable, network, or filesystem.
 
 `scripts/hello.ts`, `scripts/extract-task.ts`, `scripts/task-agent.ts`, and `scripts/eval.ts` get their model from
 `selectModelFromEnv` (`scripts/eval-session.ts` holds what `eval.ts` prints and its exit code) and share `scripts/model-choice.ts` (`chooseModel`, `connectionHelp`). They and the chat
@@ -242,7 +264,7 @@ route (under `mise run dev`) are the only code that calls a real model, the one 
 `AI_MODEL` choose, a cloud provider included; they run by hand and never under `verify`, the hooks, or CI.
 
 Several concepts have exactly one place where they are defined, and a check enforces it.
-The first four rows exist today; the last row is planned and arrives with its stage:
+All five rows are in place:
 
 | Concept | Defined only in | Enforced by | Status |
 | --- | --- | --- | --- |
@@ -250,7 +272,7 @@ The first four rows exist today; the last row is planned and arrives with its st
 | Ollama address and model object (`OLLAMA_BASE_URL`, `OLLAMA_MODEL_ID`, `createOllamaModel`) | `src/lib/ai/ollama.ts` | `tests/unit/chat-contract.test.ts` scan: `createOpenAICompatible(` and `11434` appear in no other file under `src/`, `scripts/`, `tests/` (fixtures excepted) | in place (stage 3) |
 | Agent construction | `createGuardedAgent` in `src/lib/ai/agent.ts` | `tests/unit/agent-scans.test.ts` scan: `new ToolLoopAgent` appears in no other file under `src/`, `scripts/`, `tests/`, as a whole word and comments included (the scan test itself and fixtures excepted); `tests/unit/agent-contract.test.ts` checks that `agent.ts` holds exactly one such call, and its `@ts-expect-error` lines, which `mise run typecheck` checks, pin that the options accept only `model`, `store`, and `limits` | in place (stage 5) |
 | Provider/model selection (`AI_PROVIDER`, `AI_MODEL`, the three API key variables, `selectModel`, `PROVIDER_BASE_URLS`) | `src/lib/ai/model.ts` | `tests/unit/model-contract.test.ts` scan: `createOpenAI(`, `createAnthropic(`, `createGoogleGenerativeAI(` and the specifiers of `@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google` appear in no other file under `src/`, `scripts/`, `tests/`, and none of the five variables is read by name outside `model.ts`; no environment object is reached in `src/` or `scripts/` outside `model.ts`, except `process.env.NEXT_RUNTIME` in `src/instrumentation.ts`; fixtures under `tests/fixtures/` are not scanned. `tests/unit/model-startup.test.ts` startup check: an invalid `AI_PROVIDER` ends `next dev` with a fixed sentence before it takes a request | in place (stage 6) |
-| Input limits and rate limiting | `src/lib/ai/limits.ts` | 400 / 413 / 429 tests | planned (stage 8) |
+| Input limits and rate limiting (all 10 limit constants, `CHAT_RATE_LIMIT_KEY`, `createRateLimiter`, `readBodyWithinLimit`) | `src/lib/ai/limits.ts` | `tests/unit/limits.test.ts`, `tests/unit/chat-limits.test.ts` (429 / 413 / 400 and rejection precedence), and `tests/unit/limits-contract.test.ts` (`server-only`, isolation scans, positive finite integer invariants, and AST scan forbidding duplicate declarations of all 11 constants in `src/` and `scripts/`) | in place (stage 8) |
 
 Tests live in `tests/unit/` (Vitest) and `tests/e2e/` (Playwright). Never put tests next
 to the sources. E2E tests import `test` and `expect` from `tests/e2e/fixtures.ts`, whose

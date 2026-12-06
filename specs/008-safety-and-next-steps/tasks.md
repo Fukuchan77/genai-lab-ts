@@ -138,7 +138,7 @@ _Depends:_ 4
 _Requirements:_ 8.9, 8.10, 10.1, 10.2, 10.3
 _Traces:_ REQ-008, REQ-010, DES-6, DES-10
 
-- [ ] 5.1 `AGENTS.md` と `.sdd/steering/`（`product.md`・`tech.md`・`structure.md`）を段 8 完了状態に同期する。`AGENTS.md`（英語）は Current state に段 8 の概要を追加し、Architecture に `src/lib/ai/limits.ts` を加え、Single Points of Definition 表の `Input limits and rate limiting` 行を `in place (stage 8)` と実際の検査テスト（`tests/unit/limits.test.ts`・`chat-limits.test.ts`・`limits-contract.test.ts`）に更新する。`.sdd/steering/`（日本語）は `product.md` の状態、`tech.md` の `limits.ts`・`/api/chat` 拒否順・構造的防御の規約、`structure.md` の状態・ディレクトリ表・Single Points of Definition・import 規約を更新する。新規第三者依存がゼロであることも確認する。
+- [x] 5.1 `AGENTS.md` と `.sdd/steering/`（`product.md`・`tech.md`・`structure.md`）を段 8 完了状態に同期する。`AGENTS.md`（英語）は Current state に段 8 の概要を追加し、Architecture に `src/lib/ai/limits.ts` を加え、Single Points of Definition 表の `Input limits and rate limiting` 行を `in place (stage 8)` と実際の検査テスト（`tests/unit/limits.test.ts`・`chat-limits.test.ts`・`limits-contract.test.ts`）に更新する。`.sdd/steering/`（日本語）は `product.md` の状態、`tech.md` の `limits.ts`・`/api/chat` 拒否順・構造的防御の規約、`structure.md` の状態・ディレクトリ表・Single Points of Definition・import 規約を更新する。新規第三者依存がゼロであることも確認する。
   _Boundary:_ `AGENTS.md`, `.sdd/steering/product.md`, `.sdd/steering/tech.md`, `.sdd/steering/structure.md`
   _Depends:_ 4
   _Requirements:_ 10.1, 10.2, 10.3
