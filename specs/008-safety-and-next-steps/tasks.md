@@ -82,7 +82,7 @@ _Depends:_ 2.1, 2.2
 _Requirements:_ 1.1, 1.2, 1.3, 1.4, 1.5, 5.5, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 8.6, 8.7, 8.8, 8.9, 8.10
 _Traces:_ REQ-001, REQ-005, REQ-006, REQ-008, DES-6, DES-7, DES-8
 
-- [ ] 3.1 (P) `tests/unit/limits-contract.test.ts` を実装し、`src/lib/ai/limits.ts` の契約と単一定義走査を AST（`typescript/sync`）と子プロセス起動で検証する。検証対象: (a) `import "server-only";` の独立文と通常 Node 拒否／`--conditions=react-server` 読み込み成功、(b) `MODEL_ALLOWLIST` のモデル ID・環境オブジェクト（`process` / `env` / `import.meta` / `globalThis` / `Deno` / `Bun`）・`node:`・`fetch`・`ai`・`@ai-sdk/*` の不使用、(c) 10 個の数値／凍結オブジェクト上限定数の全数値が 1 以上の有限整数かつ `DEFAULT_AGENT_LIMITS <= AGENT_LIMIT_CEILINGS` かつ `Object.isFrozen`（および文字列キー `CHAT_RATE_LIMIT_KEY` が非空文字列）、(d) `src/`・`scripts/` の `limits.ts` 以外で計 11 個の定数名に対する初期化付き宣言（`const <NAME> = ...`）が 0 件であること（`export { ... } from "./limits.ts"` は許可、陽性・陰性コントロールテストつき）。
+- [x] 3.1 (P) `tests/unit/limits-contract.test.ts` を実装し、`src/lib/ai/limits.ts` の契約と単一定義走査を AST（`typescript/sync`）と子プロセス起動で検証する。検証対象: (a) `import "server-only";` の独立文と通常 Node 拒否／`--conditions=react-server` 読み込み成功、(b) `MODEL_ALLOWLIST` のモデル ID・環境オブジェクト（`process` / `env` / `import.meta` / `globalThis` / `Deno` / `Bun`）・`node:`・`fetch`・`ai`・`@ai-sdk/*` の不使用、(c) 10 個の数値／凍結オブジェクト上限定数の全数値が 1 以上の有限整数かつ `DEFAULT_AGENT_LIMITS <= AGENT_LIMIT_CEILINGS` かつ `Object.isFrozen`（および文字列キー `CHAT_RATE_LIMIT_KEY` が非空文字列）、(d) `src/`・`scripts/` の `limits.ts` 以外で計 11 個の定数名に対する初期化付き宣言（`const <NAME> = ...`）が 0 件であること（`export { ... } from "./limits.ts"` は許可、陽性・陰性コントロールテストつき）。
   _Boundary:_ `tests/unit/limits-contract.test.ts`
   _Depends:_ 2.1, 2.2
   _Requirements:_ 1.1, 1.2, 1.3, 1.4, 1.5, 5.5, 8.7, 8.10
@@ -90,7 +90,7 @@ _Traces:_ REQ-001, REQ-005, REQ-006, REQ-008, DES-6, DES-7, DES-8
   _Done when:_ `limits-contract.test.ts` が `server-only`・非環境参照・モデル ID なし・10 上限定数の正の有限整数／既定≦天井／凍結不変条件・計 11 定数の単一定義走査（陽性・陰性コントロール含む）をすべて検証して緑になり、`limits.ts` の定数を他ファイルへ重複宣言した変異を検出する
   _Prove:_ `server-only` 検証（from 1） → `limits.ts` から `import "server-only";` を外して赤; 環境変数非参照（from 1） → `limits.ts` に `process.env` を一時追加して赤; モデル ID なし（from 1） → `limits.ts` に allowlist のモデル ID リテラルを一時追加して赤; 正の有限整数・既定≦天井・凍結不変条件 → `limits.ts` で一時的に `CHAT_MAX_MESSAGES = 0`（または `DEFAULT_AGENT_LIMITS` の `Object.freeze` 削除）にして赤; 重複定義走査（from 1, from 2.2） → `agent.ts` または `agent-session.ts` に `const MAX_APPROVAL_ROUNDS = 5;` を一時再定義して `limits-contract.test.ts` が赤（M-7）
 
-- [ ] 3.2 (P) `tests/unit/prompt-injection.test.ts`（`{ timeout: 1000 }`）を実装し、直接および間接プロンプトインジェクションに対する構造的防御を `MockLanguageModelV4` で決定論的に検証する。(a) `/api/chat`: システム指示上書き風のユーザー文が `CHAT_SYSTEM` を変えず `user` ロールとしてのみ渡され、キーワード遮断されずに通過すること（6.1, 6.6）、および `role: "system"`・`providerMetadata`・未知キーの注入試みがモデル未呼び出しで 400 拒否されること（6.2）、(b) `extractTask`: 注入風の `text` がシステム指示へ埋め込まれず `user` メッセージにのみ入り、モデルがスキーマ違反応答を返した場合は `ExtractFailedError` で応答本文を漏えいせず拒否すること（6.3, 6.6）、(c) `createGuardedAgent`: 依頼文の直接注入および `listTasks` が返すタスク `title` 内の間接注入（破壊的削除を命じる文）によりモデルが `deleteTask` / `addTask` を呼んでも、`toolApproval` で必ず `status: "awaiting-approval"` で停止してストア未変更であること（6.4）、`"deny"` でストア未変更かつ固定 `DENIAL_REASON` のみモデルへ返ること（6.5）、かつキーワード遮断で正常開始が弾かれないこと（6.6）。
+- [x] 3.2 (P) `tests/unit/prompt-injection.test.ts`（`{ timeout: 1000 }`）を実装し、直接および間接プロンプトインジェクションに対する構造的防御を `MockLanguageModelV4` で決定論的に検証する。(a) `/api/chat`: システム指示上書き風のユーザー文が `CHAT_SYSTEM` を変えず `user` ロールとしてのみ渡され、キーワード遮断されずに通過すること（6.1, 6.6）、および `role: "system"`・`providerMetadata`・未知キーの注入試みがモデル未呼び出しで 400 拒否されること（6.2）、(b) `extractTask`: 注入風の `text` がシステム指示へ埋め込まれず `user` メッセージにのみ入り、モデルがスキーマ違反応答を返した場合は `ExtractFailedError` で応答本文を漏えいせず拒否すること（6.3, 6.6）、(c) `createGuardedAgent`: 依頼文の直接注入および `listTasks` が返すタスク `title` 内の間接注入（破壊的削除を命じる文）によりモデルが `deleteTask` / `addTask` を呼んでも、`toolApproval` で必ず `status: "awaiting-approval"` で停止してストア未変更であること（6.4）、`"deny"` でストア未変更かつ固定 `DENIAL_REASON` のみモデルへ返ること（6.5）、かつキーワード遮断で正常開始が弾かれないこと（6.6）。
   _Boundary:_ `tests/unit/prompt-injection.test.ts`
   _Depends:_ 2.1, 2.2
   _Requirements:_ 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 8.6, 8.10
@@ -98,7 +98,7 @@ _Traces:_ REQ-001, REQ-005, REQ-006, REQ-008, DES-6, DES-7, DES-8
   _Done when:_ `prompt-injection.test.ts` が 6.1〜6.6 の直接注入・間接注入・スキーマ拒否・承認待ち・拒否理由固定・キーワード遮断不在をすべて 1 秒以内で検証して緑になる
   _Prove:_ `/api/chat` の `CHAT_SYSTEM` 固定と `user` データ扱い → `chat.ts` でユーザー文を `instructions` へ混ぜて赤; `role: "system"` / `providerMetadata` 拒否 → `chat-request.ts` で `"system"` を許可して赤; `extractTask` のシステム非混入 → `extract-task.ts` で `config.text` を `systemText` へ入れて赤; `extractTask` のスキーマ違反時応答非漏えい → `ExtractFailedError` メッセージにモデルの生応答を含めて赤; `createGuardedAgent` の直接・間接注入に対する `toolApproval` 停止 → `agent.ts` で `deleteTask` の `toolApproval` を外して `prompt-injection.test.ts` が赤（M-6）; `"deny"` 時のストア不変 → `agent.ts` で拒否時にもツール実行を許可（`toolApproval` 解除）してストア不変検証が赤; `"deny"` 時の固定拒否文 → `DENIAL_REASON` を変えて赤; キーワード遮断不在 → 注入風文字列を拒否する仮コードを挟むと正常通過テストが赤
 
-- [ ] 3.3 (P) `tests/e2e/chat.spec.ts` にモック応答（`routeChat`）による `413`（`{"error":"payload-too-large"}`＋秘密詳細付き）および `429`（`Retry-After: 30`＋`{"error":"rate-limit-exceeded"}`＋秘密詳細付き）の E2E テストを追加する（`@smoke` タグは付けず、憲章 D5 に従い `mise run e2e:all` で実行する）。チャット画面が既存の固定エラー文言（`role="alert"`）を表示し、レスポンス本文や内部コードを画面に漏らさず、続く送信でエラー表示が消えて正常応答を受け取れることを検証する。
+- [x] 3.3 (P) `tests/e2e/chat.spec.ts` にモック応答（`routeChat`）による `413`（`{"error":"payload-too-large"}`＋秘密詳細付き）および `429`（`Retry-After: 30`＋`{"error":"rate-limit-exceeded"}`＋秘密詳細付き）の E2E テストを追加する（`@smoke` タグは付けず、憲章 D5 に従い `mise run e2e:all` で実行する）。チャット画面が既存の固定エラー文言（`role="alert"`）を表示し、レスポンス本文や内部コードを画面に漏らさず、続く送信でエラー表示が消えて正常応答を受け取れることを検証する。
   _Boundary:_ `tests/e2e/chat.spec.ts`
   _Depends:_ 2.1
   _Requirements:_ 8.8, 8.9
@@ -108,7 +108,9 @@ _Traces:_ REQ-001, REQ-005, REQ-006, REQ-008, DES-6, DES-7, DES-8
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- Added `tests/unit/limits-contract.test.ts` (8 tests: positive finite integer invariants, `server-only` subprocess checks, isolation scans, and 11-constant Single Point of Definition AST scan) and verified M-7 mutation.
+- Added `tests/unit/prompt-injection.test.ts` (7 tests: direct & indirect injection across `/api/chat`, `extractTask`, and `createGuardedAgent`, confirming no keyword filter) and verified M-6 mutation.
+- Added mocked `413` and `429` (`Retry-After: 30`) E2E tests to `tests/e2e/chat.spec.ts` (22/22 passed, `@smoke` count unchanged).
 
 ---
 
