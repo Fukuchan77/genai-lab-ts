@@ -187,6 +187,9 @@ const CLOCK_PATTERNS = [
   { name: "performance", pattern: /\bperformance\b/g },
   { name: "process.hrtime", pattern: /\bprocess\s*\.\s*hrtime\b/g },
   { name: "node:perf_hooks", pattern: /\bnode:perf_hooks\b/g },
+  // Added after stage 7 (act.md Next Actions 3): both read a clock and the four names above missed them.
+  { name: "process.uptime", pattern: /\bprocess\s*\.\s*uptime\b/g },
+  { name: "Temporal", pattern: /\bTemporal\b/g },
 ] as const;
 
 /** Every clock pattern in the code of `source`, comments left out, as `line <n>: <name>` in line order. */
@@ -294,6 +297,8 @@ describe("the three eval modules read no clock (1.8, 3.6)", { timeout: 1000 }, (
     ["the high-resolution clock", "const at = process.hrtime.bigint();", ["process.hrtime"]],
     ["a chain broken over two lines", "const at = process\n  .hrtime();", ["process.hrtime"]],
     ["the timing module", 'import { x } from "node:perf_hooks";', ["node:perf_hooks"]],
+    ["the process uptime", "const at = process.uptime();", ["process.uptime"]],
+    ["the Temporal clock", "const at = Temporal.Now.instant();", ["Temporal"]],
   ])("finds %s (control)", (_name, source, names) => {
     expect(clockReads(source)).toEqual(names.map((name) => `line 1: ${name}`));
   });
