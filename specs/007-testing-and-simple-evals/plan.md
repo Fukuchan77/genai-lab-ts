@@ -113,7 +113,7 @@ flowchart TD
 
 - **Responsibility**: 単体テストが起こす手動スクリプトの子プロセスで、すべての宛先への接続を失敗させ、違反を親のテストの失敗にする。
 - **Public interface**: preload `child-network-guard.mjs`（副作用だけ。`net.Socket.prototype.connect` と `globalThis.fetch` を置き換え、
-  `exit` で印 `CHILD_NETWORK_VIOLATION <kind>:<target>` を標準エラーに 1 行ずつ出して終了コードを 97 にする）。`sandbox.ts` に
+  接続を塞いだ時点で印 `CHILD_NETWORK_VIOLATION <kind>:<target>` を標準エラーに 1 行ずつ出し、自分で終わる子は `exit` で終了コードを 97 にする。後でシグナルで終わる子にも印が残る）。`sandbox.ts` に
   `SCRIPT_TASKS`（`["hello", "extract", "agent", "eval"]`）、`runGuardedNode(argv, options): GuardedResult`（印を数えるだけ）、
   `runScriptTask(name, options): GuardedResult`（`taskArgv(name)` を `runGuardedNode` で起動し、違反があれば `expect` で失敗させる）、
   `CHILD_NETWORK_VIOLATION_EXIT_CODE`（97）。
@@ -465,8 +465,8 @@ export function runScriptTask(name: (typeof SCRIPT_TASKS)[number], options?: { e
 | モデルが usage を報告しない | その値を 0 と数える | 3.3 |
 | 全ケースが不合格 | 合格率 0%、終了コード 0 | 4.3 |
 | モデルの設定が不正 | `chooseModel` の固定の文、`evaluate` を呼ばずに 1 | 4.4 |
-| 子プロセスが接続を試み、例外を握りつぶす | preload が `exit` で印を出し、終了コードを 97 にする。`runScriptTask` は印で失敗 | 5.2 |
-| 子プロセスが `process.exit()` で即座に終わる | `exit` のハンドラは同期で走るので印は出る（`process.exit` でも `exit` イベントは発火する） | 5.2 |
+| 子プロセスが接続を試み、例外を握りつぶす | preload が接続の時点で印を出し、`exit` で終了コードを 97 にする。`runScriptTask` は印で失敗（後でシグナルで終わる子も同じ） | 5.2 |
+| 子プロセスが `process.exit()` で即座に終わる | 印は接続の時点で同期で書くので残る。`process.exit` でも `exit` イベントは発火し、終了コードは 97 になる | 5.2 |
 | 片付けの時点でプロセスがもう終わっている | グループへの SIGTERM / SIGKILL は `ESRCH` を無視。2 回目の `stop()` は同じ Promise を返す | 5.4、5.5 |
 | 孫が SIGTERM を無視する | 猶予の後のグループへの SIGKILL で止まる | 5.5 |
 | カバレッジがしきい値を下回る | `ERROR: Coverage for branches (<値>%) does not meet global threshold (<しきい値>%)`、終了コード 1 | 6.2 |

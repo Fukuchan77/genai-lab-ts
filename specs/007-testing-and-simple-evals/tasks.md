@@ -119,7 +119,7 @@
 
 ## 1. 依存の追加
 
-- [ ] 1 (P) `@vitest/coverage-v8` を、宣言の検査を先に書いて exact で足す
+- [x] 1 (P) `@vitest/coverage-v8` を、宣言の検査を先に書いて exact で足す
   - 決定（plan C7、Constitution Compliance の原則 10、research I-1・I-5、ADR-1）: devDependency `@vitest/coverage-v8` を exact
     `5.1.2` で足す（`vitest` 5.1.2 と同じ版に縛られる）。足す前に `pnpm view @vitest/coverage-v8@5.1.2 time peerDependencies` で、
     公開から 24 時間を過ぎていることと peer の `vitest` がいまの版と合うことを確かめ直す（違えば同じ組の版を選び、選んだ版と
@@ -140,6 +140,11 @@
 
 ### Implementation Notes
 
+- タスク 1（コミット 6002e76）: RED は `repo-policy.test.ts` 1 failed / 53 passed（`-   "@vitest/coverage-v8",`）。GREEN は
+  `pnpm add -D -E`、`mise run verify`（35 ファイル / 1416 テスト、E2E 2 件）と `mise run security` が緑。変異 3 件はすべて赤
+  （行の削除、`^` の付与、ロックファイルを HEAD に戻すと `ERR_PNPM_OUTDATED_LOCKFILE`）。ロックファイルは +106 / -2 で、
+  research I-1 の +107 / -2 と 1 行違う。I-1 に無い推移的依存 `ast-v8-to-istanbul`・`js-tokens`・`magicast`・`tinyrainbow` も入った。
+
 ---
 
 ## 2. 評価セット・採点・評価の流れ（`src/lib/ai/`）
@@ -149,7 +154,7 @@ _Depends:_ none
 _Requirements:_ 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 8.2, 8.3, 9.1, 9.2, 9.3, 9.5
 _Traces:_ REQ-001, REQ-002, REQ-003, REQ-008, REQ-009, DES-3.1, DES-3.2, DES-3.3, DES-3.9
 
-- [ ] 2.1 (P) 評価セットとその検証（`eval-cases.ts`）を、性質と拒否のテストを先に書いて作る
+- [x] 2.1 (P) 評価セットとその検証（`eval-cases.ts`）を、性質と拒否のテストを先に書いて作る
   - 決定（plan C1、「Data Model」、「Interfaces / Contracts」の `eval-cases.ts`、ADR-6）:
     - 公開: `EVAL_CASES: unknown`（「コミットされる生のデータ。型は `unknown` にして検証を飛ばせなくする」）、`EVAL_SET_SCHEMA`、
       `type EvalCase`、`parseEvalSet(raw: unknown): readonly EvalCase[]`、`class EvalSetError`（`name` は `"EvalSetError"`、`cause` なし、
@@ -314,6 +319,11 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-008, REQ-009, DES-3.1, DES-3.2, DES-3.3
 
 ### Implementation Notes
 
+- タスク 2.1（コミット 3bfce13）: RED はモジュールなしで読み込み失敗、スタブで 48 failed / 6 passed。GREEN は `mise run test`
+  36 ファイル / 1471 テスト（`eval-cases.test.ts` 55 件）。`_Prove:_` の変異はすべて赤。最初に生き残った「位置で並べ替えない」は
+  テストを 1 件足して閉じた。`superRefine` に `when: Array.isArray(value)` を付けた（別のケースの型違いがあると重複の検査が飛ぶ。
+  zod 4.6.7 で実測）。同じケースの同じフィールドは `issues` に 1 回だけ出す。最も遅い新しいテストは 2.82 ms。
+
 ---
 
 ## 3. 子プロセスの遮断と片付け
@@ -323,14 +333,14 @@ _Depends:_ none
 _Requirements:_ 5.1, 5.2, 5.3, 5.4, 5.5, 8.1
 _Traces:_ REQ-005, REQ-008, DES-3.5, DES-3.6, DES-3.9
 
-- [ ] 3.1 (P) 子プロセスの遮断（preload と `runGuardedNode`・`runScriptTask`）を、効き目と非空虚のテストを先に書いて作る
+- [x] 3.1 (P) 子プロセスの遮断（preload と `runGuardedNode`・`runScriptTask`）を、効き目と非空虚のテストを先に書いて作る
   - 決定（plan C5、「Interfaces / Contracts」の子プロセスの遮断、Error Handling の 11・12 行目、research I-9、ADR-5）:
-    - `tests/unit/helpers/child-network-guard.mjs`（副作用だけ）: 「`net.Socket.prototype.connect` と `globalThis.fetch` を置き換え、`exit` で印
-      `CHILD_NETWORK_VIOLATION <kind>:<target>` を標準エラーに 1 行ずつ出して終了コードを 97 にする」。ループバックを含むすべての宛先を
+    - `tests/unit/helpers/child-network-guard.mjs`（副作用だけ）: 「`net.Socket.prototype.connect` と `globalThis.fetch` を置き換え、接続を塞いだ時点で印
+      `CHILD_NETWORK_VIOLATION <kind>:<target>` を標準エラーに 1 行ずつ出し、`exit` で終了コードを 97 にする」。ループバックを含むすべての宛先を
       塞ぐ。宛先は「`host:port` か origin だけ。パス・クエリ・本文・ヘッダは書かない」。`http.get` の経路では `connect` が配列の形の引数
       （`[options, cb]`）で呼ばれるので、宛先の取り出しは引数の正規化に対応させる（research I-9。ユニットの遮断の `socketTarget` と
-      同じ考え方で、コードは写さず書く）。スクリプトが例外を握りつぶしても、`process.exit()` で即座に終わっても印が出る（`exit` の
-      ハンドラは同期で走る）。
+      同じ考え方で、コードは写さず書く）。スクリプトが例外を握りつぶしても、`process.exit()` で即座に終わっても、後でシグナルで終わっても印が残る
+      （印は同期で書く）。
     - `sandbox.ts` に足す: `SCRIPT_TASKS`（`["hello", "extract", "agent", "eval"] as const`）、`CHILD_NETWORK_VIOLATION_EXIT_CODE`（97）、
       `GuardedResult`（`CommandResult` と `networkViolations: readonly string[]`）、`runGuardedNode(argv, { env?, timeoutMs?, guard? })`、
       `runScriptTask(name, { env?, timeoutMs? })`。`runGuardedNode` は「`env`（既定 `isolatedEnv()`）に
@@ -364,7 +374,7 @@ _Traces:_ REQ-005, REQ-008, DES-3.5, DES-3.6, DES-3.9
   _Prove:_ `fetch` を塞ぐ → preload から `globalThis.fetch` の置き換えを外すと (a) が赤; `http` の接続 → `connect` の置き換えを外すと (b) が
   赤; 配列の形の引数 → 宛先の取り出しを `args[0]` だけにすると (b) の宛先の検査が赤; ループバックを塞ぐ → `127.0.0.1` を通すと (a) が赤;
   Ollama のポート → `OLLAMA_BASE_URL` のポートを通すと (d) が赤; 印と 97 → `exit` のハンドラで終了コードを変えないと (a) が赤; 握りつぶす
-  子と即座に終わる子 → 印を `exit` ではなく `beforeExit` で出すと (e) の `process.exit(0)` の子が赤; 宛先だけ → 印に URL 全体を書くと (f)
+  子と即座に終わる子 → 印を接続の時点ではなく `exit` でまとめて出すと、通信のあとにシグナルで終わる子の検査が赤; 宛先だけ → 印に URL 全体を書くと (f)
   が赤; 非空虚 → `guard: false` でも `NODE_OPTIONS` を入れると (c) が赤; 引き継がない → 渡された `NODE_OPTIONS` の後ろに `--import` を
   つなぐと (g) が赤; 違反で失敗する → `runScriptTask` から `expect(…).toEqual([])` を消すと (h) が赤; 名前の拒否 → `SCRIPT_TASKS` の
   検査を消すと `sandbox.test.ts` が赤
@@ -421,6 +431,13 @@ _Traces:_ REQ-005, REQ-008, DES-3.5, DES-3.6, DES-3.9
   が赤; グループが空になる → SIGKILL をグループではなくリーダーの PID に送ると (d) が赤
 
 ### Implementation Notes
+
+- タスク 3.1（コミット 1dd3dd1）: RED は `runGuardedNode is not a function`、遮断なしのスタブで 13 failed / 15 passed。GREEN は
+  `mise run test` 36 ファイル / 1433 テスト、並列の繰り返し 20 回で失敗 0。`_Prove:_` の変異 12 件と追加の 6 件はすべて赤、3 秒の
+  遅延の変異でも空振りしない。最も遅い新しいテストは 329 ms。
+- `NODE_OPTIONS=--import=` の値は絶対パスではなく file URL にした（パスの空白で option が分かれないように）。
+- ship の Codex レビュー（HIGH）: 印を `exit` で出す形では、通信のあとにシグナルで終わる子の違反が消えた。印を接続の時点で書く形に
+  直し、回帰テストを 1 件足した（RED は `expected [] to deeply equal [ Array(1) ]`）。
 
 ---
 
