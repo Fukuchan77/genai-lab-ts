@@ -16,6 +16,7 @@ import { checkModelEnvAtStartup, type StartupDeps } from "@/lib/ai/model-startup
 import {
   isolatedEnv,
   type RunningCommand,
+  readProcessState,
   resolveTool,
   runCommand,
   startCommand,
@@ -508,7 +509,7 @@ describe("stop is one procedure on the process group, run once (007 5.4, 5.5)", 
     await expect(running.stop()).resolves.toMatchObject({ status: 0, spawnError: null });
   });
 
-  it("does not fail for a process that has ended and is not reaped yet", async () => {
+  it("does not fail for a process that has ended and is not reaped yet", async (context) => {
     const running = startCommand([
       resolveTool("node"),
       "--eval",
@@ -518,10 +519,21 @@ describe("stop is one procedure on the process group, run once (007 5.4, 5.5)", 
     // Ends the process, then watches it without giving up the event loop, so that Node cannot reap it before
     // `stop` has sent its first signal. macOS answers a signal to such a group with EPERM, not with ESRCH.
     process.kill(-leader, "SIGKILL");
-    const state = () => runCommand(["/bin/ps", "-o", "stat=", "-p", String(leader)]).stdout.trim();
+    const first = readProcessState(leader);
+    if (!first.available) {
+      await running.stop();
+      // The state cannot be observed (ps cannot start under sandbox-exec), so the premise of this test does not hold.
+      context.skip(
+        `ps cannot be started (${first.spawnError}): the zombie state cannot be observed here`,
+      );
+      return;
+    }
     const deadline = performance.now() + 5000;
-    let seen = state();
-    while (!seen.startsWith("Z") && performance.now() < deadline) seen = state();
+    let seen = first.state;
+    while (!seen.startsWith("Z") && performance.now() < deadline) {
+      const next = readProcessState(leader);
+      seen = next.available ? next.state : "";
+    }
 
     const stopping = running.stop();
 

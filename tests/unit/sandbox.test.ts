@@ -8,6 +8,7 @@ import {
   expectGateFailure,
   expectGateSuccess,
   isolatedEnv,
+  readProcessState,
   resolveTool,
   runCommand,
   runScriptTask,
@@ -246,3 +247,39 @@ function flagValues(argv: readonly string[], flag: string): string[] {
   });
   return values;
 }
+
+// `readProcessState` is the one way a test reads the state of a process with `ps`. Under `sandbox-exec` a spawn of
+// `/bin/ps` fails with EPERM, and an empty answer must not be mistaken for a state (research R-4 (a)).
+describe("readProcessState", { timeout: 1000 }, () => {
+  it("reports the state letters of a process that exists", (context) => {
+    const observed = readProcessState(process.pid);
+    if (!observed.available) context.skip(`ps cannot be started (${observed.spawnError})`);
+
+    expect(observed).toMatchObject({ available: true });
+    expect(observed.available && observed.state).toMatch(/^[A-Za-z]/);
+  });
+
+  it("reports that ps is unavailable, with the spawn error, when ps cannot be started", () => {
+    expect(readProcessState(process.pid, "/nonexistent/ps")).toEqual({
+      available: false,
+      spawnError: "ENOENT",
+    });
+  });
+
+  it("does not report an unavailable ps as an empty state", () => {
+    expect(readProcessState(process.pid, "/nonexistent/ps")).not.toHaveProperty("state");
+  });
+
+  it("reports an empty state, still available, for a pid that no longer exists", (context) => {
+    const probe = readProcessState(process.pid);
+    if (!probe.available) context.skip(`ps cannot be started (${probe.spawnError})`);
+    const gone = runCommand([
+      resolveTool("node"),
+      "-e",
+      "process.stdout.write(String(process.pid))",
+    ]);
+    const pid = Number(gone.stdout);
+
+    expect(readProcessState(pid)).toEqual({ available: true, state: "" });
+  });
+});

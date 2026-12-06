@@ -278,6 +278,21 @@ export function runCommand(
   };
 }
 
+/** What `readProcessState` saw: the state letters (empty when no such process), or that `ps` could not be started. */
+export type ProcessState =
+  | { readonly available: true; readonly state: string }
+  | { readonly available: false; readonly spawnError: string };
+
+/**
+ * Reads the state of a process with `ps` (for example `Z` for ended and not reaped). `ps` cannot be started under
+ * `sandbox-exec` (EPERM), so the result says so instead of returning an empty state that looks like "no such process".
+ */
+export function readProcessState(pid: number, psPath = "/bin/ps"): ProcessState {
+  const result = runCommand([psPath, "-o", "stat=", "-p", String(pid)]);
+  if (result.spawnError !== null) return { available: false, spawnError: result.spawnError };
+  return { available: true, state: result.stdout.trim() };
+}
+
 /** The mise tasks of the manual scripts. A unit test starts them through `runScriptTask` only. */
 export const SCRIPT_TASKS = ["hello", "extract", "agent", "eval"] as const;
 
