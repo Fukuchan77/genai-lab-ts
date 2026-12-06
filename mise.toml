@@ -97,6 +97,12 @@ description = "Let the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default
 # (spec 006, 4.4, ADR-7).
 run = "node --env-file-if-exists=.env.local --conditions=react-server scripts/task-agent.ts"
 
+[tasks.eval]
+description = "Score the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default) on the committed eval set and print the pass rate (not part of verify)"
+# Manual only: verify, security, the git hooks and CI never run it (spec 007, 4.7). The react-server condition
+# lets `server-only` load outside Next.js, and `.env.local` is read as for `hello` (spec 006, 4.4, ADR-7).
+run = "node --env-file-if-exists=.env.local --conditions=react-server scripts/eval.ts"
+
 [tasks.runtime]
 description = "Print the versions of Node, pnpm, TypeScript, Next.js, lefthook, gitleaks and osv-scanner (a record, not a check)"
 # Prints only. It compares nothing, so a version change never fails it; versions are pinned elsewhere.
