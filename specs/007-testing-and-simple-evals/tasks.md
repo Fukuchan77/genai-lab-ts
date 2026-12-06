@@ -512,7 +512,7 @@ _Traces:_ REQ-004, REQ-005, REQ-008, REQ-009, DES-3.4, DES-3.5, DES-3.9
   `Unexpected error:` の行に `String(error.cause)` を足すと (h) が赤（入力文・`title`・生の応答・キーは `EvalReport` に入らないので、
   表示の経路はこの 2 つと 2.3 の漏えいの検査で閉じる）
 
-- [ ] 4.2 `mise run eval` の入口とタスクを作り、遮断つきの子プロセスで設定の誤りを確かめる
+- [x] 4.2 `mise run eval` の入口とタスクを作り、遮断つきの子プロセスで設定の誤りを確かめる
   - 決定（plan C4、「Interfaces / Contracts」の mise タスクの表、ADR-8）:
     - `scripts/eval.ts` は「`process.exitCode = await runEvalSession({ select: selectModelFromEnv, evaluate: (model) => runEval(model), out: console.log, err: console.error })`
       だけを持つ」（冒頭のコメントは `hello.ts` と同じ形で、読む順と `mise run eval` の使い方を書く。`eval` の直後に `(` を置かない）。
@@ -550,6 +550,14 @@ _Traces:_ REQ-004, REQ-005, REQ-008, REQ-009, DES-3.4, DES-3.5, DES-3.9
   `mise run verify` で 40 ファイル / 1582 テスト（新規 30 件）、E2E @smoke 2 件。`_Prove:_` の変異はすべて赤、生き残りなし。
   `chooseModel` は `try` の中に置いたので、設定の誤り以外の `select` の失敗も `Unexpected error: <name>` と 1 になる。新しいテストの
   最も遅い 1 件は 1.57 ms。
+- タスク 4.2（コミット d6712ec）: RED は `mise task "eval" does not exist`（`pnpm exec vitest run tests/unit/eval-script.test.ts
+  tests/unit/model-contract.test.ts`、3 failed / 86 passed / 10 skipped。静的な部分は `beforeAll` が失敗して skip）。GREEN は
+  `mise run gate` で 42 ファイル / 1630 テスト、E2E @smoke 2 件。`_Prove:_` の 5 つの変異はすべて赤、生き残りなし（pdca/do.md の表）。
+  `verify` の `run` への `{ task = "eval" }` は走査のテストだけを走らせ、`verify` は実行していない。`model-contract.test.ts` は
+  `MANUAL_MODEL_TASKS` に `eval` を足し、入口の数の期待値とテスト名を 4 から 5 に直した。
+  レビューの指摘で、呼び出しの走査を `.github/workflows/` の全 `.yml` / `.yaml` にした。新しいテストの最も遅い 1 件は、子プロセスの
+  `describe` が 182 ms、静的な `describe` が 2 ms 以下
+  （`pnpm exec vitest run tests/unit/eval-script.test.ts --reporter=verbose`）。
 
 ---
 

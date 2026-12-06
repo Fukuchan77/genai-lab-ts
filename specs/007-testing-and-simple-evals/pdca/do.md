@@ -119,3 +119,40 @@ Base da699ba. `/sdd-fleet`, one worktree per task.
   steering (7 model IDs): 0 matches
 - Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave4-codex.md`. APPROVE_WITH_NOTES: one MEDIUM
   escalated (the clock scan knows only the four listed names), one MEDIUM dismissed, one LOW stands
+
+## Wave 5 (task 4.2)
+
+Base 09598bd. `/sdd-impl`, one task in the main session.
+
+- RED: `mise task "eval" does not exist` (3 failed, 86 passed, 10 skipped in `eval-script.test.ts` and
+  `model-contract.test.ts`)
+- GREEN: `scripts/eval.ts` and `[tasks.eval]`; `mise run gate`, 42 files / 1630 tests, E2E @smoke 2 passed
+- PROVE, each run with `pnpm exec vitest run tests/unit/eval-script.test.ts tests/unit/model-contract.test.ts` and
+  restored afterwards:
+
+| Mutation | Observed failure |
+|----------|------------------|
+| drop `--env-file-if-exists=.env.local` from the task | argv check: `expected [ '--conditions=react-server', …(1) ] to deeply equal [ …(3) ]` |
+| add `{ task = "eval" }` to `verify` (scanned only, not run) | `expected [ 'eval', 'check', 'typecheck', …(4) ] to not include 'eval'` |
+| import `createOllamaModel` in `scripts/eval.ts` | the import check and the entry check of `model-contract.test.ts` (2 failed) |
+| append `process.exitCode = 0` | child check: `status: +0` instead of 1 |
+| swallowed `fetch("http://example.invalid/")` before the session | `mise run eval tried to connect: CHILD_NETWORK_VIOLATION fetch:http://example.invalid` |
+
+- Risk trigger: `test-modified: tests/unit/model-contract.test.ts` (the `eval` entry added, counts 4 to 5)
+- Slowest new test: 182 ms (child process), 2 ms or less (static), from
+  `pnpm exec vitest run tests/unit/eval-script.test.ts --reporter=verbose`
+
+### Fix after the wave 5 review
+
+- Reproduced: with a probe `.github/workflows/zz-probe.yml` that runs `mise run eval`, `eval-script.test.ts` passed
+  (11 passed), because the workflow names were hard-coded
+- Fix: the test lists every `.yml` / `.yaml` file of `.github/workflows/`, with a control that the list is not empty
+- RED with the probe: `is not started by .github/workflows/zz-probe.yml` (1 failed, 12 passed); probe removed,
+  12 passed
+
+### Ship (wave 5)
+
+- Commit: d6712ec `feat(eval): add the mise run eval entry and task`
+- Validation: GO. `mise run gate` after the fix; task 4.2's four files only, plus the SDD records
+- Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave5-codex.md` and `-ship-wave5-fix-codex.md`.
+  APPROVE_WITH_NOTES: one MEDIUM fixed, one MEDIUM dismissed, one LOW fixed
