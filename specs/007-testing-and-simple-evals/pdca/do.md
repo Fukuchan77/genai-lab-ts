@@ -43,3 +43,11 @@ Implementation Notes of tasks.md (majors 2 and 3).
 - Task 3.3: ed740d8 `fix(test): stop a process group by group signals only, once` (merged via b3f130d)
 - Integration: no conflicts. `mise run verify` on b3f130d: exit 0, 38 files / 1538 tests (1489 before the wave),
   E2E @smoke 2 passed
+
+### Ship (wave 2)
+
+- Validation: boundaries match each task's `_Boundary:_`; `mise run verify` on b3f130d: exit 0, 38 files / 1538 tests,
+  E2E @smoke 2 passed; model ID grep over the spec and steering: 0 matches
+- Spec drift: `stop()` also ignores `EPERM` (macOS, a group holding only unreaped processes). The user chose to
+  update the spec; plan C6, its error-handling rows, research ADR-9 and task 3.3 say so now
+- Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave2-codex.md`

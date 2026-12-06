@@ -259,14 +259,17 @@ Full discovery の手順（公式の同梱物・実インストール・実行�
 - **Context**: 5.4、5.5、段 6 の LOW (b)。いまの `stop()` は「グループの生存を確かめてから SIGKILL」をループの後に行い、`model-startup.test.ts` の
   `finally` は孫の PID の生存を確かめてから `process.kill(pid, "SIGKILL")` を送る（`ESRCH` で `finally` が投げうる）。
 - **Decision**: `stop()` は (1) グループに SIGTERM、(2) リーダーの終わりを猶予（`STOP_GRACE_MS`）まで待つ、(3) グループに SIGKILL を 1 回、無条件に
-  送る（`ESRCH` は「もう空」として無視）、(4) 出力の完了を待つ、(5) グループが空になるのを期限つきで**観測だけ**する（シグナルは送らない）。
+  送る（`ESRCH` は「もう空」として無視。`EPERM` も無視。下の Consequences）、(4) 出力の完了を待つ、(5) グループが空になるのを期限つきで**観測だけ**する（シグナルは送らない）。
   最初の呼び出しの Promise を覚え、2 回目以降（テストの `finally`、`onTestFinished`）は同じ Promise を返して新しいシグナルを送らない。
   `model-startup.test.ts` の `finally` は裸の PID への `kill` をやめ、`running.stop()` を呼ぶ。孫が消えたことの確認は、これまでどおり
   期限つきの観測（`isAlive` のポーリング）で行う。
 - **Alternatives**: `finally` で `ESRCH` を握りつぶすだけ — 5.5 の「生存を確かめた PID へ後から別にシグナルを送る手順を使わない」を満たさない。
 - **Consequences**: グループの ID は、そのグループに 1 つでもプロセスが残る間は再利用されない（POSIX）ので、(3) は残ったものだけに届く。
   `stop()` を使う `model-startup.test.ts` と `sandbox.test.ts` の既存のテストが回帰の基準になる。PROVE では SIGTERM を無視する孫で
-  遅延の変異を入れる（段 6 の Pattern）。
+  遅延の変異を入れる（段 6 の Pattern）。実装時の追記（2026-12-06、ユーザーが仕様の更新を選んだ）: macOS では、終了して未回収の
+  プロセスだけが残るグループへの `kill(-pgid)` は `EPERM` を返す（detached の子が終わった直後、イベントループを塞いだまま
+  `process.kill(-pid, "SIGKILL")` を呼んで再現）。`ESRCH` だけを無視すると片付けが失敗しうる（5.4）ので、`EPERM` も無視し、
+  (5) の観測では「まだ空でない」と数える。
 
 ### ADR-10: 評価の流れは呼び出しの失敗で止まり、エラーはケースの ID と段 2 の失敗の種類だけを持つ
 

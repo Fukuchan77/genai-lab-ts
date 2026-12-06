@@ -412,7 +412,8 @@ _Traces:_ REQ-005, REQ-008, DES-3.5, DES-3.6, DES-3.9
     `.sdd/patterns/process-tests-observe-state-not-assume-it.md`）:
     - 手順は plan のとおり: 「SIGTERM（グループ）→ リーダーの終わりを猶予まで待つ → SIGKILL（グループ、1 回、無条件、`ESRCH` は無視）→
       出力の完了を待つ → グループが空になるのを期限つきで観測する。最初の呼び出しの Promise を覚え、2 回目以降は同じ Promise を返す」。
-      生存を確かめてからシグナルを送る手順（check-then-kill）を使わない。
+      生存を確かめてからシグナルを送る手順（check-then-kill）を使わない。実装時の追記: `ESRCH` に加えて `EPERM` も無視する
+      （plan C6 の注、research ADR-9）。
     - `tests/unit/model-startup.test.ts` の孫のテストの `finally` は、裸の PID への `kill` をやめて `running.stop()` を呼ぶ。止めた後の孫の
       不在は期限つきのポーリングで観測する。`model-startup.test.ts` のほかのテストの中身は変えない。
   - RED: `tests/unit/model-startup.test.ts` に、(a) 動いているプロセスに `await` の前に `stop()` を 2 回呼ぶと 2 つが同じ Promise（`toBe`）、
@@ -446,7 +447,8 @@ _Traces:_ REQ-005, REQ-008, DES-3.5, DES-3.6, DES-3.9
   （3 秒後の接続、6 秒の待ち、接続して終わらない子）も赤。新しい走査の最も遅い 1 件は単独 16 ms、並列 120 ms。
 - タスク 3.3（コミット ed740d8）: RED は 2 回目の `stop()` の `toBe`（1 failed / 4 passed）。GREEN は `mise run verify` 37 ファイル /
   1495 テスト、E2E 2 件。変異はすべて赤。「SIGKILL の後にグループを観測しない」は最初に生き残り、テストを 1 件足して閉じた。
-  macOS では終了して未回収のプロセスだけのグループへの `kill(-pgid)` が `EPERM` になるため、`ESRCH` に加えて扱う。並列の繰り返し:
+  macOS では終了して未回収のプロセスだけのグループへの `kill(-pgid)` が `EPERM` になるため、`ESRCH` に加えて扱う（`EPERM` の分岐を
+  消す変異は `promise rejected "Error: kill EPERM …"` で赤）。並列の繰り返し:
   `stop` と `startCommand` の 10 件は 8 並列 × 20 回で 160/160。ファイル全体の 4 並列 × 5 回は 15/20 で、失敗 5 件はすべて
   `next dev` の二重起動の検査。それを除く構成は 20/20。新しい `describe` の最も遅い 1 件は単独 3.08 秒。
 

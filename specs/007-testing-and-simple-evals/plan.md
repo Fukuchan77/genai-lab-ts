@@ -127,8 +127,10 @@ flowchart TD
 
 - **Responsibility**: 起動したプロセスとその子を、プロセスグループへのシグナルだけで止め、止めるべきものがもう無くても失敗しない。
 - **Public interface**: `RunningCommand.stop()` の契約を変える（research ADR-9）: SIGTERM（グループ）→ リーダーの終わりを猶予まで待つ →
-  SIGKILL（グループ、1 回、無条件、`ESRCH` は無視）→ 出力の完了を待つ → グループが空になるのを期限つきで観測する。最初の呼び出しの
-  Promise を覚え、2 回目以降は同じ Promise を返す。
+  SIGKILL（グループ、1 回、無条件、`ESRCH` と `EPERM` は無視。下の注）→ 出力の完了を待つ → グループが空になるのを期限つきで観測する。最初の呼び出しの
+  Promise を覚え、2 回目以降は同じ Promise を返す。注: macOS では、終了して未回収のプロセスだけが残るグループへの `kill(-pgid)` は
+  `ESRCH` ではなく `EPERM` になる（実装時に実測）。送る相手がないので失敗にしないが、グループはまだ空ではないので、観測では
+  「空でない」と数える。
 - **Owns**: 停止の手順、`model-startup.test.ts` の孫のテストの `finally`（裸の PID への `kill` をやめ、`running.stop()` を呼ぶ）。
 - **Does NOT own**: 探り役の準備の合図（段 6 の wave 4 の MEDIUM。spec の範囲外）、`model-startup.test.ts` のほかのテストの中身。
 - **Requirements**: 5.4、5.5
@@ -467,7 +469,7 @@ export function runScriptTask(name: (typeof SCRIPT_TASKS)[number], options?: { e
 | モデルの設定が不正 | `chooseModel` の固定の文、`evaluate` を呼ばずに 1 | 4.4 |
 | 子プロセスが接続を試み、例外を握りつぶす | preload が接続の時点で印を出し、`exit` で終了コードを 97 にする。`runScriptTask` は印で失敗（後でシグナルで終わる子も同じ） | 5.2 |
 | 子プロセスが `process.exit()` で即座に終わる | 印は接続の時点で同期で書くので残る。`process.exit` でも `exit` イベントは発火し、終了コードは 97 になる | 5.2 |
-| 片付けの時点でプロセスがもう終わっている | グループへの SIGTERM / SIGKILL は `ESRCH` を無視。2 回目の `stop()` は同じ Promise を返す | 5.4、5.5 |
+| 片付けの時点でプロセスがもう終わっている | グループへの SIGTERM / SIGKILL は `ESRCH` と `EPERM`（未回収のプロセスだけが残る。macOS）を無視。2 回目の `stop()` は同じ Promise を返す | 5.4、5.5 |
 | 孫が SIGTERM を無視する | 猶予の後のグループへの SIGKILL で止まる | 5.5 |
 | カバレッジがしきい値を下回る | `ERROR: Coverage for branches (<値>%) does not meet global threshold (<しきい値>%)`、終了コード 1 | 6.2 |
 | 入れ子の Vitest が親と同じ報告のディレクトリを使う | Vitest が `already in use by another Vitest process` で拒否する → 自己検査は `coverageDir` で別のディレクトリを渡す | 6.1、8.4 |
@@ -480,7 +482,7 @@ export function runScriptTask(name: (typeof SCRIPT_TASKS)[number], options?: { e
 |------|----------|--------------|
 | `extractTask`（段 4） | `ExtractFailedError`（`reason`・`violations`）か `CallFailedError`（`cause` が `APICallError` なら `statusCode`）を reject | `MockLanguageModelV4` に JSON でない文・スキーマに合わない JSON を返させる / `APICallError` を投げさせる（段 4 のテストと同じ作り方） |
 | Zod の `safeParse` | `success: false` と `issues`（`path`・`code`） | 不正な生のセットをそのまま渡す |
-| Node の子プロセス | 終了コード、シグナル、`ESRCH`、孫の回収の遅れ（launchd） | 本物の子を起こし、止めた後は期限つきで観測する（段 6 の Pattern） |
+| Node の子プロセス | 終了コード、シグナル、`ESRCH`、`EPERM`、孫の回収の遅れ（launchd） | 本物の子を起こし、止めた後は期限つきで観測する（段 6 の Pattern） |
 | Vitest のカバレッジ | しきい値の失敗（終了コード 1）、報告のディレクトリのロック | 入れ子の本物の Vitest |
 | Playwright の `--global-timeout` | `Timed out waiting`、終了コード 1 | 入れ子の本物の Playwright と fixture |
 | 時計 | 評価は読まない | 読まないことを `eval-contract.test.ts` が走査で確かめる |

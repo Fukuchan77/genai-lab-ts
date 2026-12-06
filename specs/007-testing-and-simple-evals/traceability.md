@@ -12,15 +12,15 @@ CoverageGate、DES-3.8 = C8 E2EBudget、DES-3.9 = C9 AcceptanceTests、DES-3.10 
 
 | Requirement | Design | Task | Test | Commit |
 |-------------|--------|------|------|--------|
-| REQ-001 | DES-3.2, DES-3.3, DES-3.9 | T-2.2, T-2.4 |  |  |
+| REQ-001 | DES-3.2, DES-3.3, DES-3.9 | T-2.2, T-2.4 | `eval-score.test.ts` (T-2.2) | 79bcddc (T-2.2) |
 | REQ-002 | DES-3.1, DES-3.3, DES-3.9 | T-2.1, T-2.3 | `eval-cases.test.ts` (T-2.1) | 3bfce13 (T-2.1) |
 | REQ-003 | DES-3.2, DES-3.3, DES-3.9 | T-2.3, T-2.4 |  |  |
 | REQ-004 | DES-3.4, DES-3.5, DES-3.9, DES-3.10 | T-4.1, T-4.2, T-8.1 |  |  |
-| REQ-005 | DES-3.4, DES-3.5, DES-3.6, DES-3.9 | T-3.1, T-3.2, T-3.3, T-4.2 | `child-network-guard.test.ts`, `sandbox.test.ts` (T-3.1) | 1dd3dd1, cc9a3e0 (T-3.1) |
+| REQ-005 | DES-3.4, DES-3.5, DES-3.6, DES-3.9 | T-3.1, T-3.2, T-3.3, T-4.2 | `child-network-guard.test.ts`, `sandbox.test.ts` (T-3.1), `model-choice.test.ts`, `child-network-guard.test.ts` (T-3.2), `model-startup.test.ts` (T-3.3) | 1dd3dd1, cc9a3e0 (T-3.1), 2b5a8e8 (T-3.2), ed740d8 (T-3.3) |
 | REQ-006 | DES-3.7, DES-3.8, DES-3.9 | T-5.1, T-5.3, T-8.2, T-8.3 |  |  |
 | REQ-007 | DES-3.7, DES-3.8, DES-3.9 | T-5.2, T-5.3, T-8.2 |  |  |
-| REQ-008 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.7, DES-3.8, DES-3.9 | T-2.1, T-2.2, T-2.3, T-2.4, T-3.1, T-4.1, T-5.1, T-5.3, T-8.3 | `eval-cases.test.ts` (T-2.1), `child-network-guard.test.ts` (T-3.1) | 3bfce13, 1dd3dd1, cc9a3e0 |
-| REQ-009 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.9 | T-2.1, T-2.2, T-2.3, T-4.1, T-4.2, T-8.2 | `eval-cases.test.ts` (T-2.1) | 3bfce13 (T-2.1) |
+| REQ-008 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.7, DES-3.8, DES-3.9 | T-2.1, T-2.2, T-2.3, T-2.4, T-3.1, T-4.1, T-5.1, T-5.3, T-8.3 | `eval-cases.test.ts` (T-2.1), `eval-score.test.ts` (T-2.2), `child-network-guard.test.ts` (T-3.1) | 3bfce13, 79bcddc, 1dd3dd1, cc9a3e0 |
+| REQ-009 | DES-3.1, DES-3.2, DES-3.3, DES-3.4, DES-3.5, DES-3.9 | T-2.1, T-2.2, T-2.3, T-4.1, T-4.2, T-8.2 | `eval-cases.test.ts` (T-2.1), `eval-score.test.ts` (T-2.2) | 3bfce13 (T-2.1), 79bcddc (T-2.2) |
 | REQ-010 | DES-3.4, DES-3.10 | T-6, T-8.1 |  |  |
 | REQ-011 | DES-3.7, DES-3.9, DES-3.11 | T-1, T-7.1, T-7.2, T-7.3 | `repo-policy.test.ts` (T-1) | 6002e76 (T-1) |
 
