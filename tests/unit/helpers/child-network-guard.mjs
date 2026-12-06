@@ -3,10 +3,10 @@
 // sandbox.ts loads this file there with `NODE_OPTIONS=--import=...`.
 //
 // Every connection fails, to loopback too: `net.Socket.prototype.connect` (every TCP client, `http` and `https`
-// included) and `globalThis.fetch` throw. When the process ends, each attempt is written as one line
-// `CHILD_NETWORK_VIOLATION <kind>:<target>` on standard error, and the exit code becomes 97. The report is made
-// at the end so that a script that catches the error, or leaves with `process.exit()`, is still found. A process
-// that is killed by a signal reports nothing.
+// included) and `globalThis.fetch` throw. Each attempt is written at once as one line
+// `CHILD_NETWORK_VIOLATION <kind>:<target>` on standard error, so that a script that catches the error, leaves
+// with `process.exit()`, or is killed by a signal later is still found. A process that ends by itself after an
+// attempt also gets the exit code 97.
 //
 // A target is `host:port` or an origin: no path (of a request or of a Unix socket), query, header, or body.
 
@@ -16,10 +16,13 @@ import net from "node:net";
 const MARK = "CHILD_NETWORK_VIOLATION";
 const EXIT_CODE = 97; // CHILD_NETWORK_VIOLATION_EXIT_CODE in sandbox.ts
 
-const attempts = [];
+let attempted = false;
 
 function block(kind, target) {
-  attempts.push(`${kind}:${target}`);
+  attempted = true;
+  // `writeSync`, because the process may end before `process.stderr` writes a pipe.
+  // The first newline keeps a mark on its own line after output that did not end one.
+  writeSync(2, `\n${MARK} ${kind}:${target}\n`);
   return new Error(`blocked by the child network guard (${kind}: ${target})`);
 }
 
@@ -53,9 +56,5 @@ globalThis.fetch = async (input) => {
 };
 
 process.on("exit", () => {
-  if (attempts.length === 0) return;
-  process.exitCode = EXIT_CODE;
-  // `writeSync`, because the process ends after this listener and `process.stderr` may write a pipe later.
-  // The first newline keeps a mark on its own line after output that did not end one.
-  writeSync(2, `\n${attempts.map((attempt) => `${MARK} ${attempt}\n`).join("")}`);
+  if (attempted) process.exitCode = EXIT_CODE;
 });

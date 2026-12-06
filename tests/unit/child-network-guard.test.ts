@@ -174,6 +174,26 @@ try {
     expect(CHILD_NETWORK_VIOLATION_EXIT_CODE).toBe(97);
   });
 
+  it("still reports a child that is killed by a signal after the attempt", () => {
+    // The child catches the error and then never ends, so only the time limit ends it.
+    const result = runGuardedNode(
+      nodeArgv(`
+try {
+  await fetch("http://127.0.0.1:9/");
+} catch {
+  say("tried");
+}
+setInterval(() => {}, 1000);`),
+      { timeoutMs: 5000 },
+    );
+
+    expect({ status: result.status, stdout: result.stdout }, "the child was killed").toEqual({
+      status: null,
+      stdout: "tried\n",
+    });
+    expect(result.networkViolations).toEqual([violation("fetch", "http://127.0.0.1:9")]);
+  });
+
   it("names the host and port whatever form the connect call takes, and no socket path", () => {
     const result = runGuardedNode(
       nodeArgv(`

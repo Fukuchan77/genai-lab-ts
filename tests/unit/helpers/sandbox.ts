@@ -311,8 +311,8 @@ export function runGuardedNode(
 
 /**
  * Starts a manual script the way a learner does (the command of `mise run <name>`) with the child network
- * guard, and fails the test when the script tried to connect anywhere (spec 007, 5.1, 5.2). A child that was
- * killed, by `timeoutMs` for one, reports nothing, so the caller still checks how the script ended.
+ * guard, and fails the test when the script tried to connect anywhere (spec 007, 5.1, 5.2). How the script
+ * ended is for the caller to check.
  */
 export function runScriptTask(
   name: (typeof SCRIPT_TASKS)[number],
