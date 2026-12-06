@@ -136,6 +136,6 @@ run = ["mise outdated", "pnpm outdated"]
 description = "After cloning: install from the lockfile, install the test browser, register the git hooks"
 run = [
   "pnpm install --frozen-lockfile",
-  "pnpm exec playwright install chromium",
+  "pnpm exec playwright install chromium webkit",
   "lefthook install",
 ]

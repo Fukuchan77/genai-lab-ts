@@ -11,7 +11,11 @@ export default defineConfig({
   forbidOnly: true,
   // Fails the run when no test was executed, e.g. every @smoke test skipped.
   reporter: [["list"], ["./tests/e2e/reporters/require-executed-tests.ts"]],
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Chrome-family and Safari-family engines, the same pair as the hub and from-genai.
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
   use: {
     baseURL: ORIGIN,
     trace: "retain-on-failure",

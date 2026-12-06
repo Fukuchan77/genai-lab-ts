@@ -64,10 +64,10 @@ exec zsh
 git clone <this-repository-url> genai-lab-ts
 cd genai-lab-ts
 mise trust && mise install   # mise.toml を信頼し、固定した版のツールを入れる
-mise run setup               # lockfile どおりの依存、テスト用ブラウザ（Chromium）、Git フックの登録
+mise run setup               # lockfile どおりの依存、テスト用ブラウザ（Chromium と WebKit）、Git フックの登録
 ```
 
-`mise run setup` は `pnpm install --frozen-lockfile`、`pnpm exec playwright install chromium`、`lefthook install`
+`mise run setup` は `pnpm install --frozen-lockfile`、`pnpm exec playwright install chromium webkit`、`lefthook install`
 を順に実行する。
 
 ### 3. ゲートを通す
@@ -135,7 +135,7 @@ export MISE_ENV=node27                 # mise.node27.toml で node だけを上�
 mise trust
 mise install
 pnpm install --frozen-lockfile        # この worktree 専用の node_modules
-pnpm exec playwright install chromium
+pnpm exec playwright install chromium webkit
 
 mise run runtime
 mise run verify

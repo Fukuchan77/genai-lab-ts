@@ -36,7 +36,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Records the versions in the log. Runs after the install because it calls tsc and next.
       - run: mise run runtime
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium webkit
       - run: mise run verify
       - run: mise run security
       # Every E2E spec, including the ones that are not @smoke (ADR 3-8). It reuses the
@@ -66,5 +66,5 @@ jobs:
           version: 2026.11.12
       - run: pnpm install --frozen-lockfile
       - run: mise run runtime
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium webkit
       - run: mise run verify
