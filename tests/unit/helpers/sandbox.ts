@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, onTestFinished } from "vitest";
 
 /**
@@ -265,6 +266,73 @@ export function runCommand(
     stderr: result.stderr ?? "",
     spawnError: result.error ? ((result.error as NodeJS.ErrnoException).code ?? "UNKNOWN") : null,
   };
+}
+
+/** The mise tasks of the manual scripts. A unit test starts them through `runScriptTask` only. */
+export const SCRIPT_TASKS = ["hello", "extract", "agent", "eval"] as const;
+
+/** The exit code of a child that tried a connection under the child network guard. */
+export const CHILD_NETWORK_VIOLATION_EXIT_CODE = 97;
+
+const CHILD_NETWORK_GUARD = join(import.meta.dirname, "child-network-guard.mjs");
+
+export interface GuardedResult extends CommandResult {
+  /** The lines of standard error with which the guard reports the connections that the child tried. */
+  readonly networkViolations: readonly string[];
+}
+
+/**
+ * Runs a Node program with the child network guard (spec 007, plan C5): every connection it tries fails, to
+ * loopback too, and is reported. `NODE_OPTIONS` carries the guard and nothing else: one from the parent or
+ * from `env` never reaches the child. As in `runCommand`, `env` replaces the whole environment (default
+ * `isolatedEnv()`). `guard: false` leaves the guard out, for a control that shows that the same program does
+ * reach its target. This only collects the reports; `runScriptTask` fails the test.
+ */
+export function runGuardedNode(
+  argv: readonly string[],
+  options: {
+    readonly env?: Record<string, string>;
+    readonly timeoutMs?: number;
+    readonly guard?: boolean;
+  } = {},
+): GuardedResult {
+  const env = { ...(options.env ?? isolatedEnv()) };
+  delete env.NODE_OPTIONS;
+  // A file URL, so that a space in the path of the clone does not split the option.
+  if (options.guard !== false) {
+    env.NODE_OPTIONS = `--import=${pathToFileURL(CHILD_NETWORK_GUARD).href}`;
+  }
+  const result = runCommand(argv, { env, timeoutMs: options.timeoutMs });
+  const networkViolations = result.stderr
+    .split("\n")
+    .filter((line) => line.startsWith("CHILD_NETWORK_VIOLATION "));
+  return { ...result, networkViolations };
+}
+
+/**
+ * Starts a manual script the way a learner does (the command of `mise run <name>`) with the child network
+ * guard, and fails the test when the script tried to connect anywhere (spec 007, 5.1, 5.2). A child that was
+ * killed, by `timeoutMs` for one, reports nothing, so the caller still checks how the script ended.
+ */
+export function runScriptTask(
+  name: (typeof SCRIPT_TASKS)[number],
+  options: { readonly env?: Record<string, string>; readonly timeoutMs?: number } = {},
+): GuardedResult {
+  if (!SCRIPT_TASKS.some((task) => task === name)) {
+    throw new Error(
+      `runScriptTask: "${name}" is not a manual script task (${SCRIPT_TASKS.join(", ")})`,
+    );
+  }
+  // Only these two options: the guard is never left out here.
+  const result = runGuardedNode(taskArgv(name), {
+    env: options.env,
+    timeoutMs: options.timeoutMs,
+  });
+  expect(
+    result.networkViolations,
+    `mise run ${name} tried to connect: ${result.networkViolations.join(", ")}`,
+  ).toEqual([]);
+  return result;
 }
 
 /** What `startCommand` reports when the process has ended. */
