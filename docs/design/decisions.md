@@ -164,3 +164,15 @@
 - **ADR-5 件数と文字数の上限は、スキーマの検証の後に別のコードで検査する。** Zod の `.max()` に混ぜると、すべて
   `invalid-shape` になり、何が超えたか分からない。
 - **ADR-6 段 5 の上限の値も `limits.ts` に移し、`agent.ts` と `agent-session.ts` から再公開する。** 値を 2 か所に書かない。
+- **ADR-7 `/api/chat` は、レート制限より前に別サイトからの要求を断る。** `Sec-Fetch-Site` が `same-origin` か
+  `none` でなければ、または `Origin` が要求先のオリジンと違えば `403 cross-origin`、`Content-Type` が
+  `application/json` でなければ `415 unsupported-media-type`。別サイトのページは、CORS のプリフライトなしに JSON を
+  送れない。この順にすると、別サイトからの要求でレート制限の枠も減らない。CSRF トークンは採らなかった。ログインも
+  Cookie もないアプリで、ブラウザが付けるヘッダだけで判断できるからである。curl などブラウザ以外は、この 2 つの
+  ヘッダを送らないので `Content-Type` だけで判断する。
+- **ADR-8 `mise run dev` は `127.0.0.1` だけで待ち受ける。** `next dev` の既定は `0.0.0.0` で、同じネットワークの
+  別の機器からチャットを呼べ、学習者の API キーで課金できてしまう。別の機器から開きたいときは、
+  `pnpm exec next dev --hostname 0.0.0.0` を自分で実行する。
+- **ADR-9 CI の `verify` ジョブで `next build` を実行する（`mise run build`）。** `next dev` はページを開いたときにしか
+  コンパイルしないので、本番ビルドだけで出るエラーをデプロイ前に見つける。`verify` とフックには入れず、手元のゲートは
+  小さいままにする。

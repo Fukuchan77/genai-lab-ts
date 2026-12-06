@@ -602,6 +602,18 @@ describe("CI workflow", { timeout: 120_000 }, () => {
     expect(e2eAll, "e2e:all comes before the git status check").toBeLessThan(status);
   });
 
+  it("runs the production build once in the verify job, after e2e:all and before the git status check", () => {
+    const steps = runSteps(jobBlock(ciText(), "verify"));
+    const build = steps.indexOf("mise run build");
+    const e2eAll = steps.indexOf("mise run e2e:all");
+    const status = steps.findIndex((step) => step.includes("git status --porcelain"));
+
+    expect(build, "the verify job needs a `mise run build` step").toBeGreaterThan(-1);
+    expect(steps.filter((step) => step === "mise run build")).toHaveLength(1);
+    expect(build, "build comes after e2e:all").toBeGreaterThan(e2eAll);
+    expect(build, "build comes before the git status check").toBeLessThan(status);
+  });
+
   it("does not run e2e:all in the Node 27 job, which keeps running verify only (8.5, ADR-8)", () => {
     const steps = runSteps(jobBlock(ciText(), "verify-node27"));
     expect(steps).toContain("mise run verify");
