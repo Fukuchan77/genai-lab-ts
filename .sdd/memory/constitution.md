@@ -1,5 +1,22 @@
 <!--
 SYNC IMPACT REPORT
+Version Change: 1.1.1 → 1.2.0（MINOR。分岐カバレッジのしきい値の決定は 1.1.0 で MINOR と予告済み、E2E の時間上限は PATCH で、まとめて MINOR。spec 007 要件 11.2、plan C11）
+  経緯: 1.0.0（2026-11-22、初版制定）→ 1.1.0（2026-11-25、MINOR）→ 1.1.1（2026-11-28、PATCH）→ 1.2.0（2026-12-06、MINOR）
+Modified Principles:
+  - none
+Modified Sections:
+  - Additional Constraints「テストのモック」: 未決だった E2E の時間上限を、置き場（`mise.toml` の `e2e` タスクの
+    `--global-timeout`）と根拠（spec 007 research I-7）への参照に置き換える。数値は書かない（置き場は 1 か所）
+  - Additional Constraints「品質目標」: 未決だった分岐カバレッジのしきい値を、置き場（`vitest.config.ts` の
+    `coverage.thresholds.branches`）と根拠（spec 007 research I-2）への参照に置き換える。数値は書かない
+  - 改訂履歴、未決事項（Deferred）: 1.2.0 を記録し、2 つの未決事項を解決済みにする
+Templates Status:
+  ✅ .sdd/steering/tech.md - 同じ段（spec 007 のタスク 7.3）で合わせる
+  ✅ AGENTS.md - 同じ段（spec 007 のタスク 7.2）で合わせる
+Deferred Items:
+  - none（TODO(BRANCH_COVERAGE) と TODO(E2E_BUDGET) は解決済み）
+
+--- 1.1.1 の Sync Impact Report ---
 Version Change: 1.1.0 → 1.1.1（PATCH。spec 003 Clarifications 2026-11-28（plan 時）、plan ADR-7）
   経緯: 1.0.0（2026-11-22、初版制定）→ 1.1.0（2026-11-25、MINOR、下記）
 Modified Principles:
@@ -267,10 +284,12 @@ PR 本文に記録する。
 使う。モックの手段は、Playwright の `page.route`（応答を一度に返す）か、ページの `fetch` を包んで `/api/chat`
 の応答だけを少しずつ流す仕組み（`page.route` では作れない「完了前」と「保留」を確かめるとき）とし、どちらも
 本物のルートとモデルを呼ばない。pre-push の E2E は `@smoke` の 1〜2 本に限り、残りは CI で
-実行する（D5）。時間上限は TODO(E2E_BUDGET)。
+実行する（D5）。`@smoke` の E2E には全体の時間上限を掛ける。上限は `mise.toml` の `e2e` タスクの
+`--global-timeout` だけに置き、根拠は spec 007 の research I-7 にある（数値は本憲章に書かない）。
 
-**品質目標**: 分岐カバレッジのしきい値は TODO(BRANCH_COVERAGE)。根拠のない数値を先に固定すると
-原則 9 に反するため、実測ベースラインを取得してから決める。
+**品質目標**: `src/lib` の分岐カバレッジにしきい値を掛け、下回る変更は `mise run verify` を落とす。
+しきい値は `vitest.config.ts` の `coverage.thresholds.branches` だけに置き、根拠は spec 007 の
+research I-2（実測ベースライン）にある。原則 9 に従い、数値は実測から決め、本憲章には書かない。
 
 **言語**: spec、解説、憲章、steering の散文は日本語。コード、識別子、コメント、パス、コミット
 メッセージ、PR タイトル・本文は英語（D6）。ルートの `AGENTS.md` は英語で維持する。
@@ -301,16 +320,15 @@ PR 本文に記録する。
 | 1.0.0 | 2026-11-22 | 初版 | spec 000 の全体計画（§2.1 版方針、§4 ゲート、§5 共通ルール、D1〜D6）から原則 1〜11 を制定。Additional Constraints / Governance を新設 |
 | 1.1.0 | 2026-11-25 | MINOR | 原則 3 を改訂: verify（= gate）はオフラインで決定論的な検査に限り、ネットワークが必要な `osv-scanner` / `pnpm audit` は `mise run security` に分ける。pre-push と CI 必須ジョブが両方を実行するため検査は減らない（spec 001 Clarifications 2026-11-22）。原則 8 の gitleaks の置き場を verify（HEAD から到達できる履歴）に合わせて明確化。Additional Constraints の Node のレーンを、分離検証は `mise.node27.toml` と CI の `verify-node27` で行い、ブランチ `exp/node27` は Node 27 でだけ必要な修正が生じた時点で作る、と明確化（同 2026-11-23）。要件 13.7 |
 | 1.1.1 | 2026-11-28 | PATCH | Additional Constraints「テストのモック」を明確化: E2E の SSE のモックに、ページの `fetch` を包んで `/api/chat` の応答だけを少しずつ流す仕組みを加える（`route.fulfill` は応答を一度にしか返さないため）。本物のルートとモデルを呼ばない要求は変えない（spec 003 Clarifications 2026-11-28（plan 時）、plan ADR-7） |
+| 1.2.0 | 2026-12-06 | MINOR | 未決だった TODO(BRANCH_COVERAGE) と TODO(E2E_BUDGET) を解決する。Additional Constraints「品質目標」は、分岐カバレッジのしきい値の置き場（`vitest.config.ts` の `coverage.thresholds.branches`）と根拠（spec 007 research I-2）を、「テストのモック」は、E2E の時間上限の置き場（`mise.toml` の `e2e` の `--global-timeout`）と根拠（同 I-7）を定める。数値は憲章に書かない。分岐カバレッジの決定は 1.1.0 で MINOR と予告済みで、E2E の PATCH と合わせて MINOR とした（spec 007 要件 11.2、plan C11） |
 
 ### 未決事項（Deferred）
 
-- **TODO(BRANCH_COVERAGE)**: 分岐カバレッジのしきい値。spec 002 のユニットテスト実装後に実測
-  ベースラインを取り、決定して本憲章へ反映する（MINOR）。
-- **TODO(E2E_BUDGET)**: pre-push の E2E smoke の時間上限。plan §4 の目安 60 秒を spec 003 の実測で
-  確定する（PATCH）。
+なし。1.1.0 で置いた TODO(BRANCH_COVERAGE) と TODO(E2E_BUDGET) は、1.2.0（2026-12-06）で解決した。
+置き場と根拠は Additional Constraints の「品質目標」と「テストのモック」にある。
 
 ---
 
-**Version**: 1.1.1 |
+**Version**: 1.2.0 |
 **Ratified**: 2026-11-22 |
-**Last amended**: 2026-11-28
+**Last amended**: 2026-12-06
