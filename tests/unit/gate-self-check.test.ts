@@ -90,6 +90,16 @@ describe("gate self-check: Playwright", { timeout: 120_000 }, () => {
     expectGateSuccess(passed);
   });
 
+  // The limit covers the whole run, so a limit of 1 ms ends even a run whose only test passes at once (spec 007,
+  // 7.1, 7.2). The control is (c): the same fixture with the real limit passes.
+  it("(h) fails with 'Timed out waiting' when the run outlasts the time limit", () => {
+    const limited = runNested([
+      ...editArgv(taskArgv("e2e"), { config: FIXTURE_CONFIG, globalTimeout: "1" }),
+      "tests/fixtures/gate/e2e/one-pass.fixture.ts",
+    ]);
+    expectGateFailure(limited, { output: "Timed out waiting" });
+  });
+
   it("(d) fails with 'No tests found' when no @smoke test matches, and lists them otherwise", () => {
     const base = editArgv(taskArgv("e2e"), { reporter: "list" });
     const none = runNested([...editArgv(base, { grep: "@no-such-tag" }), "--list"]);

@@ -175,6 +175,8 @@ function buildPath(pathDirs: readonly string[] | undefined): string {
  * - `config` and `reporter`: replace the value, or append the flag when it is absent (the real `e2e`
  *   argv has neither; the reporter normally comes from the config file).
  * - `grep`: replace the value only; it is never added.
+ * - `globalTimeout`: replace the value of `--global-timeout` only; it is never added (as `grep`). A nested run of the
+ *   real `e2e` argv gets a short limit this way (spec 007, 7.2).
  * - `coverageDir`: `--coverage.reportsDirectory`, replaced or appended. A nested Vitest needs its own report
  *   directory (spec 007, research ADR-3).
  * An existing flag is never duplicated (Playwright takes the last value, which would hide which one
@@ -186,6 +188,7 @@ export function editArgv(
     readonly config?: string;
     readonly grep?: string;
     readonly reporter?: string;
+    readonly globalTimeout?: string;
     readonly coverageDir?: string;
   },
 ): string[] {
@@ -194,6 +197,8 @@ export function editArgv(
   if (edits.grep !== undefined) out = setFlag(out, "--grep", edits.grep, { append: false });
   if (edits.reporter !== undefined)
     out = setFlag(out, "--reporter", edits.reporter, { append: true });
+  if (edits.globalTimeout !== undefined)
+    out = setFlag(out, "--global-timeout", edits.globalTimeout, { append: false });
   if (edits.coverageDir !== undefined)
     out = setFlag(out, "--coverage.reportsDirectory", edits.coverageDir, { append: true });
   return out;

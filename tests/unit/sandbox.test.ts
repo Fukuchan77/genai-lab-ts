@@ -204,6 +204,19 @@ describe("sandbox helpers", { timeout: 120_000 }, () => {
     }
   });
 
+  it("replaces --global-timeout in both forms with one, and does not add it when absent", () => {
+    const equals = ["playwright", "test", "--global-timeout=60000", "--grep", "@smoke"];
+    const spaced = ["playwright", "test", "--global-timeout", "60000", "--grep", "@smoke"];
+    for (const argv of [equals, spaced]) {
+      const edited = editArgv(argv, { globalTimeout: "1" });
+      expect(flagValues(edited, "--global-timeout")).toEqual(["1"]);
+      expect(flagValues(edited, "--grep")).toEqual(["@smoke"]);
+      expect(edited).not.toContain("60000");
+    }
+    const absent = ["playwright", "test", "--grep", "@smoke"];
+    expect(editArgv(absent, { globalTimeout: "1" })).toEqual(absent);
+  });
+
   it("starts only the manual script tasks through runScriptTask", () => {
     expect([...SCRIPT_TASKS]).toEqual(["hello", "extract", "agent", "eval"]);
     // The short limit keeps a missing check from running the whole test suite in a child.
