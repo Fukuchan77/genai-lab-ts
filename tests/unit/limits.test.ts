@@ -1,4 +1,13 @@
+import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
+import {
+  AGENT_LIMIT_CEILINGS as AGENT_EXPORTED_CEILINGS,
+  DEFAULT_AGENT_LIMITS as AGENT_EXPORTED_DEFAULTS,
+  AgentConfigError,
+  createGuardedAgent,
+} from "@/lib/ai/agent.ts";
+import { EVAL_CASES, parseEvalSet } from "@/lib/ai/eval-cases.ts";
+import { ExtractConfigError, extractTask } from "@/lib/ai/extract-task.ts";
 import {
   AGENT_LIMIT_CEILINGS,
   AGENT_MAX_REQUEST_CHARS,
@@ -15,6 +24,8 @@ import {
   MAX_APPROVAL_ROUNDS,
   readBodyWithinLimit,
 } from "@/lib/ai/limits.ts";
+import { createTaskStore } from "@/lib/ai/task-store.ts";
+import { MAX_APPROVAL_ROUNDS as SESSION_MAX_APPROVAL_ROUNDS } from "../../scripts/agent-session.ts";
 
 function streamFromChunks(
   chunks: readonly Uint8Array[],
@@ -363,5 +374,156 @@ describe("readBodyWithinLimit", { timeout: 1000 }, () => {
     const result = await readBodyWithinLimit(req, 100);
     expect(result).toEqual({ ok: false, error: "invalid-body" });
     expect(JSON.stringify(result)).not.toContain(secret);
+  });
+});
+
+function extractMockModel(): MockLanguageModelV4 {
+  return new MockLanguageModelV4({
+    doGenerate: {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify({ title: "Boundary task", priority: "low", dueDate: null }),
+        },
+      ],
+      finishReason: { unified: "stop", raw: "stop" },
+      usage: {
+        inputTokens: { total: 5, noCache: 5, cacheRead: undefined, cacheWrite: undefined },
+        outputTokens: { total: 5, text: 5, reasoning: undefined },
+      },
+      warnings: [],
+    },
+  });
+}
+
+function agentMockModel(): MockLanguageModelV4 {
+  return new MockLanguageModelV4({
+    doGenerate: {
+      content: [{ type: "text", text: "Done." }],
+      finishReason: { unified: "stop", raw: "stop" },
+      usage: {
+        inputTokens: { total: 5, noCache: 5, cacheRead: undefined, cacheWrite: undefined },
+        outputTokens: { total: 5, text: 5, reasoning: undefined },
+      },
+      warnings: [],
+    },
+  });
+}
+
+describe("stage 4 extractTask input limit (5.1, 5.2, 8.5)", { timeout: 1000 }, () => {
+  it("keeps all committed EVAL_CASES within EXTRACT_MAX_TEXT_CHARS", () => {
+    const cases = parseEvalSet(EVAL_CASES);
+    expect(cases.length).toBeGreaterThan(0);
+    for (const evalCase of cases) {
+      expect(evalCase.text.length, evalCase.id).toBeLessThanOrEqual(EXTRACT_MAX_TEXT_CHARS);
+    }
+  });
+
+  it("allows text of exact EXTRACT_MAX_TEXT_CHARS length", async () => {
+    const model = extractMockModel();
+    const result = await extractTask(model, {
+      text: "a".repeat(EXTRACT_MAX_TEXT_CHARS),
+      referenceDate: "2026-12-06",
+    });
+    expect(result.task.title).toBe("Boundary task");
+    expect(model.doGenerateCalls).toHaveLength(1);
+  });
+
+  it("rejects text exceeding EXTRACT_MAX_TEXT_CHARS before calling the model without leaking text", async () => {
+    const model = extractMockModel();
+    const secret = "SECRET_EXTRACT_INPUT_5412";
+    const overText = `${secret}${"x".repeat(EXTRACT_MAX_TEXT_CHARS + 1 - secret.length)}`;
+    expect(overText.length).toBe(EXTRACT_MAX_TEXT_CHARS + 1);
+
+    let caught: unknown;
+    try {
+      await extractTask(model, { text: overText, referenceDate: "2026-12-06" });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(ExtractConfigError);
+    const err = caught as ExtractConfigError;
+    expect(err.field).toBe("text");
+    expect(err.cause).toBeUndefined();
+    expect(err.message).not.toContain(secret);
+    expect(JSON.stringify(Object.fromEntries(Object.entries(err)))).not.toContain(secret);
+    expect(model.doGenerateCalls).toHaveLength(0);
+  });
+});
+
+describe("stage 5 createGuardedAgent input limit and re-exports (5.3, 5.4, 5.5, 8.5)", {
+  timeout: 1000,
+}, () => {
+  it("re-exports the exact agent limit references from limits.ts", () => {
+    expect(AGENT_EXPORTED_DEFAULTS).toBe(DEFAULT_AGENT_LIMITS);
+    expect(AGENT_EXPORTED_CEILINGS).toBe(AGENT_LIMIT_CEILINGS);
+    expect(SESSION_MAX_APPROVAL_ROUNDS).toBe(MAX_APPROVAL_ROUNDS);
+  });
+
+  it("allows a request of exact AGENT_MAX_REQUEST_CHARS length", async () => {
+    const model = agentMockModel();
+    const agent = createGuardedAgent({ model, store: createTaskStore() });
+    const result = await agent.start("a".repeat(AGENT_MAX_REQUEST_CHARS));
+
+    expect(result.status).toBe("stopped");
+    if (result.status === "stopped") {
+      expect(result.stopReason).toBe("completed");
+    }
+    expect(model.doGenerateCalls).toHaveLength(1);
+  });
+
+  it.each([
+    ["empty string", ""],
+    ["whitespace only", "   \t\n  "],
+  ])(
+    "rejects %s request with AgentConfigError(request) even when abortSignal is already aborted",
+    async (_label, blank) => {
+      const model = agentMockModel();
+      const agent = createGuardedAgent({ model, store: createTaskStore() });
+      const aborter = new AbortController();
+      aborter.abort();
+
+      let caught: unknown;
+      try {
+        await agent.start(blank, { abortSignal: aborter.signal });
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught).toBeInstanceOf(AgentConfigError);
+      const err = caught as AgentConfigError;
+      expect(err.field).toBe("request");
+      expect(err.approvalIds).toEqual([]);
+      expect(err.cause).toBeUndefined();
+      expect(model.doGenerateCalls).toHaveLength(0);
+    },
+  );
+
+  it("rejects request exceeding AGENT_MAX_REQUEST_CHARS without calling the model or leaking the request", async () => {
+    const model = agentMockModel();
+    const agent = createGuardedAgent({ model, store: createTaskStore() });
+    const secret = "SECRET_AGENT_REQUEST_8821";
+    const overRequest = `${secret}${"z".repeat(AGENT_MAX_REQUEST_CHARS + 1 - secret.length)}`;
+    expect(overRequest.length).toBe(AGENT_MAX_REQUEST_CHARS + 1);
+
+    const aborter = new AbortController();
+    aborter.abort();
+
+    let caught: unknown;
+    try {
+      await agent.start(overRequest, { abortSignal: aborter.signal });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(AgentConfigError);
+    const err = caught as AgentConfigError;
+    expect(err.field).toBe("request");
+    expect(err.approvalIds).toEqual([]);
+    expect(err.cause).toBeUndefined();
+    expect(err.message).not.toContain(secret);
+    expect(JSON.stringify(Object.fromEntries(Object.entries(err)))).not.toContain(secret);
+    expect(model.doGenerateCalls).toHaveLength(0);
   });
 });

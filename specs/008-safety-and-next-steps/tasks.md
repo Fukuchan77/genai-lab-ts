@@ -47,7 +47,7 @@
 
 ## 2. 既存 AI 境界への上限統合
 
-_Boundary:_ `src/lib/ai/chat.ts`, `src/lib/ai/chat-request.ts`, `src/lib/ai/extract-task.ts`, `src/lib/ai/agent.ts`, `scripts/agent-session.ts`, `tests/unit/chat-limits.test.ts`, `tests/unit/chat-request.test.ts`, `tests/unit/chat-roundtrip.test.ts`, `tests/unit/limits.test.ts`, `tests/unit/extract-task-contract.test.ts`, `tests/unit/agent-contract.test.ts`, `tests/unit/agent-script.test.ts`
+_Boundary:_ `src/lib/ai/chat.ts`, `src/lib/ai/chat-request.ts`, `src/lib/ai/extract-task.ts`, `src/lib/ai/agent.ts`, `scripts/agent-session.ts`, `tests/unit/chat-limits.test.ts`, `tests/unit/chat-request.test.ts`, `tests/unit/chat-roundtrip.test.ts`, `tests/unit/limits.test.ts`, `tests/unit/extract-task-contract.test.ts`, `tests/unit/agent-contract.test.ts`, `tests/unit/agent-script.test.ts`, `tests/unit/agent-approval.test.ts`
 _Depends:_ 1
 _Requirements:_ 1.2, 1.5, 2.7, 2.8, 2.9, 3.1, 3.2, 3.3, 3.4, 3.5, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 5.1, 5.2, 5.3, 5.4, 5.5, 6.1, 6.2, 6.3, 6.6, 8.1, 8.2, 8.3, 8.4, 8.5, 8.10
 _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-2, DES-3, DES-4, DES-5, DES-6
@@ -60,8 +60,8 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-2, 
   _Done when:_ `handleChatRequest` が `429（Retry-After 付き）→ 413 / 400 invalid-body → 400（既存 7 段階 → too-many-messages → message-too-long → total-text-too-long）` の順で拒否し・異なる `X-Forwarded-For` / `X-Real-IP` でも同一既定バケットで 429 になり・上限ちょうどの正常リクエストは 200 ストリームを返し・すべての拒否応答とログに入力マーカーと例外詳細が一切含まれず・`chat-limits.test.ts` / `chat-request.test.ts` / `chat-roundtrip.test.ts` / `chat-contract.test.ts` がすべて 1 秒以内（モック単体）で緑になる
   _Prove:_ レート制限の 429 と 413/400 への優先 → `handleChatRequest` でレート検査を 413 の後ろへ移して `chat-limits.test.ts` が赤（M-1）; 429 の `Retry-After` ヘッダ付与 → 429 応答から `Retry-After` ヘッダを外して赤; 未検証ヘッダ無視 → `x-forwarded-for` をキーに使って偽装耐性テストが赤; 413 の 400 への優先 → `readBodyWithinLimit` を `parseChatRequest` の後へ移して赤; 上限前ストリーム例外の 400 `invalid-body` 非漏えい → 例外を再送出して秘密マーカーテストが赤（M-3）; 件数上限 400 → ステージ 8（`too-many-messages`）を外して赤（M-4）; 1 メッセージ文字数上限 400 → ステージ 9（`message-too-long`）を外して赤（M-4）; 合計文字数上限 400 → ステージ 10（`total-text-too-long`）を外して赤（M-4）; 上限ちょうど通過 → 比較を `>=` にして境界通過テストが赤; 拒否応答への入力非漏えい → 拒否 JSON 本文へ入力マーカー断片を含めて赤; 拒否時ログ 0 件 → 拒否分岐へ `console.error` を追加して赤
 
-- [ ] 2.2 (P) 段 4（`src/lib/ai/extract-task.ts`）と段 5（`src/lib/ai/agent.ts`・`scripts/agent-session.ts`）へ `limits.ts` を統合し、`tests/unit/limits.test.ts` へ段 4・段 5 入力上限テストを追加、既存契約テスト 3 本（`extract-task-contract.test.ts`・`agent-contract.test.ts`・`agent-script.test.ts`）を整合更新する。`extractTask` は `config.text.length > EXTRACT_MAX_TEXT_CHARS`（`2_000`）をモデル呼び出し前に `ExtractConfigError("text", ...)`（入力値非漏えい）で拒否する。`agent.ts` は `AgentLimits`・`DEFAULT_AGENT_LIMITS`・`AGENT_LIMIT_CEILINGS` を `./limits.ts` から参照・再エクスポートし、`AgentConfigField` に `"request"` を追加し、`start(request)` 先頭（`abortSignal` 確認および SDK 呼び出しより前）で非空白文字なしまたは `request.length > AGENT_MAX_REQUEST_CHARS`（`2_000`）を `AgentConfigError("request", ...)`（依頼文非漏えい）で reject する。`scripts/agent-session.ts` は `MAX_APPROVAL_ROUNDS` を `../src/lib/ai/limits.ts` から参照・再エクスポートし、`agent-script.test.ts` は実行時 import 許可先を `../src/lib/ai/limits.ts` のみに限定する。
-  _Boundary:_ `src/lib/ai/extract-task.ts`, `src/lib/ai/agent.ts`, `scripts/agent-session.ts`, `tests/unit/limits.test.ts`, `tests/unit/extract-task-contract.test.ts`, `tests/unit/agent-contract.test.ts`, `tests/unit/agent-script.test.ts`
+- [x] 2.2 (P) 段 4（`src/lib/ai/extract-task.ts`）と段 5（`src/lib/ai/agent.ts`・`scripts/agent-session.ts`）へ `limits.ts` を統合し、`tests/unit/limits.test.ts` へ段 4・段 5 入力上限テストを追加、既存契約テスト 3 本（`extract-task-contract.test.ts`・`agent-contract.test.ts`・`agent-script.test.ts`）を整合更新する。`extractTask` は `config.text.length > EXTRACT_MAX_TEXT_CHARS`（`2_000`）をモデル呼び出し前に `ExtractConfigError("text", ...)`（入力値非漏えい）で拒否する。`agent.ts` は `AgentLimits`・`DEFAULT_AGENT_LIMITS`・`AGENT_LIMIT_CEILINGS` を `./limits.ts` から参照・再エクスポートし、`AgentConfigField` に `"request"` を追加し、`start(request)` 先頭（`abortSignal` 確認および SDK 呼び出しより前）で非空白文字なしまたは `request.length > AGENT_MAX_REQUEST_CHARS`（`2_000`）を `AgentConfigError("request", ...)`（依頼文非漏えい）で reject する。`scripts/agent-session.ts` は `MAX_APPROVAL_ROUNDS` を `../src/lib/ai/limits.ts` から参照・再エクスポートし、`agent-script.test.ts` は実行時 import 許可先を `../src/lib/ai/limits.ts` のみに限定する。
+  _Boundary:_ `src/lib/ai/extract-task.ts`, `src/lib/ai/agent.ts`, `scripts/agent-session.ts`, `tests/unit/limits.test.ts`, `tests/unit/extract-task-contract.test.ts`, `tests/unit/agent-contract.test.ts`, `tests/unit/agent-script.test.ts`, `tests/unit/agent-approval.test.ts`
   _Depends:_ 1
   _Requirements:_ 1.2, 1.5, 5.1, 5.2, 5.3, 5.4, 5.5, 6.3, 6.6, 8.5, 8.10
   _Traces:_ REQ-001, REQ-005, REQ-006, REQ-008, DES-4, DES-5, DES-6
@@ -70,7 +70,8 @@ _Traces:_ REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-008, DES-2, 
 
 ### Implementation Notes
 
-<!-- Empty at generation. Implementer appends 1-3 bullet learnings after completing this major task. -->
+- Integrated 3-stage `/api/chat` boundary defense (`429 → 413 / 400 invalid-body → 400 stages 1..10`) without touching `src/app/api/chat/route.ts`; verified M-1, M-3, and M-4 mutations.
+- Integrated `EXTRACT_MAX_TEXT_CHARS`, `AGENT_MAX_REQUEST_CHARS`, and re-exported agent/session iteration limits from `limits.ts`; discovered and updated `tests/unit/agent-approval.test.ts:457` (updating `plan.md`, `research.md`, and `tasks.md` boundary accordingly); verified M-5 mutation.
 
 ---
 

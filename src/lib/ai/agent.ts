@@ -4,8 +4,8 @@
 // while they are checked.
 // Only erasable syntax: scripts run this file through Node's type stripping, and tsconfig.json
 // (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
-// The only imports are `server-only`, `ai`, `zod`, `./basics.ts`, `./extract-task.ts` and `./task-store.ts`
-// (spec 005, 1.1, 1.7).
+// The only imports are `server-only`, `ai`, `zod`, `./basics.ts`, `./extract-task.ts`, `./limits.ts`
+// and `./task-store.ts` (spec 005, 1.1, 1.7; spec 008, 5.5).
 import "server-only";
 import {
   APICallError,
@@ -25,7 +25,15 @@ import {
   toCallFailedError,
 } from "./basics.ts";
 import { TASK_SCHEMA, type Task } from "./extract-task.ts";
+import {
+  AGENT_LIMIT_CEILINGS,
+  AGENT_MAX_REQUEST_CHARS,
+  type AgentLimits,
+  DEFAULT_AGENT_LIMITS,
+} from "./limits.ts";
 import type { TaskStore } from "./task-store.ts";
+
+export { AGENT_LIMIT_CEILINGS, type AgentLimits, DEFAULT_AGENT_LIMITS };
 
 /**
  * Why a run ended. The set is closed: the constitution (principle 6) fixes it, and changing it needs an
@@ -40,33 +48,6 @@ export const STOP_REASONS = [
   "error",
 ] as const;
 export type StopReason = (typeof STOP_REASONS)[number];
-
-/**
- * The three limits of a run. Each one is an integer of 1 or more and at most its ceiling. A limit can be
- * left out (the default is used) but never switched off: there is no key that means "no limit" (6.6).
- */
-export interface AgentLimits {
-  /** The most steps (generation requests) of one run. */
-  readonly maxSteps?: number;
-  /** The most input plus output tokens of one run, summed over its steps. */
-  readonly maxTotalTokens?: number;
-  /** The most time of one run, in milliseconds. */
-  readonly timeoutMs?: number;
-}
-
-/** What a run gets for a limit that the caller leaves out (6.1). Estimates: spec 005 ADR-8. */
-export const DEFAULT_AGENT_LIMITS: Readonly<Required<AgentLimits>> = Object.freeze({
-  maxSteps: 8,
-  maxTotalTokens: 20_000,
-  timeoutMs: 120_000,
-});
-
-/** The largest value a limit may have (6.4). Every default is at or below its ceiling (6.7). */
-export const AGENT_LIMIT_CEILINGS: Readonly<Required<AgentLimits>> = Object.freeze({
-  maxSteps: 20,
-  maxTotalTokens: 100_000,
-  timeoutMs: 300_000,
-});
 
 /** What the caller decides: the model, the store the tools work on, and the limits. Nothing else. */
 export interface GuardedAgentOptions {
@@ -147,7 +128,12 @@ export interface GuardedAgent {
   ): Promise<AgentResult>;
 }
 
-export type AgentConfigField = "maxSteps" | "maxTotalTokens" | "timeoutMs" | "decisions";
+export type AgentConfigField =
+  | "maxSteps"
+  | "maxTotalTokens"
+  | "timeoutMs"
+  | "decisions"
+  | "request";
 
 /**
  * A setting was invalid: a limit, or the decisions given to `resume`. The model was not called. The message is
@@ -467,6 +453,12 @@ export function createGuardedAgent<T extends GuardedAgentOptions>(
 
   return {
     async start(request, options) {
+      if (!/\S/.test(request)) {
+        throw new AgentConfigError("request", "a string with a character that is not whitespace");
+      }
+      if (request.length > AGENT_MAX_REQUEST_CHARS) {
+        throw new AgentConfigError("request", `at most ${AGENT_MAX_REQUEST_CHARS} characters`);
+      }
       return run({ prompt: request }, [{ role: "user", content: request }], options?.abortSignal);
     },
     async resume(previous, decisions, options) {

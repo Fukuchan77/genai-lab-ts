@@ -108,7 +108,7 @@ flowchart TD
 
 - **Responsibility**: `limits.ts` 単体、`/api/chat` の 429 / 413 / 400 と拒否順・非漏えい、`extractTask` / `createGuardedAgent` の入力上限、および `limits.ts` の単一定義・`server-only`・環境変数禁止をオフライン・決定論的に検証する。
 - **Public interface**: Vitest テストスイート（モックのみ 1 件 `{ timeout: 1000 }`）。
-- **Owns**: 8.1〜8.5・8.7（契約部分）・8.10 の自動検証と、既存契約テスト 5 ファイル（`chat-request.test.ts`・`chat-roundtrip.test.ts`・`extract-task-contract.test.ts`・`agent-contract.test.ts`・`agent-script.test.ts`）の整合更新。
+- **Owns**: 8.1〜8.5・8.7（契約部分）・8.10 の自動検証と、既存契約・振る舞いテスト 6 ファイル（`chat-request.test.ts`・`chat-roundtrip.test.ts`・`extract-task-contract.test.ts`・`agent-contract.test.ts`・`agent-script.test.ts`・`agent-approval.test.ts`）の整合更新。
 - **Does NOT own**: 実 LLM 呼び出し、ネットワーク通信、実時計スリープ。
 - **Requirements**: 1.1〜1.5, 2.1〜2.9, 3.1〜3.5, 4.1〜4.7, 5.1〜5.5, 8.1, 8.2, 8.3, 8.4, 8.5, 8.7, 8.9, 8.10
 
@@ -233,6 +233,7 @@ erDiagram
 | `tests/unit/extract-task-contract.test.ts` | Modify | Adds `"./limits.ts"` to the allowed import list of `src/lib/ai/extract-task.ts`. |
 | `tests/unit/agent-contract.test.ts` | Modify | Adds `"./limits.ts"` to allowed imports of `agent.ts` and `"request"` to the `AgentConfigField` type check. |
 | `tests/unit/agent-script.test.ts` | Modify | Allows `../src/lib/ai/limits.ts` as the sole runtime import of `scripts/agent-session.ts` while continuing to forbid AI SDK, model, and agent imports. |
+| `tests/unit/agent-approval.test.ts` | Modify | Replaces the Stage 5 empty-request row (`request: ""`) with a non-blank minimal request (`"?"`) so Stage 8 Req 5.3's blank-request rejection does not conflict with the approval-rule test. |
 | `tests/e2e/chat.spec.ts` | Modify | Adds mocked `413` and `429` response tests confirming fixed error display, non-leakage, and recovery on next send. |
 | `docs/stages/8-safety-and-next-steps.md` | Create | Stage 8 guide with 4 mandatory sections, limits/rate-limiting and structural prompt-injection explanations, verified graduation links, exercises, and test paths. |
 | `README.md` | Modify | Adds the 8-stage roadmap table linking to all 8 stage guides and `from-genai-to-agentic-ai`. |

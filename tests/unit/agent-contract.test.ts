@@ -152,17 +152,18 @@ function importedSpecifiers(source: string): string[] {
 }
 
 describe("imports of agent.ts (1.1)", { timeout: 1000 }, () => {
-  // The six modules that plan C3 allows, and that the finished module uses: the import set must be exactly these.
+  // The seven modules that plan C3 / spec 008 C5 allow, and that the finished module uses: the import set must be exactly these.
   const ALLOWED = [
     "./basics.ts",
     "./extract-task.ts",
+    "./limits.ts",
     "./task-store.ts",
     "ai",
     "server-only",
     "zod",
   ] as const;
 
-  it("imports exactly server-only, ai, zod, ./basics.ts, ./extract-task.ts and ./task-store.ts", () => {
+  it("imports exactly server-only, ai, zod, ./basics.ts, ./extract-task.ts, ./limits.ts and ./task-store.ts", () => {
     const specifiers = [...new Set(importedSpecifiers(readSource(AGENT_PATH)))].sort();
 
     expect(specifiers).toEqual([...ALLOWED].sort());
@@ -341,9 +342,9 @@ describe("AgentConfigError is its own type (6.5)", { timeout: 1000 }, () => {
     expect(error.approvalIds).toEqual(["a-1", "a-2"]);
   });
 
-  it("names the four items by type", () => {
+  it("names the five items by type", () => {
     expectTypeOf<AgentConfigField>().toEqualTypeOf<
-      "maxSteps" | "maxTotalTokens" | "timeoutMs" | "decisions"
+      "maxSteps" | "maxTotalTokens" | "timeoutMs" | "decisions" | "request"
     >();
     expectTypeOf<AgentConfigError["approvalIds"]>().toEqualTypeOf<readonly string[]>();
   });

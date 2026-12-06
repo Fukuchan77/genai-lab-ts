@@ -2,7 +2,7 @@
 // is used twice: it tells the model the shape of the reply, and the SDK checks the reply against it.
 // Only erasable syntax: the extract script runs this file through Node's type stripping, and
 // tsconfig.json (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
-// The only imports are `server-only`, `ai`, `zod` and `./basics.ts` (spec 004, 1.1, 1.9).
+// The only imports are `server-only`, `ai`, `zod`, `./basics.ts` and `./limits.ts` (spec 004, 1.1, 1.9; spec 008, 5.1).
 import "server-only";
 import {
   generateText,
@@ -19,6 +19,7 @@ import {
   type ModelObject,
   toCallFailedError,
 } from "./basics.ts";
+import { EXTRACT_MAX_TEXT_CHARS } from "./limits.ts";
 
 export const TASK_PRIORITIES = ["low", "medium", "high"] as const;
 
@@ -144,6 +145,9 @@ export class ExtractConfigError extends Error {
 function validate(config: ExtractConfig): void {
   if (!/\S/.test(config.text)) {
     throw new ExtractConfigError("text", "a string with a character that is not whitespace");
+  }
+  if (config.text.length > EXTRACT_MAX_TEXT_CHARS) {
+    throw new ExtractConfigError("text", `at most ${EXTRACT_MAX_TEXT_CHARS} characters`);
   }
   if (!CALENDAR_DATE.validate(config.referenceDate)) {
     throw new ExtractConfigError("referenceDate", "a real calendar date written as YYYY-MM-DD");

@@ -61,7 +61,7 @@ Extension (light) — 既存の `/api/chat`（段 3）、`extractTask`（段 4�
   - `scripts/extract-task.ts`: `TEXT` は 53 文字。
   - `scripts/task-agent.ts`: `REQUEST` は 113 文字。
   - `tests/unit/chat-request.test.ts:506`: 500 重ネスト配列の JSON 本文は約 1,100 バイト。
-  - `tests/unit/agent-approval.test.ts` / `agent-stop.test.ts`: 空文字で `agent.start("")` を呼ぶ既存テストは 0 件。
+  - `tests/unit/agent-approval.test.ts:457` / `agent-stop.test.ts`: 当初調査で `agent.start("")` の直接呼び出しのみ検索したため見落としていたが、`agent-approval.test.ts:457` の `it.each` に `{ name: "an empty request", request: "" }` が 1 件存在する。要件 5.3（空・空白のみの依頼文を `AgentConfigError("request")` でモデル呼び出し前に拒否）の導入に伴い、該当ケースは非空白の最小依頼文（`?`）へ更新し、空文字拒否は `limits.test.ts` で検証する（2026-12-06 実装時発見・更新）。
   - `vitest.config.ts:32-37`: `src/lib/**/*.ts` の分岐カバレッジしきい値が設定済み（段 7 時点で 94.11%）。段 8 で追加する `limits.ts` と `chat.ts` / `chat-request.ts` / `extract-task.ts` / `agent.ts` の全分岐をテストで覆えばしきい値を十分上回る。
 - **Evidence**: `src/lib/ai/eval-cases.ts:132-181`, `scripts/extract-task.ts:15`, `scripts/task-agent.ts:18-19`, `tests/unit/chat-request.test.ts:506`, `vitest.config.ts:32-37`, `specs/007-testing-and-simple-evals/pdca/act.md:8-9`。
 

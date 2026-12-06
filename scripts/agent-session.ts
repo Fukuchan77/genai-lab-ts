@@ -2,8 +2,8 @@
 // argument. `task-agent.ts` wires it to Ollama, the terminal and the console; the unit tests wire it to fakes
 // (spec 005, 9.1, 9.3, 9.4, 9.5, 9.7, 9.8, ADR-10).
 //
-// Only erasable syntax, and no runtime import at all: the types of the agent and the store come in through
-// `import type`, so this module loads neither the AI SDK nor a model.
+// Only erasable syntax, and `../src/lib/ai/limits.ts` as the sole runtime import: the types of the agent
+// and the store come in through `import type`, so this module loads neither the AI SDK nor a model.
 import type {
   AgentFailure,
   AgentStopped,
@@ -12,13 +12,10 @@ import type {
   GuardedAgent,
   PendingApproval,
 } from "../src/lib/ai/agent.ts";
+import { MAX_APPROVAL_ROUNDS } from "../src/lib/ai/limits.ts";
 import type { StoredTask } from "../src/lib/ai/task-store.ts";
 
-/**
- * The most times the run is resumed after a pause. Every run has its own limits, but nothing else bounds how
- * often a model may ask for approval, so the loop here does (ADR-10).
- */
-export const MAX_APPROVAL_ROUNDS = 5;
+export { MAX_APPROVAL_ROUNDS };
 
 /** Terminal control characters (C0, DEL and C1) move the cursor or draw over the screen, so they are never printed. */
 function plain(text: string): string {
