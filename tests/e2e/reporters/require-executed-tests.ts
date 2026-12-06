@@ -1,9 +1,9 @@
 import type { FullResult, Reporter, TestCase, TestResult } from "@playwright/test/reporter";
 
 /**
- * Fails the whole run when no test was executed (spec 001, 3.9).
+ * Fails the whole run when no test was executed.
  *
- * Playwright exits 0 when every selected test skips itself (measured with 1.65.1, research.md I-15),
+ * Playwright exits 0 when every selected test skips itself (measured with 1.65.1),
  * and `--grep` matching nothing is the only case it already rejects. This reporter counts tests whose
  * result is not `skipped` and returns a failed status when there are none.
  */

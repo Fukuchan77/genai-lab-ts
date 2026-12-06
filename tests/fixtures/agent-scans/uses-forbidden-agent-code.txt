@@ -1,4 +1,4 @@
-Fixture for tests/unit/agent-scans.test.ts (spec 005, requirement 8.4).
+Fixture for tests/unit/agent-scans.test.ts.
 This file is not code. Its .txt extension keeps Biome and tsc away from it,
 so a line below never becomes a real agent or a real dynamic call.
 The scan must report the lines listed in the test by path, line number, and name, and nothing on lines 19 to 25.

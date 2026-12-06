@@ -5,11 +5,10 @@ import { CHAT_STREAM_ERROR_TEXT, CHAT_SYSTEM, streamChat } from "@/lib/ai/chat";
 import type { ChatMessage } from "@/lib/ai/chat-request";
 
 /**
- * Acceptance tests of `streamChat` (spec 003, 1.1 to 1.6, 2.6, 4.5, 6.4, 6.5). Only `MockLanguageModelV4`
+ * Acceptance tests of `streamChat`. Only `MockLanguageModelV4`
  * is used: no real model, no Ollama, no network. Each test has a 1000 ms limit (non-functional
  * requirement). Retries of a retryable error would wait for seconds, so the content checks of 6.4 and 6.5
- * use an error that the SDK does not retry (`isRetryable: false`); the one retry test moves a fake clock
- * (research.md R5).
+ * use an error that the SDK does not retry (`isRetryable: false`); the one retry test moves a fake clock.
  *
  * The expected values come from the requirements and from the fixtures below, never from what
  * `streamChat` printed.
@@ -243,7 +242,7 @@ function roleAndText(prompt: Prompt): Array<[string, string]> {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Console capture (6.5)
+// Console capture
 // ---------------------------------------------------------------------------------------------------
 
 const CONSOLE_METHODS = ["error", "warn", "info", "log", "debug"] as const;
@@ -416,7 +415,7 @@ describe("the response and the end of the stream (1.5, 2.6)", PER_TEST_TIMEOUT, 
       "finish",
       "[DONE]",
     ]);
-    // Not as a part type and not anywhere else in the body (2.6, ADR-3).
+    // Not as a part type and not anywhere else in the body (ADR 3-3).
     expect(text).not.toContain("start-step");
   });
 });
@@ -597,7 +596,7 @@ describe("what the server logs on a failure (6.5)", PER_TEST_TIMEOUT, () => {
     },
   );
 
-  it("logs the name of the retry error once, after the SDK's default retries (research.md R5)", async () => {
+  it("logs the name of the retry error once, after the SDK's default retries", async () => {
     vi.useFakeTimers();
     const model = new MockLanguageModelV4({
       doStream: async () => {
@@ -618,7 +617,7 @@ describe("what the server logs on a failure (6.5)", PER_TEST_TIMEOUT, () => {
     await vi.advanceTimersByTimeAsync(60_000);
     const { text } = await body;
 
-    // The first attempt and the SDK's default of two retries: `streamChat` sets no retry count (1.6).
+    // The first attempt and the SDK's default of two retries: `streamChat` sets no retry count.
     expect(model.doStreamCalls).toHaveLength(3);
     expect(logged.calls()).toEqual([["error", ["chat stream failed: AI_RetryError"]]]);
     for (const secret of [SDK_MESSAGE_MARKER, "provider.invalid", PROMPT_MARKER, CHAT_SYSTEM]) {

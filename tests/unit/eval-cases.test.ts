@@ -9,14 +9,14 @@ import {
 } from "@/lib/ai/eval-cases";
 
 /**
- * Acceptance tests of the eval set (spec 007, requirement 2, plan C1): the properties of the committed
+ * Acceptance tests of the eval set: the properties of the committed
  * cases, and what `parseEvalSet` rejects. No model is involved. Every `describe` has a 1000 ms timeout per
- * test (requirement 8.3).
+ * test.
  */
 
 const PER_TEST_TIMEOUT = { timeout: 1000 } as const;
 
-/** The words that state a due date relative to the reference date (requirement 2.3). */
+/** The words that state a due date relative to the reference date. */
 const RELATIVE_DATE_WORDS =
   /\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i;
 

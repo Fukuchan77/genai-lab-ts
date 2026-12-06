@@ -27,11 +27,11 @@ import { expectGateSuccess, resolveTool, runCommand } from "./helpers/sandbox";
 /**
  * Static checks of `scripts/extract-task.ts` and the `extract` task (spec 004, 6.2 to 6.9, 7.10; spec 006, 3.3,
  * 4.2, 4.4 to 4.7). The script is only read, as text or as a syntax tree: it is never imported or run here,
- * because it needs a model (7.10). Its behavior is measured by hand and recorded in research.md R-1; what
- * `hello.ts` does with an invalid setting is run in `model-choice.test.ts` (006, 7.7), and the script that takes
+ * because it needs a model. Its behavior is measured by hand; what
+ * `hello.ts` does with an invalid setting is run in `model-choice.test.ts` (006), and the script that takes
  * the model from `chooseModel` in the same way is checked here by its text.
  *
- * Threat scope (spec 004, "Prerequisites"): the checks stop an ordinary change from printing an error
+ * Threat scope: the checks stop an ordinary change from printing an error
  * object, a message, a cause, or the sentence. They do not try to stop a rewrite that is written to evade them.
  */
 
@@ -179,7 +179,7 @@ function repositoryFiles(): string[] {
 
 // The syntax checks below parse the script with the TypeScript compiler API that the `typescript` package
 // already ships (`typescript/sync`: it starts the native compiler as a child process and talks to it over a
-// pipe, so it needs neither the network nor a new dependency). The script itself is never imported or run (7.10).
+// pipe, so it needs neither the network nor a new dependency). The script itself is never imported or run.
 let sharedApi: API | undefined;
 let sourceCount = 0;
 
@@ -221,7 +221,7 @@ function literalText(node: Node): string | undefined {
     : undefined;
 }
 
-// What explain() may be made of (spec 004, 6.4 to 6.7). It may build text from names, counts, and the HTTP status.
+// What explain() may be made of. It may build text from names, counts, and the HTTP status.
 // The set is closed: a construct that is not listed is a leak until someone adds it on purpose and reviews it.
 const EXPLAIN_KINDS = new Set<SyntaxKind>([
   SyntaxKind.Block,
@@ -445,8 +445,8 @@ function isNamePosition(node: Node): boolean {
   );
 }
 
-// What `console.log` may print (spec 004, 6.1): the three fields and the two token counts. The provider and the
-// model ID are printed by `chooseModel` before the call (spec 006, 4.5).
+// What `console.log` may print: the three fields and the two token counts. The provider and the
+// model ID are printed by `chooseModel` before the call.
 const LOG_KINDS = new Set<SyntaxKind>([
   SyntaxKind.TemplateExpression,
   SyntaxKind.TemplateHead,
@@ -623,7 +623,7 @@ function outputLeaks(file: SourceFile, leaks: Set<string>): void {
  * Lists the ways `source` could print more than names, counts, the HTTP status, and the three fields of the
  * task, or copy the sentence into an output. The check reads the syntax tree, so a regular expression, a
  * template, a comment, an escape, or a renamed local cannot hide code from it. It proves what explain() can
- * reference, not what it prints; the real output is measured by hand (research.md R-1).
+ * reference, not what it prints; the real output is measured by hand.
  */
 function scriptLeaks(source: string): string[] {
   return withSourceFile(source, (file) => {
@@ -718,7 +718,7 @@ describe("scripts/extract-task.ts, read as text only (6.2, 6.3, 6.4, 6.5, 6.6)",
     expect(text.match(/\.padStart\(2, "0"\)/g) ?? []).toHaveLength(2);
     // The three parts are joined with "-": a template `${year}-${month}-${day}` or `.join("-")`.
     expect(text).toMatch(/getFullYear\(\)\}-\$\{[^}]+\}-\$\{|\.join\("-"\)/);
-    // toISOString() is UTC: it gives the day before from 0:00 to 9:00 in Japan (ADR-9).
+    // toISOString() is UTC: it gives the day before from 0:00 to 9:00 in Japan (ADR 4-9).
     expect(text).not.toContain("toISOString");
   });
 
@@ -841,7 +841,7 @@ describe("scripts/extract-task.ts, read as text only (6.2, 6.3, 6.4, 6.5, 6.6)",
   });
 });
 
-// Child processes run mise, git, and the TypeScript compiler (spec 001 convention).
+// Child processes run mise, git, and the TypeScript compiler.
 describe("the extract task and the script's output (6.7, 6.8, 6.9, 7.10)", {
   timeout: 120_000,
 }, () => {
@@ -1228,7 +1228,7 @@ describe("the extract task and the script's output (6.7, 6.8, 6.9, 7.10)", {
       },
       "global escape hatch: globalThis",
     ],
-    // How the model gets from `chooseModel` to the console and to `extractTask` (spec 006, 3.3, 4.5).
+    // How the model gets from `chooseModel` to the console and to `extractTask`.
     [
       "chooseModel with its lines swapped",
       {
@@ -1302,7 +1302,7 @@ describe("the extract task and the script's output (6.7, 6.8, 6.9, 7.10)", {
   });
 
   // The chosen model is the one value that reaches explain() besides the error: it may only be handed to
-  // connectionHelp (spec 006, 4.6, 5.5). The model object holds the provider's connection, so it is never printed.
+  // connectionHelp. The model object holds the provider's connection, so it is never printed.
   it.each([
     ["the chosen model in a template", "return `#{selected}`;", "selected used as a value"],
     ["the chosen model returned", "return selected;", "selected used as a value"],

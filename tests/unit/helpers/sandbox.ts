@@ -19,7 +19,7 @@ const MISE_TOOLS = new Set(["node", "pnpm", "gitleaks", "lefthook", "osv-scanner
 /** Tools that are not in mise.toml. Found on the parent PATH. */
 const PATH_TOOLS = new Set(["git", "mise"]);
 
-/** node_modules binaries. Shebang scripts, so they need `node` on PATH (see I-16). */
+/** node_modules binaries. Shebang scripts, so they need `node` on PATH. */
 const NODE_MODULE_TOOLS = new Set(["biome", "tsc", "vitest", "playwright"]);
 
 export const KNOWN_TOOLS: ReadonlySet<string> = new Set([
@@ -130,7 +130,7 @@ export function isolatedEnv(options: IsolatedEnvOptions = {}): Record<string, st
   if (options.nested === true) {
     // The output of nested runs is matched against plain text such as "Test Files  1 failed (1)".
     // Not setting any colour variable is not enough: on the developer's machine a nested Vitest
-    // coloured its output from TERM alone (research.md R-9). NO_COLOR is the documented switch, and
+    // coloured its output from TERM alone. NO_COLOR is the documented switch, and
     // FORCE_TTY=false is the one Vitest's own colour check reads.
     env.NO_COLOR = "1";
     env.FORCE_TTY = "false";
@@ -171,14 +171,14 @@ function buildPath(pathDirs: readonly string[] | undefined): string {
 }
 
 /**
- * Edits an argv (token array) in place of string concatenation (spec 001, C12 "入れ子実行の argv").
+ * Edits an argv (token array) in place of string concatenation (C12 "入れ子実行の argv").
  * - `config` and `reporter`: replace the value, or append the flag when it is absent (the real `e2e`
  *   argv has neither; the reporter normally comes from the config file).
  * - `grep`: replace the value only; it is never added.
  * - `globalTimeout`: replace the value of `--global-timeout` only; it is never added (as `grep`). A nested run of the
- *   real `e2e` argv gets a short limit this way (spec 007, 7.2).
+ *   real `e2e` argv gets a short limit this way.
  * - `coverageDir`: `--coverage.reportsDirectory`, replaced or appended. A nested Vitest needs its own report
- *   directory (spec 007, research ADR-3).
+ *   directory (ADR 7-3).
  * An existing flag is never duplicated (Playwright takes the last value, which would hide which one
  * wins), so afterwards each edited flag appears exactly once.
  */
@@ -307,7 +307,7 @@ export interface GuardedResult extends CommandResult {
 }
 
 /**
- * Runs a Node program with the child network guard (spec 007, plan C5): every connection it tries fails, to
+ * Runs a Node program with the child network guard: every connection it tries fails, to
  * loopback too, and is reported. `NODE_OPTIONS` carries the guard and nothing else: one from the parent or
  * from `env` never reaches the child. As in `runCommand`, `env` replaces the whole environment (default
  * `isolatedEnv()`). `guard: false` leaves the guard out, for a control that shows that the same program does
@@ -336,7 +336,7 @@ export function runGuardedNode(
 
 /**
  * Starts a manual script the way a learner does (the command of `mise run <name>`) with the child network
- * guard, and fails the test when the script tried to connect anywhere (spec 007, 5.1, 5.2). How the script
+ * guard, and fails the test when the script tried to connect anywhere. How the script
  * ended is for the caller to check.
  */
 export function runScriptTask(
@@ -482,7 +482,7 @@ export function startCommand(
     }
   };
 
-  // Never asks whether a process is alive in order to signal it afterwards (spec 007, 5.5, research ADR-9). A
+  // Never asks whether a process is alive in order to signal it afterwards (ADR 7-9). A
   // group ID is not used again while one process of the group remains, so SIGKILL reaches only what is left.
   const terminate = async (): Promise<FinishedCommand> => {
     signalGroup("SIGTERM");
@@ -548,7 +548,7 @@ export function expectGateSuccess(result: CommandResult): void {
 
 /**
  * Creates an empty git repository in a new temporary directory. The directory is removed when the
- * test finishes, whether it passed or failed (spec 001, 8.8).
+ * test finishes, whether it passed or failed.
  */
 export function createTempGitRepo(): string {
   const dir = mkdtempSync(join(tmpdir(), "genai-lab-test-"));
@@ -574,7 +574,7 @@ function isRunEntry(value: unknown): value is MiseRunEntry {
 
 /**
  * The `run` entries of a mise task, read from `mise tasks ls --json`. A single-string `run` also
- * comes back as an array (research.md I-16). Throws when the task does not exist.
+ * comes back as an array. Throws when the task does not exist.
  */
 export function taskRun(name: string): MiseRunEntry[] {
   const result = runCommand([resolveTool("mise"), "tasks", "ls", "--json"]);

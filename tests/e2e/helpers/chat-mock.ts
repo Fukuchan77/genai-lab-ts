@@ -1,7 +1,7 @@
 import type { Page } from "../fixtures";
 
 /**
- * E2E mocks for the chat route (spec 003, plan ADR-7, C8). There are two, and a test picks one:
+ * E2E mocks for the chat route (ADR 3-7). There are two, and a test picks one:
  *
  * - `routeChat` answers every `POST /api/chat` at once through `page.route`, and records the request
  *   bodies. It serves a complete reply (`sseReply`), a failure status, or a refused connection.
@@ -199,7 +199,7 @@ function parseBody(raw: string | null): unknown {
 /**
  * Answers each `POST /api/chat` at once through `page.route` and records the request bodies. The
  * returned array is live: it grows as the page sends requests, so a test asserts on its length to prove
- * that its own mock received the request (ADR-11). Call it before `page.goto`. A request that is not a
+ * that its own mock received the request (ADR 3-11). Call it before `page.goto`. A request that is not a
  * POST is passed on, so the guard in `fixtures.ts` still sees it.
  */
 export async function routeChat(
@@ -236,7 +236,7 @@ export async function routeChat(
 /**
  * SSE text for a complete reply made of the given text deltas: `start`, `text-start`, one `text-delta`
  * per delta, `text-end`, `finish-step`, `finish`, then `[DONE]`. The order is the one of the real
- * `streamChat` output (no `start-step`; research.md I-3, I-11).
+ * `streamChat` output (no `start-step`).
  */
 export function sseReply(deltas: readonly string[]): string {
   const id = "text-1";

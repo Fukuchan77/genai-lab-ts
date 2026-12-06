@@ -45,7 +45,7 @@ const test = guarded.extend<{ loopback: LoopbackOrigin }>({
 
 /**
  * POSTs to a path of the app's own origin. A reply or a failure both settle: only the guard matters
- * here. The path is `/api/chat`, or a path below it (the guard matches by prefix, plan ADR-11).
+ * here. The path is `/api/chat`, or a path below it (the guard matches by prefix, ADR 3-11).
  */
 async function postChatWithoutMock(page: Page, path: string): Promise<void> {
   await page.evaluate(
@@ -69,7 +69,7 @@ test("calls /api/chat without a mock @smoke", async ({ page, loopback }) => {
   process.stdout.write(`server-received-paths: ${JSON.stringify(loopback.receivedPaths)}\n`);
 });
 
-// A path below `/api/chat` is guarded too (plan ADR-11: the guard matches by path prefix). It prints
+// A path below `/api/chat` is guarded too (ADR 3-11: the guard matches by path prefix). It prints
 // under another label so that the line of the test above stays the only `server-received-paths` line.
 test("calls a path below /api/chat without a mock @smoke", async ({ page, loopback }) => {
   await page.goto("/");

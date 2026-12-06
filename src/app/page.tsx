@@ -1,7 +1,7 @@
 import { Chat } from "./chat";
 
 // A React Server Component: it calls no AI and reads no environment variable. Only `<Chat />` is a
-// client component (spec 003, 3.8).
+// client component.
 export default function HomePage() {
   return (
     <main>

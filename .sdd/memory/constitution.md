@@ -1,67 +1,24 @@
 <!--
 SYNC IMPACT REPORT
-Version Change: 1.1.1 → 1.2.0（MINOR。分岐カバレッジのしきい値の決定は 1.1.0 で MINOR と予告済み、E2E の時間上限は PATCH で、まとめて MINOR。spec 007 要件 11.2、plan C11）
+Version Change: 1.2.0 → 2.0.0（MAJOR。原則 2 の「段を完成させる 4 点」を再定義するため）
   経緯: 1.0.0（2026-11-22、初版制定）→ 1.1.0（2026-11-25、MINOR）→ 1.1.1（2026-11-28、PATCH）→ 1.2.0（2026-12-06、MINOR）
+        → 2.0.0（2026-12-06、MAJOR）
 Modified Principles:
-  - none
+  - 原則 2: 段の 4 点のうち「spec」を「設計判断の記録（docs/design/）」に替える。spec・plan・tasks などの作業ファイルと
+    レビューの記録は段のブランチにだけ置き、マージ前に docs/design/ へ要点を移して消す（学習者を迷わせないため）
+  - 原則 1・9・11 の検証方法と Additional Constraints の根拠の参照先を、消えたファイルから docs/design/ に替える
 Modified Sections:
-  - Additional Constraints「テストのモック」: 未決だった E2E の時間上限を、置き場（`mise.toml` の `e2e` タスクの
-    `--global-timeout`）と根拠（spec 007 research I-7）への参照に置き換える。数値は書かない（置き場は 1 か所）
-  - Additional Constraints「品質目標」: 未決だった分岐カバレッジのしきい値を、置き場（`vitest.config.ts` の
-    `coverage.thresholds.branches`）と根拠（spec 007 research I-2）への参照に置き換える。数値は書かない
-  - 改訂履歴、未決事項（Deferred）: 1.2.0 を記録し、2 つの未決事項を解決済みにする
-Templates Status:
-  ✅ .sdd/steering/tech.md - 同じ段（spec 007 のタスク 7.3）で合わせる
-  ✅ AGENTS.md - 同じ段（spec 007 のタスク 7.2）で合わせる
+  - 冒頭、Additional Constraints「テストのモック」「品質目標」、改訂履歴
+  ✅ AGENTS.md - Stage layout と Process を同じ変更で合わせた
+  ✅ .sdd/steering/product.md, structure.md, tech.md - 同じ変更で合わせた
+  ✅ README.md - 「リポジトリの読み方」を同じ変更で足した
 Deferred Items:
-  - none（TODO(BRANCH_COVERAGE) と TODO(E2E_BUDGET) は解決済み）
-
---- 1.1.1 の Sync Impact Report ---
-Version Change: 1.1.0 → 1.1.1（PATCH。spec 003 Clarifications 2026-11-28（plan 時）、plan ADR-7）
-  経緯: 1.0.0（2026-11-22、初版制定）→ 1.1.0（2026-11-25、MINOR、下記）
-Modified Principles:
-  - none
-Modified Sections:
-  - Additional Constraints「テストのモック」: E2E の SSE のモックの手段に、ページの `fetch` を包んで
-    `/api/chat` の応答だけを差し替える仕組みを加える。Playwright の `route.fulfill` は応答を一度に
-    しか返せず、完了前の表示と Stop 後に増えないこと（spec 003 の 8.4）を確かめられないため。
-    どちらの手段も本物のルートとモデルを呼ばない、という要求は変えない（明確化）
-Templates Status:
-  ✅ .sdd/steering/tech.md - Testing の規約を同じ変更で合わせた
-  ✅ specs/000-development-plan/plan.md - §5 段 7 の行を同じ変更で合わせた
-  ✅ specs/003-streaming-ui/spec.md - 用語集「SSE モック」と 8.3 を同じ変更で合わせた
-  ⏳ AGENTS.md - Architecture の E2E の記述を spec 003 の実装（C10）で同期する
-Deferred Items:
-  - TODO(BRANCH_COVERAGE)、TODO(E2E_BUDGET): 下記 1.1.0 の項のまま
-
---- 1.1.0 の Sync Impact Report ---
-Version Change: 1.0.0 → 1.1.0（MINOR。spec 001 Clarifications 2026-11-22 / 2026-11-23、要件 13.7）
-Modified Principles:
-  - 原則 3: verify（= gate）をオフラインで決定論的な検査に限り、ネットワークが必要な検査を
-    `mise run security` に分ける。pre-push と CI の必須ジョブが両方を実行し、検査は減らない
-  - 原則 8: gitleaks の全履歴スキャンの置き場を verify（HEAD から到達できる履歴）に合わせて明確化
-Modified Sections:
-  - Additional Constraints「Node のレーン」: Node 27 alpha の分離検証は `mise.node27.toml` と CI の
-    `verify-node27` で行い、`exp/node27` は Node 27 でだけ必要な修正が生じた時点で作る、と明確化
-Added Sections:
-  - none
-Removed Sections:
-  - none
-Templates Status:
-  ✅ ~/.claude/sdd/templates/specs/plan.md, spec.md, tasks.md - 確認のみ、変更不要
-  ✅ .sdd/steering/tech.md, structure.md - 同じ変更で verify / security の分離と実際の構成に合わせた
-  ✅ AGENTS.md - コマンド表（verify と security の分離）と "Current state" を spec 001 タスク 11.3 で同期した
-  ✅ specs/000-development-plan/plan.md - §4・§7 M1・§8.5・Constitution Compliance に改訂注記を
-     spec 001 タスク 11.3 で入れた
-  ✅ README.md - コマンド一覧（verify と security）を spec 001 タスク 11.1 で同期した
-Deferred Items:
-  - TODO(BRANCH_COVERAGE): 分岐カバレッジのしきい値（spec 001〜002 の実測ベースラインで決定）
-  - TODO(E2E_BUDGET): pre-push の E2E smoke の時間上限（plan §4 の目安 60 秒を、spec 003 の実測で確定）
+  - なし
 -->
 
 # genai-lab-ts Constitution
 
-本憲章は、`specs/000-development-plan/plan.md`（全体計画、決定事項 D1〜D6）のうち、**段（spec 001〜008）
+本憲章は、全体計画（決定事項 D1〜D6。要点は `docs/design/decisions.md`）のうち、**段（spec 001〜008）
 をまたいで譲れない判断基準**を統治規範として昇格したものである。各原則には**検証方法**を併記する。
 検証方法を持たない原則は適合を判定できないため、本憲章には置かない。
 
@@ -81,16 +38,24 @@ Deferred Items:
   実装してはならない（MUST NOT）。これらは `from-genai-to-agentic-ai` の該当モジュールへリンクする。
 - 兄弟リポジトリ（`from-genai-to-agentic-ai`、`next-agentic-stack`、`sdd-tdd-kit`）の本文やコードを
   複製してはならない（MUST NOT）。参照はリンクで行う。
-- 段の追加・削除・範囲変更は、全体計画（spec 000）の改訂を先に行う。
+- 段の追加・削除・範囲変更は、全体の方針（`docs/design/decisions.md`）の改訂を先に行う。
 
 **根拠**: 範囲が膨らむと卒業先の 19 モジュールと重複し、入門ラボとしての「小さく読める」価値を失う。
 
 **検証**: `/sdd-plan` と `/sdd-analyze` で、各段の要件が上記の扱わない領域に入っていないことを確認する。
 
-### 2. 1 段は spec・解説・実装・合格テストで完成する
+### 2. 1 段は設計判断・解説・実装・合格テストで完成する
 
-各段は、`specs/<NNN>-<slug>/`、解説 `docs/stages/<n>-<slug>.md`、対応するソース、合格判定テストの
+各段は、設計判断の記録（`docs/design/`）、解説 `docs/stages/<n>-<slug>.md`、対応するソース、合格判定テストの
 4 点を揃えて完成とすることが MUST である。
+
+- spec・plan・research・tasks・traceability・pdca（`specs/<NNN>-<slug>/`）とレビューの記録（`.sdd/reviews/`）は
+  作業ファイルであり、段のブランチにだけ置く。段の PR をマージする前に、設計判断を `docs/design/decisions.md`
+  （`ADR <段>-<番号>`）に、版と供給網の規則を `docs/design/dependency-policy.md` に、残すべき教訓を
+  `docs/design/lessons.md` に移し、作業ファイルは同じ PR で消す（MUST）。学習者が作業ファイルを読まずに
+  済むようにするため。
+- コードのコメントは設計判断を `ADR <段>-<番号>` で参照してよい。要件番号・タスク番号・作業ファイルのパスは
+  書かない。
 
 - 段の番号と spec 番号は一致する（段 1 = spec 001）。計画外の作業は 009 以降を順に使う。
 - 解説は「読む → 動かす → 改造する → テストで合格を確かめる」の順で書き、合格条件ごとに対応する
@@ -234,8 +199,8 @@ RED（失敗を確認）→ GREEN（最小実装）→ REFACTOR の順序を守�
 **根拠**: AI SDK 7、TypeScript 7.1 beta、Next.js canary は記述と実物がずれやすい。版番号を合否に
 使うと、正しいセキュリティ更新がテストを壊す。
 
-**検証**: 各段の `research.md` の Evidence 欄、`/sdd-analyze`、版番号を検査するテストがないことの
-レビュー。
+**検証**: 段のブランチの `research.md` の Evidence 欄、`docs/design/dependency-policy.md`、`/sdd-analyze`、
+版番号を検査するテストがないことのレビュー。
 
 ### 10. 依存は plan に宣言してから追加する
 
@@ -257,7 +222,7 @@ CI ジョブ、外部サービス、インフラの追加も同じ規律に従�
 
 **根拠**: 各段は前の段の成果の上に積み上がる。誤読された要件は下流のすべてが継承する。
 
-**検証**: 各 `spec.json` の `approvals`、`.sdd/reviews/` の記録、PR の順序。
+**検証**: 段のブランチの `spec.json` の `approvals` と `.sdd/reviews/` の記録（マージ後は Git の履歴）、PR の順序。
 
 ## Additional Constraints
 
@@ -285,11 +250,11 @@ PR 本文に記録する。
 の応答だけを少しずつ流す仕組み（`page.route` では作れない「完了前」と「保留」を確かめるとき）とし、どちらも
 本物のルートとモデルを呼ばない。pre-push の E2E は `@smoke` の 1〜2 本に限り、残りは CI で
 実行する（D5）。`@smoke` の E2E には全体の時間上限を掛ける。上限は `mise.toml` の `e2e` タスクの
-`--global-timeout` だけに置き、根拠は spec 007 の research I-7 にある（数値は本憲章に書かない）。
+`--global-timeout` だけに置き、根拠は `docs/design/decisions.md` の ADR 7-4 にある（数値は本憲章に書かない）。
 
 **品質目標**: `src/lib` の分岐カバレッジにしきい値を掛け、下回る変更は `mise run verify` を落とす。
-しきい値は `vitest.config.ts` の `coverage.thresholds.branches` だけに置き、根拠は spec 007 の
-research I-2（実測ベースライン）にある。原則 9 に従い、数値は実測から決め、本憲章には書かない。
+しきい値は `vitest.config.ts` の `coverage.thresholds.branches` だけに置き、根拠は
+`docs/design/decisions.md` の ADR 7-1（実測ベースライン）と `vitest.config.ts` のコメントにある。原則 9 に従い、数値は実測から決め、本憲章には書かない。
 
 **言語**: spec、解説、憲章、steering の散文は日本語。コード、識別子、コメント、パス、コミット
 メッセージ、PR タイトル・本文は英語（D6）。ルートの `AGENTS.md` は英語で維持する。
@@ -321,6 +286,7 @@ research I-2（実測ベースライン）にある。原則 9 に従い、数�
 | 1.1.0 | 2026-11-25 | MINOR | 原則 3 を改訂: verify（= gate）はオフラインで決定論的な検査に限り、ネットワークが必要な `osv-scanner` / `pnpm audit` は `mise run security` に分ける。pre-push と CI 必須ジョブが両方を実行するため検査は減らない（spec 001 Clarifications 2026-11-22）。原則 8 の gitleaks の置き場を verify（HEAD から到達できる履歴）に合わせて明確化。Additional Constraints の Node のレーンを、分離検証は `mise.node27.toml` と CI の `verify-node27` で行い、ブランチ `exp/node27` は Node 27 でだけ必要な修正が生じた時点で作る、と明確化（同 2026-11-23）。要件 13.7 |
 | 1.1.1 | 2026-11-28 | PATCH | Additional Constraints「テストのモック」を明確化: E2E の SSE のモックに、ページの `fetch` を包んで `/api/chat` の応答だけを少しずつ流す仕組みを加える（`route.fulfill` は応答を一度にしか返さないため）。本物のルートとモデルを呼ばない要求は変えない（spec 003 Clarifications 2026-11-28（plan 時）、plan ADR-7） |
 | 1.2.0 | 2026-12-06 | MINOR | 未決だった TODO(BRANCH_COVERAGE) と TODO(E2E_BUDGET) を解決する。Additional Constraints「品質目標」は、分岐カバレッジのしきい値の置き場（`vitest.config.ts` の `coverage.thresholds.branches`）と根拠（spec 007 research I-2）を、「テストのモック」は、E2E の時間上限の置き場（`mise.toml` の `e2e` の `--global-timeout`）と根拠（同 I-7）を定める。数値は憲章に書かない。分岐カバレッジの決定は 1.1.0 で MINOR と予告済みで、E2E の PATCH と合わせて MINOR とした（spec 007 要件 11.2、plan C11） |
+| 2.0.0 | 2026-12-06 | MAJOR | 原則 2 を再定義: 段の 4 点の「spec」を「設計判断の記録（`docs/design/`）」に替え、spec などの作業ファイルとレビューの記録は段のブランチにだけ置き、マージ前に要点を `docs/design/` へ移して消す。段 1〜8 の作業ファイルは `6b42a2c` の履歴に残る。原則 1・9・11 の検証方法と Additional Constraints の根拠の参照先を `docs/design/` に替える |
 
 ### 未決事項（Deferred）
 
@@ -329,6 +295,6 @@ research I-2（実測ベースライン）にある。原則 9 に従い、数�
 
 ---
 
-**Version**: 1.2.0 |
+**Version**: 2.0.0 |
 **Ratified**: 2026-11-22 |
 **Last amended**: 2026-12-06

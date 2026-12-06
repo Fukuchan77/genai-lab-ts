@@ -2,7 +2,7 @@ import net from "node:net";
 import { afterEach } from "vitest";
 
 /**
- * Unit tests must not reach the network (spec 001, 3.10, ADR-5). This setup file replaces the two
+ * Unit tests must not reach the network (ADR 1-5). This setup file replaces the two
  * ways a test can open a connection from Node: `net.Socket.prototype.connect` (every TCP client,
  * including `http` and `net.connect`) and `globalThis.fetch`.
  *

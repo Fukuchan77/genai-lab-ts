@@ -29,19 +29,19 @@ import { describeFindings, type Finding, scannedFiles } from "./helpers/repo-sca
 import { resolveTool, runCommand, taskArgv } from "./helpers/sandbox";
 
 /**
- * Contract of the model selection that a behavior test cannot show (spec 006). This part checks the
- * dependency declaration (9.1): the three cloud provider packages that plan C9 declares are in
+ * Contract of the model selection that a behavior test cannot show. This part checks the
+ * dependency declaration: the three cloud provider packages that plan C9 declares are in
  * `dependencies`, each pinned to an exact version. No version number is used as an expected value
  * (constitution principle 9); the numbers live in `package.json` and `pnpm-lock.yaml` only.
  *
  * The checks read `package.json` as text. Nothing here imports a provider package or calls a model.
  *
- * The second part checks `src/lib/ai/model.ts` as a syntax tree (5.1, 1.8, 2.8): it carries the
+ * The second part checks `src/lib/ai/model.ts` as a syntax tree: it carries the
  * `server-only` mark and loads only under the `react-server` condition, it writes no model ID of its
  * own, and it holds exactly one Zod object schema. The file is parsed as text, or imported in a child
  * Node process; it is never imported into this process here.
  *
- * The third part scans `src/`, `scripts/` and `tests/` for the one-place rules (5.2, 5.3, 6.3, 7.8): only
+ * The third part scans `src/`, `scripts/` and `tests/` for the one-place rules: only
  * `model.ts` builds a cloud provider and reads the five variables, and only `instrumentation.ts` may reach
  * the environment object, for `process.env.NEXT_RUNTIME`. A fixture in `tests/fixtures/model-scans/` holds
  * the forms each scan must find and must leave alone, so that an empty result on the repository is not an
@@ -237,7 +237,7 @@ describe("model.ts writes no model ID and has one schema (1.8, 2.8)", { timeout:
 });
 
 // ---------------------------------------------------------------------------------------------------
-// Scans of the provider creation (5.3) and of the environment reads (5.2, 6.3). They keep the settings in
+// Scans of the provider creation and of the environment reads. They keep the settings in
 // one place: only `model.ts` builds a cloud provider and reads the five variables, and only
 // `instrumentation.ts` may touch the environment object, for `process.env.NEXT_RUNTIME` alone. Each scan
 // reads the syntax tree, so a word in a comment or in a string does not count. They guard against ordinary
@@ -258,7 +258,7 @@ const UNSCANNED_PREFIXES = ["tests/fixtures/"] as const;
 // Files that are parsed as code.
 const CODE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 
-/** The five variables that `model.ts` reads (spec 006, ADR-8). */
+/** The five variables that `model.ts` reads (ADR 6-8). */
 const ENVIRONMENT_VARIABLES: ReadonlySet<string> = new Set([
   "AI_PROVIDER",
   "AI_MODEL",
@@ -779,7 +779,7 @@ describe("the syntax scans read code and nothing else (5.2)", { timeout: 1000 },
 });
 
 // ---------------------------------------------------------------------------------------------------
-// The variable list that learners copy (5.6), and the one place each entry gets its model from (4.1, 4.2,
+// The variable list that learners copy, and the one place each entry gets its model from (4.1, 4.2,
 // 4.3). `.env.example` is read as text, line by line; the code is read as a syntax tree like the scans above.
 // ---------------------------------------------------------------------------------------------------
 
@@ -991,13 +991,13 @@ describe("createOllamaModel is called in model.ts only (4.3)", { timeout: 5000 }
 });
 
 const ROUTE_PATH = "src/app/api/chat/route.ts";
-/** The mise tasks of the manual scripts that call a model (4.2; `eval` is spec 007, 4.1). */
+/** The mise tasks of the manual scripts that call a model (`eval` is spec 007). */
 const MANUAL_MODEL_TASKS = ["hello", "extract", "agent", "eval"] as const;
 
 /**
- * The five entries that call a model (4.1, 4.2): the chat route, and the script that each manual task runs.
+ * The five entries that call a model: the chat route, and the script that each manual task runs.
  * The scripts come from the `run` line of each task (`mise tasks ls --json`), so that the check follows what a
- * learner starts; nothing here runs a task (spec 005, 10.13).
+ * learner starts; nothing here runs a task.
  */
 function entryPaths(): string[] {
   const scripts = MANUAL_MODEL_TASKS.map((name) => {

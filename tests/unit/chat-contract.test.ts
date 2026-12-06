@@ -35,13 +35,13 @@ import { expectGateSuccess, resolveTool, runCommand, taskRun } from "./helpers/s
  * 1.1, 1.7, 3.8, 7.1, 7.2, 7.3): the Ollama connection is defined in one file, its model ID comes from the
  * allowlist and nowhere else, it reads no environment variable, and it carries the `server-only` mark;
  * `chat.ts` creates no provider and no model; `chat.ts` and `chat-request.ts` carry the `server-only`
- * mark; the chat route only hands the request and the model that `model.ts` selects to `handleChatRequest`
- * (spec 006, 4.1, 4.8, 5.4); and no file under `src/` but the chat screen has the `"use client"` directive.
+ * mark; the chat route only hands the request and the model that `model.ts` selects to `handleChatRequest`;
+ * and no file under `src/` but the chat screen has the `"use client"` directive.
  * The checks read the source as text or as a syntax tree, or load a module in a child Node process. Nothing
  * here imports one of these modules into the test process or calls a model.
  *
  * It also checks the two mise tasks of stage 3, `dev` and `e2e:all`, and where they are and are not
- * reachable from (7.6, 7.7, 8.5, 8.6). The CI step that runs `e2e:all` is checked in
+ * reachable from. The CI step that runs `e2e:all` is checked in
  * `hooks-config.test.ts`, next to the other CI checks.
  */
 
@@ -109,7 +109,7 @@ function namedImports(file: SourceFile, moduleName: string): string[] {
   return names;
 }
 
-// Where the Ollama definition lives (7.2). The two marks are what only `ollama.ts` may contain.
+// Where the Ollama definition lives. The two marks are what only `ollama.ts` may contain.
 const SCANNED_DIRECTORIES = ["src", "scripts", "tests"] as const;
 // The fixtures hold inputs for the gate self-checks, which may name anything (plan review r2 L9). This test
 // file holds the marks as the strings it searches for.
@@ -140,7 +140,7 @@ function scannedFiles(): string[] {
 /**
  * Why `source` does not take its model from model.ts: the stage 6 form imports `selectModelFromEnv` from model.ts
  * and loads nothing from ollama.ts. The stage 2 to 5 form (`createOllamaModel` and `OLLAMA_MODEL_ID` from
- * ollama.ts) is refused since the hello task switched the script (006 task 4.3, requirements 4.2, 4.3).
+ * ollama.ts) is refused since the hello task switched the script (006 task 4.3).
  */
 function helloModelProblems(source: string): string[] {
   return withSourceFile(source, (file) => {
@@ -554,7 +554,7 @@ describe.each([
 });
 
 // ---------------------------------------------------------------------------------------------
-// The chat route (requirements 2.1, 4.4, 7.1, 7.3; spec 006, 4.1, 4.8, 5.4). `src/app/api/chat/route.ts` is a
+// The chat route. `src/app/api/chat/route.ts` is a
 // thin layer: it hands the request and the model that `selectModelFromEnv()` selects to `handleChatRequest` and
 // does nothing else. Validation, generation and logging live in `chat.ts`; `handleChatRequest` passes
 // `request.signal` on, which is what satisfies 2.1 and 4.4. The route reads no environment variable itself:
@@ -1153,7 +1153,7 @@ describe("the chat route is only a hand-off (2.1, 4.4, 7.1, 7.3; 006: 4.1, 4.8, 
 });
 
 // ---------------------------------------------------------------------------------------------
-// `"use client"` (requirement 3.8). The directive belongs to the interactive leaf, `src/app/chat.tsx`. This is a
+// `"use client"`. The directive belongs to the interactive leaf, `src/app/chat.tsx`. This is a
 // check on the other files: no file under `src/` outside the chat screen has it. It holds whether or not
 // `chat.tsx` exists, and that `chat.tsx` has the directive is checked in repo-policy.test.ts.
 // ---------------------------------------------------------------------------------------------
@@ -1223,9 +1223,9 @@ describe('"use client" is only in the chat screen (3.8)', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// The two stage-3 mise tasks (requirements 7.6, 7.7, 8.5, 8.6). `dev` starts the development server
-// for a learner (ADR-10). `e2e:all` runs every E2E spec, `@smoke` included, and CI runs it as one step of
-// the verify job (ADR-8; that step is checked in hooks-config.test.ts). Neither task joins `verify` or
+// The two stage-3 mise tasks. `dev` starts the development server
+// for a learner (ADR 3-10). `e2e:all` runs every E2E spec, `@smoke` included, and CI runs it as one step of
+// the verify job (ADR 3-8, that step is checked in hooks-config.test.ts). Neither task joins `verify` or
 // `security`, and no git hook calls either; CI never starts `dev`.
 // ---------------------------------------------------------------------------------------------
 
@@ -1269,7 +1269,7 @@ function reachedFrom(
   return { tasks, commands };
 }
 
-// Child processes run mise (spec 001 convention).
+// Child processes run mise.
 describe("dev and e2e:all tasks (7.6, 7.7, 8.5, 8.6)", { timeout: 120_000 }, () => {
   it("starts the development server with one command, `pnpm exec next dev` (7.6)", () => {
     expect(taskRun("dev")).toEqual(["pnpm exec next dev"]);

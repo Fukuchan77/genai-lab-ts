@@ -1,6 +1,6 @@
-// The only place in the repository where model IDs are defined (spec 001, 6.1). `check:model-ids`
+// The only place in the repository where model IDs are defined. `check:model-ids`
 // rejects any other occurrence. Each ID was confirmed on the provider's official documentation on
-// 2026-11-23; the URLs and evidence are in specs/001-dev-environment-and-gates/research.md R-5.
+// 2026-11-23; the pages are listed in docs/design/dependency-policy.md.
 // Only erasable syntax: scripts/check-model-ids.mjs imports this file with Node's type stripping.
 
 export const PROVIDERS = ["openai", "anthropic", "google", "ollama"] as const;

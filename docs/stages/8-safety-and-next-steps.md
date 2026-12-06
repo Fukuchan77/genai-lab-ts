@@ -1,6 +1,6 @@
 # 段 8: 安全性と卒業
 
-この段は、入門ハンズオン・ラボ `genai-lab-ts` の最終段である。これまでの段 1〜7 で作ってきたチャット API（`/api/chat`）、構造化出力（`extractTask`）、ガード付きエージェント（`createGuardedAgent`）に対し、入力上限とレート制限を 1 か所に集約して境界防御を完成させる。あわせて、プロンプトインジェクションに対する構造的な防御を境界テストで確かめ、本ラボの先の学び（卒業先 `from-genai-to-agentic-ai`）へ橋渡しする。仕様は [specs/008-safety-and-next-steps/spec.md](../../specs/008-safety-and-next-steps/spec.md)。
+この段は、入門ハンズオン・ラボ `genai-lab-ts` の最終段である。これまでの段 1〜7 で作ってきたチャット API（`/api/chat`）、構造化出力（`extractTask`）、ガード付きエージェント（`createGuardedAgent`）に対し、入力上限とレート制限を 1 か所に集約して境界防御を完成させる。あわせて、プロンプトインジェクションに対する構造的な防御を境界テストで確かめ、本ラボの先の学び（卒業先 `from-genai-to-agentic-ai`）へ橋渡しする。設計の背景（読まなくてもよい）は[設計判断の段 8](../design/decisions.md#段-8-安全性と卒業)にある。
 
 段 8 の合格条件は、API キーもネットワークも Ollama も使わずに、次の 3 つを検証できること。
 
@@ -59,7 +59,7 @@
 
 ### 卒業先リンク表（`from-genai-to-agentic-ai`）
 
-本ラボは入門（Level 1〜Level 2 入口）に範囲を絞り、次の 6 領域は実装せず卒業先リポジトリ [from-genai-to-agentic-ai](https://github.com/Fukuchan77/from-genai-to-agentic-ai) へ橋渡しする（憲章 原則 1）。URL は 2026-12-06 時点で実在を確認したパスのみを記載している（[research.md](../../specs/008-safety-and-next-steps/research.md) I-3）。
+本ラボは入門（Level 1〜Level 2 入口）に範囲を絞り、次の 6 領域は実装せず卒業先リポジトリ [from-genai-to-agentic-ai](https://github.com/Fukuchan77/from-genai-to-agentic-ai) へ橋渡しする（憲章 原則 1）。URL は 2026-12-06 時点で実在を確認したパスのみを記載している。
 
 | 本ラボの範囲外領域 | 卒業先モジュール | リンク（`from-genai-to-agentic-ai`） | 状態（2026-12-06 確認） |
 | --- | --- | --- | --- |

@@ -1,4 +1,4 @@
-// Stage 6: the check that runs once when the Web server starts (spec 006, plan C3, ADR-4). A configuration error
+// Stage 6: the check that runs once when the Web server starts (ADR 6-4). A configuration error
 // becomes one fixed sentence on standard error and exit code 1; any other error is thrown again. The check
 // reads no environment variable itself: `selectModelFromEnv` does, and the tests hand in fake dependencies.
 // Only erasable syntax and `.ts` in relative imports, so that a child Node process can load this file.
@@ -14,7 +14,7 @@ export interface StartupDeps {
 
 /**
  * ModelConfigError → err(error.message), exit(1). Any other error is thrown again. Success prints nothing.
- * The message holds the names of the invalid variables and the accepted values, never a value that was set (2.6).
+ * The message holds the names of the invalid variables and the accepted values, never a value that was set.
  */
 export function checkModelEnvAtStartup(deps: Partial<StartupDeps> = {}): void {
   const select = deps.select ?? selectModelFromEnv;

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// commit-msg hook: the subject line must follow Conventional Commits (spec 001, 7.4, ADR-8).
+// commit-msg hook: the subject line must follow Conventional Commits (ADR 1-8).
 //
 // Usage: node scripts/check-commit-msg.mjs <commit-message-file>
 // Exit codes: 0 accepted, 1 rejected, 2 usage error or unreadable file.

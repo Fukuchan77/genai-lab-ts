@@ -17,7 +17,7 @@ import {
 } from "./helpers/sandbox";
 
 // The child processes here start pnpm, vitest and friends, which can take far longer than the
-// default 60 s file timeout on a cold cache (spec 001, C6).
+// default 60 s file timeout on a cold cache.
 describe("sandbox helpers", { timeout: 120_000 }, () => {
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -102,7 +102,7 @@ describe("sandbox helpers", { timeout: 120_000 }, () => {
   });
 
   it("turns colour off for nested runs whatever the parent terminal says", () => {
-    // Measured on the developer's machine (research.md R-9): with TERM=xterm-256color and no FORCE_COLOR
+    // Measured on the developer's machine: with TERM=xterm-256color and no FORCE_COLOR
     // or NO_COLOR, a nested Vitest still printed ANSI codes, which broke the output matchers.
     // NO_COLOR, FORCE_TTY=false and TERM=dumb each turned it off there.
     vi.stubEnv("TERM", "xterm-256color");
@@ -249,7 +249,7 @@ function flagValues(argv: readonly string[], flag: string): string[] {
 }
 
 // `readProcessState` is the one way a test reads the state of a process with `ps`. Under `sandbox-exec` a spawn of
-// `/bin/ps` fails with EPERM, and an empty answer must not be mistaken for a state (research R-4 (a)).
+// `/bin/ps` fails with EPERM, and an empty answer must not be mistaken for a state.
 describe("readProcessState", { timeout: 1000 }, () => {
   it("reports the state letters of a process that exists", (context) => {
     const observed = readProcessState(process.pid);

@@ -1,4 +1,4 @@
-// Input for the scans in tests/unit/model-contract.test.ts (spec 006, 4.3, 5.2, 5.3). It is TypeScript text in a .txt file, so that Biome and tsc skip it.
+// Input for the scans in tests/unit/model-contract.test.ts. It is TypeScript text in a .txt file, so that Biome and tsc skip it.
 // The test fixes the findings it expects by line number: change a line only together with that list.
 
 // Forms that the scans must find (lines 5 to 23).

@@ -20,16 +20,16 @@ import {
 } from "../../scripts/agent-session.ts";
 
 /**
- * Behavior of `scripts/agent-session.ts` (spec 005, 9.1, 9.3, 9.4, 9.5, 9.7, 9.8). The session takes the agent,
+ * Behavior of `scripts/agent-session.ts`. The session takes the agent,
  * the terminal and the two output lines as arguments, so a fake of each is enough: no model, no Ollama, no
  * terminal. The wiring (`task-agent.ts`) and the `agent` task are read as text by `agent-script.test.ts`.
  *
- * Threat scope (spec 005, "Prerequisites"): the leak checks stop an ordinary change from printing the tool
+ * Threat scope: the leak checks stop an ordinary change from printing the tool
  * arguments, the model's answer, the history or the request in a stop or error display. They do not try to
  * stop a rewrite that is written to evade them.
  */
 
-// The fake `connectionHelp` (spec 006, task 4.4): fixed lines for no response and for a 404, none for any other
+// The fake `connectionHelp` (task 4.4): fixed lines for no response and for a 404, none for any other
 // status. The real lines per provider are tested in `model-choice.test.ts`; here only their passage matters.
 const HELP_NO_RESPONSE: readonly string[] = ["HELP_NO_RESPONSE_LINE_1", "HELP_NO_RESPONSE_LINE_2"];
 const HELP_404: readonly string[] = ["HELP_404_LINE"];

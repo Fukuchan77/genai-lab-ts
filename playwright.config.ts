@@ -9,7 +9,7 @@ export default defineConfig({
   // Retries would hide flaky tests (constitution principle 3).
   retries: 0,
   forbidOnly: true,
-  // Fails the run when no test was executed, e.g. every @smoke test skipped (spec 001, 3.9).
+  // Fails the run when no test was executed, e.g. every @smoke test skipped.
   reporter: [["list"], ["./tests/e2e/reporters/require-executed-tests.ts"]],
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   use: {
@@ -25,7 +25,7 @@ export default defineConfig({
       NEXT_TELEMETRY_DISABLED: "1",
       // The server starts in the default state (Ollama), whatever the learner's shell or `.env.local`
       // holds: Next.js does not overwrite a variable that is already set, even to an empty string
-      // (spec 006, ADR-8).
+      // (ADR 6-8).
       AI_PROVIDER: "",
       AI_MODEL: "",
       OPENAI_API_KEY: "",

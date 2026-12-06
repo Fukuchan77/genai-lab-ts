@@ -27,8 +27,8 @@ import { expectGateSuccess, resolveTool, runCommand, taskRun } from "./helpers/s
 /**
  * Static checks of the `hello` task and `scripts/hello.ts` (spec 002, 5.3, 5.7, 5.8, 5.9; spec 006, 3.3, 4.2,
  * 4.4 to 4.7). The script is only read as text or as a syntax tree: it is never imported or run here, because a
- * call needs a model (6.8). What it does with an invalid setting is run as a child process in
- * `model-choice.test.ts` (7.7), and its behavior with a model is measured by hand (research.md R-5).
+ * call needs a model. What it does with an invalid setting is run as a child process in
+ * `model-choice.test.ts`, and its behavior with a model is measured by hand.
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
@@ -128,7 +128,7 @@ function repositoryFiles(): string[] {
 
 // The explain() check parses scripts/hello.ts with the TypeScript compiler API that the `typescript` package
 // already ships (`typescript/sync`: it starts the native compiler as a child process and talks to it over a
-// pipe, so it needs neither the network nor a new dependency). The script itself is never imported or run (6.8).
+// pipe, so it needs neither the network nor a new dependency). The script itself is never imported or run.
 let sharedApi: API | undefined;
 let sourceCount = 0;
 
@@ -170,7 +170,7 @@ function literalText(node: Node): string | undefined {
     : undefined;
 }
 
-// What explain() may be made of (spec 002, 5.6, 5.7). It may build text from names, counts, and the HTTP status.
+// What explain() may be made of. It may build text from names, counts, and the HTTP status.
 // The set is closed: a construct that is not listed is a leak until someone adds it on purpose and reviews it.
 const EXPLAIN_KINDS = new Set<SyntaxKind>([
   SyntaxKind.Block,
@@ -382,8 +382,8 @@ function isNamePosition(node: Node): boolean {
   );
 }
 
-// What `console.log` may print (spec 002, 5.1): the reply and the two token counts. The provider and the model ID
-// are printed by `chooseModel` before the call (spec 006, 4.5).
+// What `console.log` may print: the reply and the two token counts. The provider and the model ID
+// are printed by `chooseModel` before the call.
 const LOG_KINDS = new Set<SyntaxKind>([
   SyntaxKind.TemplateExpression,
   SyntaxKind.TemplateHead,
@@ -552,7 +552,7 @@ function outputLeaks(file: SourceFile, leaks: Set<string>): void {
  * Lists the ways `source` could print more than names, counts, and the HTTP status, or copy the prompt or the
  * system text into an output. The check reads the syntax tree, so a regular expression, a template, a comment,
  * an escape, or a renamed local cannot hide code from it. It proves what explain() can reference, not what it
- * prints; the real output is measured by hand (research.md R-5).
+ * prints; the real output is measured by hand.
  */
 function explainLeaks(source: string): string[] {
   return withSourceFile(source, (file) => {
@@ -622,7 +622,7 @@ function explainLeaks(source: string): string[] {
   });
 }
 
-// Child processes run mise and git (spec 001 convention).
+// Child processes run mise and git.
 describe("hello task", { timeout: 120_000 }, () => {
   it("is one command that reads .env.local, then runs scripts/hello.ts (5.8, 006: 4.4)", () => {
     expect(taskRun("hello")).toEqual([HELLO_COMMAND]);
@@ -1084,7 +1084,7 @@ describe("the explain() check refuses leaks (5.7, 6.7)", () => {
       },
       "global escape hatch: globalThis",
     ],
-    // How the model gets from `chooseModel` to the console and to `callModel` (spec 006, 3.3, 4.5).
+    // How the model gets from `chooseModel` to the console and to `callModel`.
     [
       "chooseModel with its lines swapped",
       {
@@ -1158,7 +1158,7 @@ describe("the explain() check refuses leaks (5.7, 6.7)", () => {
   });
 
   // The chosen model is the one value that reaches explain() besides the error: it may only be handed to
-  // connectionHelp (spec 006, 4.6, 5.5). The model object holds the provider's connection, so it is never printed.
+  // connectionHelp. The model object holds the provider's connection, so it is never printed.
   it.each([
     ["the chosen model in a template", "return `#{selected}`;", "selected used as a value"],
     ["the chosen model returned", "return selected;", "selected used as a value"],

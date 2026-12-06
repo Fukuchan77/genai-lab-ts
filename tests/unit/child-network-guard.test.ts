@@ -14,7 +14,7 @@ import {
 } from "./helpers/sandbox";
 
 /**
- * The network guard of child processes (spec 007, 5.1 to 5.3, 8.1). The guard of the unit tests
+ * The network guard of child processes. The guard of the unit tests
  * (`setup/network-guard.ts`) does not reach a child, so the preload `helpers/child-network-guard.mjs` does it
  * there. Every child here starts its own server on 127.0.0.1 or names an address of this machine, so that
  * nothing can leave it, with or without the guard. The test process itself opens no socket.
@@ -313,7 +313,7 @@ describe("runScriptTask", { timeout: 120_000 }, () => {
 });
 
 /**
- * Who may start a manual script (spec 007, 5.1, 5.2, plan C5, research I-12). Only `runScriptTask` adds the
+ * Who may start a manual script. Only `runScriptTask` adds the
  * guard and fails the test on a violation. So under `tests/unit/`, outside `helpers/sandbox.ts`, the argv of a
  * script task is only read: a `taskArgv` call that names one goes on with `.slice(`.
  *

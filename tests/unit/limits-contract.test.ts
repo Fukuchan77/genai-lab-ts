@@ -32,8 +32,7 @@ import { MODEL_ALLOWLIST, PROVIDERS } from "@/lib/ai/model-allowlist.ts";
 import { resolveTool, runCommand } from "./helpers/sandbox.ts";
 
 /**
- * Contract and Single Point of Definition checks for `src/lib/ai/limits.ts`
- * (spec 008, Req 1.1–1.5, 5.5, 8.7).
+ * Contract and Single Point of Definition checks for `src/lib/ai/limits.ts`.
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");

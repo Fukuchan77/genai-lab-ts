@@ -23,7 +23,7 @@
 **段（stage）単位の積み上げ。** 1 つの段は、互いに参照し合う 4 点で完成する（憲章 原則 2）。
 
 ```
-specs/005-tools-and-approval/          # 要件・設計・タスク（spec 番号 = 段番号）
+docs/design/decisions.md               # 設計判断（段 5 の ADR 5-1〜5-12）
 docs/stages/5-tools-and-approval.md    # 解説: 読む → 動かす → 改造する → テストで合格を確かめる
 src/lib/ai/agent.ts                    # 実装（段が持つ責務の単一の置き場）
 tests/unit/agent-approval.test.ts      # 合格判定テスト（解説から参照される）
@@ -48,7 +48,8 @@ tests/unit/agent-approval.test.ts      # 合格判定テスト（解説から参
 | `scripts/` | 実行用の小さなスクリプトとリポジトリ検査（例: `check-model-ids.mjs`）。段 7 の `eval.ts` は `mise run eval` で評価を動かし、表示と終了コードは `eval-session.ts` が決める（モデルも環境変数も持たず、依存を引数で受け取る）。`hello.ts`・`extract-task.ts`・`task-agent.ts` は `AI_PROVIDER` / `AI_MODEL` が選ぶ実モデル（既定は Ollama）を呼ぶ手動の実行例で、それぞれ `mise run hello`・`mise run extract`・`mise run agent` からだけ動かし、`verify`・フック・CI は実行しない。`agent-session.ts` は `task-agent.ts` の承認の往復で、モデルも端末も持たずに依存を引数で受け取る（単体テストが偽の依存で動かす）。`model-choice.ts`（段 6）は 4 本のスクリプト（段 7 の `eval.ts` を含む）の共通部分で、`chooseModel`（`selectModelFromEnv` を引数で受け取り、モデルを呼ぶ前にプロバイダとモデル ID を表示する。不正な設定は固定の文を出して `null` を返す）と `connectionHelp`（失敗の後の案内をプロバイダごとに選ぶ）を持つ。環境変数は読まない。4 本の mise タスクは `.env.local` を `--env-file-if-exists` で読む |
 | `docs/stages/` | 段ごとの解説（`1-dev-environment-and-gates.md`〜`8-safety-and-next-steps.md`） |
 | `docs/node27/` | Node 27 alpha の検証記録（1 検証 1 ファイル） |
-| `specs/` | `000-development-plan/`（全体計画）と各段の spec |
+| `docs/design/` | 設計の背景: 設計判断（`decisions.md`）、依存の方針（`dependency-policy.md`）、教訓（`lessons.md`）。学習者は読まなくてよい |
+| `specs/`（段のブランチだけ） | 作業中の段の spec・plan・tasks など。マージ前に要点を `docs/design/` へ移して消す（憲章 原則 2） |
 | `.github/workflows/` | `ci.yml`（verify / verify-node27）、`security-daily.yml` |
 
 ルート直下の設定ファイル（`mise.toml`、`package.json`、`pnpm-workspace.yaml`、`lefthook.yml`、
@@ -69,7 +70,7 @@ tests/unit/agent-approval.test.ts      # 合格判定テスト（解説から参
 
 ## Naming Conventions
 
-- **spec**: `specs/<NNN>-<slug>/`。NNN は段番号（001〜008）、計画外の作業は 009 以降を順に使う。
+- **spec**: `specs/<NNN>-<slug>/`（段のブランチだけに置く作業ファイル）。NNN は段番号（001〜008）、計画外の作業は 009 以降を順に使う。
 - **解説**: `docs/stages/<n>-<slug>.md`。`n` は先頭ゼロなしの段番号、`slug` は spec と揃える。
 - **Node 27 記録**: `docs/node27/YYYY-MM-DD-<topic>.md`。見出しは「結論 / 検証した版 / 通したゲート /
   未解決事項 / 再現手順」。
@@ -103,7 +104,7 @@ tests/unit/agent-approval.test.ts      # 合格判定テスト（解説から参
 
 ## Where Things Go
 
-- 新しい段 → `specs/<NNN>-<slug>/` + `docs/stages/<n>-<slug>.md` + `src/` の実装 + `tests/` の合格テスト
+- 新しい段 → `docs/design/` の設計判断 + `docs/stages/<n>-<slug>.md` + `src/` の実装 + `tests/` の合格テスト（作業中は `specs/<NNN>-<slug>/` を使い、マージ前に消す）
 - 新しい AI ロジック → `src/lib/ai/<concept>.ts`（責務ごとに 1 ファイル）
 - 新しいルート / ページ → `src/app/`（ルートハンドラは境界で Zod 検証する）
 - リポジトリ全体の規約検査（禁止 API・モデル ID の走査など）→ `scripts/` か `tests/unit/` の走査テスト

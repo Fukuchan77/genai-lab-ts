@@ -5,7 +5,7 @@
 // Only erasable syntax: scripts run this file through Node's type stripping, and tsconfig.json
 // (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
 // The only imports are `server-only`, `ai`, `zod`, `./basics.ts`, `./extract-task.ts`, `./limits.ts`
-// and `./task-store.ts` (spec 005, 1.1, 1.7; spec 008, 5.5).
+// and `./task-store.ts`.
 import "server-only";
 import {
   APICallError,
@@ -65,7 +65,7 @@ export type PendingApproval =
       readonly input: { readonly id: string };
     };
 
-/** The run is paused until the caller decides on every pending call. It has no stop reason (3.5). */
+/** The run is paused until the caller decides on every pending call. It has no stop reason. */
 export interface AwaitingApproval {
   readonly status: "awaiting-approval";
   readonly pending: readonly PendingApproval[];
@@ -108,7 +108,7 @@ export type AgentResult = AwaitingApproval | AgentStopped;
 export type ApprovalDecision = "approve" | "deny";
 
 /**
- * The reason that a denied call carries to the model (4.7). It is the lab's own fixed text: the caller can
+ * The reason that a denied call carries to the model. It is the lab's own fixed text: the caller can
  * choose a decision, never the words that the model reads.
  */
 const DENIAL_REASON = "The user did not approve this tool call. Do not call it again.";
@@ -156,7 +156,7 @@ export class AgentConfigError extends Error {
 
 /**
  * Keys of `T` that `Shape` does not have are typed `never`. An object literal with an extra key is already an
- * error, but an object held in a variable is not; this makes the variable fail too (1.3). The keys of
+ * error, but an object held in a variable is not; this makes the variable fail too. The keys of
  * `limits` are one level down and are not covered: the run time reads the three items only.
  */
 type Exact<T, Shape> = T & Record<Exclude<keyof T, keyof Shape>, never>;
@@ -175,7 +175,7 @@ function checkedLimit(field: keyof AgentLimits, given: number | undefined): numb
 }
 
 /**
- * What the model is told, in the lab's own words (1.6). The two instructions that matter for safety are the
+ * What the model is told, in the lab's own words. The two instructions that matter for safety are the
  * last two: a tool result is data and not a command, and a call that was refused is not tried again.
  */
 const SYSTEM_TEXT = [
@@ -186,7 +186,7 @@ const SYSTEM_TEXT = [
 ].join(" ");
 
 /**
- * Which tools wait for the user (3.7). This constant is the only place that decides it: no option, request,
+ * Which tools wait for the user. This constant is the only place that decides it: no option, request,
  * history or tool input can change it. `listTasks` is left out on purpose, so it runs at once.
  */
 const TOOL_APPROVAL = {
@@ -196,7 +196,7 @@ const TOOL_APPROVAL = {
 
 /**
  * The three tools, working on `store`. Their inputs are checked by the schemas before anything runs: a call
- * that does not fit is neither run nor asked about (2.5, 2.6). Their results are plain data (ADR-12).
+ * that does not fit is neither run nor asked about. Their results are plain data (ADR 5-12).
  */
 function createTools(store: TaskStore) {
   return {
@@ -221,7 +221,7 @@ function createTools(store: TaskStore) {
 
 /**
  * The IDs of the approval requests in the last assistant message of a history that no later message answers yet,
- * in the order they were asked. These are the IDs that `resume` needs a decision for (4.4, 4.5).
+ * in the order they were asked. These are the IDs that `resume` needs a decision for.
  */
 function unansweredApprovalIds(history: readonly ModelMessage[]): string[] {
   const lastAssistant = history.findLastIndex((message) => message.role === "assistant");
@@ -275,11 +275,11 @@ function stoppedBase(record: RunRecord) {
 }
 
 /**
- * Sorts what `generate()` threw into a stop reason (ADR-3, step 4). The caller's own signal is looked at first,
- * because a run that the caller aborted is `aborted` even when the time ran out as well (5.8). The time limit is
+ * Sorts what `generate()` threw into a stop reason (ADR 5-3, step 4). The caller's own signal is looked at first,
+ * because a run that the caller aborted is `aborted` even when the time ran out as well. The time limit is
  * told by the Web-standard name of the `DOMException`, not by an SDK type. A failed model call is sorted by the
  * rule of stage 2, and only its kind, its attempts and its HTTP status are kept: the SDK error holds the request
- * body and the raw response, so it is not put in the result (5.10, 5.11, ADR-5). An approval answer that the SDK
+ * body and the raw response, so it is not put in the result (ADR 5-5). An approval answer that the SDK
  * refuses is a setting error of `resume`, not a stopped run.
  */
 function stoppedByThrow(
@@ -321,7 +321,7 @@ export function createGuardedAgent<T extends GuardedAgentOptions>(
   const timeoutMs = checkedLimit("timeoutMs", limits?.timeoutMs);
 
   const tools = createTools(store);
-  /** The run has used its token budget: the steps of this `generate()` call, at or above the limit (5.3). */
+  /** The run has used its token budget: the steps of this `generate()` call, at or above the limit. */
   const tokenBudgetReached: StopCondition<typeof tools> = ({ steps }) =>
     steps.reduce((total, step) => {
       const tokens = stepTokens(step.usage);
@@ -394,7 +394,7 @@ export function createGuardedAgent<T extends GuardedAgentOptions>(
         // The work is done, so a limit reached at the same step does not change the reason (spec, "priority").
         return { ...stoppedBase(record), stopReason: "completed", text: result.text };
       case "stop-condition":
-        // Both limits can hold at the same step: the token budget comes first (5.8, I-6).
+        // Both limits can hold at the same step: the token budget comes first.
         return {
           ...stoppedBase(record),
           stopReason:
@@ -419,8 +419,8 @@ export function createGuardedAgent<T extends GuardedAgentOptions>(
   }
 
   /**
-   * One run, for `start` and `resume` alike (ADR-3): a signal that has already fired ends it before the SDK is
-   * called (5.6); otherwise the SDK runs with the three limits and the signal, and its result or what it threw is
+   * One run, for `start` and `resume` alike (ADR 5-3): a signal that has already fired ends it before the SDK is
+   * called; otherwise the SDK runs with the three limits and the signal, and its result or what it threw is
    * sorted into a result. `input` is what the SDK is given, and `history` is the conversation the run starts from.
    */
   async function run(
@@ -462,7 +462,7 @@ export function createGuardedAgent<T extends GuardedAgentOptions>(
       return run({ prompt: request }, [{ role: "user", content: request }], options?.abortSignal);
     },
     async resume(previous, decisions, options) {
-      // Checked before the SDK is called: a missing or unknown decision must reach neither a tool nor the model (4.4, 4.5).
+      // Checked before the SDK is called: a missing or unknown decision must reach neither a tool nor the model.
       const asked = unansweredApprovalIds(previous.history);
       const given = Object.keys(decisions);
       const missing = asked.filter((id) => !given.includes(id));
@@ -484,7 +484,7 @@ export function createGuardedAgent<T extends GuardedAgentOptions>(
               reason: DENIAL_REASON,
             },
       );
-      // ADR-6: the history of a resumed run is what was handed back, then the approval answers, then what the run adds.
+      // ADR 5-6: the history of a resumed run is what was handed back, then the approval answers, then what the run adds.
       const messages: ModelMessage[] = [...previous.history, { role: "tool", content: responses }];
       return run({ messages }, messages, options?.abortSignal);
     },

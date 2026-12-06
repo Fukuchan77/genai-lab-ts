@@ -3,9 +3,9 @@ import type { Task } from "@/lib/ai/extract-task";
 import { createTaskStore, type StoredTask } from "@/lib/ai/task-store";
 
 /**
- * Behavior of the in-memory task store (spec 005, 2.1 to 2.4, 2.7; plan C1, ADR-12). The store only
+ * Behavior of the in-memory task store (ADR 5-12). The store only
  * keeps tasks, gives them sequential IDs (`task-1`, `task-2`, ...) and never reuses a removed ID. The
- * ban on touching files, the network, environment variables and the clock (2.8) is a static check in
+ * ban on touching files, the network, environment variables and the clock is a static check in
  * `agent-contract.test.ts`, not here.
  */
 

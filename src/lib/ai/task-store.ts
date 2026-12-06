@@ -1,6 +1,6 @@
 // Stage 5: the in-memory task store. It keeps the tasks of one agent run, gives each one a sequential ID and
 // nothing else. The only import is the type of a task: the store never touches files, the network, environment
-// variables or the clock (spec 005, 2.8). It does not import `server-only` and does not use the AI SDK.
+// variables or the clock. It does not import `server-only` and does not use the AI SDK.
 import type { Task } from "./extract-task.ts";
 
 /** A task as the store keeps it: the three fields of `Task` plus the ID that the store gave it. */

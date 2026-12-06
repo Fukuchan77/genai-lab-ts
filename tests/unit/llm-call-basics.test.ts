@@ -11,10 +11,10 @@ import {
 } from "@/lib/ai/basics";
 
 /**
- * Acceptance tests of `callModel` (spec 002, requirements 1 to 4 and 6). Only `MockLanguageModelV4`
+ * Acceptance tests of `callModel`. Only `MockLanguageModelV4`
  * is used: no real model, no Ollama, no network. Attempts are counted with `doGenerateCalls.length`.
  * Every `describe` has a 1000 ms timeout per test (non-functional requirement). The retry tests stay
- * under it because the retryable errors carry `retry-after-ms: "0"` (plan ADR-6), so the SDK does not
+ * under it because the retryable errors carry `retry-after-ms: "0"` (ADR 2-6), so the SDK does not
  * wait. If the SDK stopped reading that header, these tests would time out instead of passing slowly.
  */
 
@@ -449,7 +449,7 @@ describe("retries and failures (2.5, 4.1 to 4.8)", PER_TEST_TIMEOUT, () => {
     { maxRetries: 3, retryableFirst: 1, reason: "not-retryable", attempts: 2 },
     { maxRetries: 3, retryableFirst: 2, reason: "not-retryable", attempts: 3 },
     // The error that is not retryable arrives on the last attempt that was allowed: the SDK reports
-    // that the retries ran out (plan ADR-5), and cause is the error that is not retryable.
+    // that the retries ran out (ADR 2-5), and cause is the error that is not retryable.
     { maxRetries: 1, retryableFirst: 1, reason: "retries-exhausted", attempts: 2 },
     { maxRetries: 2, retryableFirst: 2, reason: "retries-exhausted", attempts: 3 },
     { maxRetries: 3, retryableFirst: 3, reason: "retries-exhausted", attempts: 4 },

@@ -6,19 +6,19 @@ import { chooseModel, connectionHelp } from "../../scripts/model-choice.ts";
 import { isolatedEnv, runScriptTask, taskArgv } from "./helpers/sandbox";
 
 /**
- * Behavior of `scripts/model-choice.ts` (spec 006, 3.4, 3.5, 4.5, 4.6, 4.7, 5.5, 7.5): what the three manual
+ * Behavior of `scripts/model-choice.ts`: what the three manual
  * scripts share. `chooseModel` and `connectionHelp` take everything they touch as an argument, so a fake
  * `select` and two fake output lines are enough: no model call, no Ollama, no cloud provider, no network.
  *
  * Every value reaches `selectModel` through a fake `read` built from an object literal: the test process never
- * reads or writes its own environment (6.3). The API key is the obviously fake `changeme` (5.7). Model IDs come
- * from MODEL_ALLOWLIST, never typed here (9.3). The expected lines are written out from the requirements and
+ * reads or writes its own environment. The API key is the obviously fake `changeme`. Model IDs come
+ * from MODEL_ALLOWLIST, never typed here. The expected lines are written out from the requirements and
  * from the stage 2 to 5 guidance, not computed from the implementation.
  *
- * The last part runs `scripts/hello.ts` in a child process with an invalid `AI_PROVIDER` (7.7): the script must end
+ * The last part runs `scripts/hello.ts` in a child process with an invalid `AI_PROVIDER`: the script must end
  * before any model call. The child runs the very command of `mise run hello`, in a controlled environment that
- * names all five variables, so that neither the developer's shell nor a `.env.local` can change the result (ADR-8).
- * It runs under the child network guard, so a connection attempt fails the test (spec 007, 5.1, 5.2).
+ * names all five variables, so that neither the developer's shell nor a `.env.local` can change the result (ADR 6-8).
+ * It runs under the child network guard, so a connection attempt fails the test.
  *
  * Threat scope (tasks.md, "Scope of the threat"): the leak checks stop an ordinary change from printing a value
  * that was set or a key in a display. They do not try to stop a rewrite written to evade them.
@@ -318,7 +318,7 @@ describe("scripts/hello.ts with an invalid AI_PROVIDER, run as a child process (
 
   /**
    * Runs the command of `mise run hello`, read from mise.toml, so that the child is what a learner starts, under
-   * the child network guard: a child that tries any connection fails the test (spec 007, 5.1, 5.2). `seconds`
+   * the child network guard: a child that tries any connection fails the test. `seconds`
    * covers reading the command too, so it is never less than the time of the child.
    */
   function runHello() {

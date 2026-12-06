@@ -1,4 +1,4 @@
-// Stage 6: the one place that chooses the provider and the model (spec 006, plan C1). `selectModel` takes the
+// Stage 6: the one place that chooses the provider and the model. `selectModel` takes the
 // values through a reader, validates them with one Zod schema, and builds the model object from allowlisted
 // IDs only. `selectModelFromEnv` is the thin entry that reads the process environment. Only erasable syntax:
 // the manual scripts run this file through Node's type stripping, so relative imports carry `.ts`.
@@ -40,7 +40,7 @@ export const API_KEY_VARIABLES = {
 } as const satisfies { readonly [P in CloudProvider]: ModelEnvName };
 
 /**
- * Where each cloud provider's requests go: the packages' own defaults (research.md I-3), passed to `create*`
+ * Where each cloud provider's requests go: the packages' own defaults, passed to `create*`
  * explicitly so that OPENAI_BASE_URL or ANTHROPIC_BASE_URL in the environment never decides where the key is sent.
  */
 export const PROVIDER_BASE_URLS: { readonly [P in CloudProvider]: string } = {
@@ -81,7 +81,7 @@ function describeProblem(name: ModelEnvName, accepted: AcceptedValues): string {
 
 /**
  * The model settings were invalid. It holds the names of the invalid variables and the values that are
- * accepted, never a value that was set, and it has no `cause` (2.6, ADR-3).
+ * accepted, never a value that was set, and it has no `cause` (ADR 6-3).
  */
 export class ModelConfigError extends Error {
   override readonly name = "ModelConfigError";
@@ -99,13 +99,13 @@ export class ModelConfigError extends Error {
   }
 }
 
-/** An empty string means unset (1.2, 1.3). Nothing else is changed: no trimming, no case folding (2.1). */
+/** An empty string means unset. Nothing else is changed: no trimming, no case folding. */
 const unsetWhenEmpty = (value: unknown): unknown => (value === "" ? undefined : value);
 const optionalValue = z.preprocess(unsetWhenEmpty, z.string().optional());
 
 /**
- * The one schema of the settings (2.8, ADR-3). An invalid AI_PROVIDER stops the refinement, so the model and
- * the key are checked only for a known provider (2.4); an invalid model and a missing key are both reported (2.5).
+ * The one schema of the settings (ADR 6-3). An invalid AI_PROVIDER stops the refinement, so the model and
+ * the key are checked only for a known provider; an invalid model and a missing key are both reported.
  */
 const MODEL_ENV_SCHEMA = z
   .object({
@@ -130,7 +130,7 @@ const MODEL_ENV_SCHEMA = z
 
 type ModelEnv = z.infer<typeof MODEL_ENV_SCHEMA>;
 
-/** The model ID that was asked for, found in the allowlist; the first entry when none was asked for (1.3). */
+/** The model ID that was asked for, found in the allowlist; the first entry when none was asked for. */
 function allowedModelId<const T extends readonly [string, ...string[]]>(
   allowed: T,
   requested: string | undefined,
@@ -200,7 +200,7 @@ function toConfigError(issues: readonly z.core.$ZodIssue[], rawProvider: string 
 
 /**
  * Reads AI_PROVIDER and AI_MODEL through `read`, and the key variable of the chosen cloud provider only:
- * no key is read for ollama, unset or invalid providers (1.6). Validates with one Zod schema and builds the
+ * no key is read for ollama, unset or invalid providers. Validates with one Zod schema and builds the
  * model object. Throws ModelConfigError. No network.
  */
 export function selectModel(read: EnvReader): SelectedModel {

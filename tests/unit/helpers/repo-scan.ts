@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 /**
- * Shared repository scan for the source-code policy tests (spec 005, plan C4, ADR-9). A scan lists the files
+ * Shared repository scan for the source-code policy tests (ADR 5-9). A scan lists the files
  * under a set of directories, drops the excluded ones, and reports every match of a pattern with its file,
  * its 1-based line and its name. The stage-4 forbidden-API test and the later scans use the same functions,
  * so the listing, the exclusions and the failure wording stay the same everywhere.

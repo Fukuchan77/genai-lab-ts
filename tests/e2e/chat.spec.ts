@@ -6,13 +6,13 @@ import {
   sseReply,
 } from "./helpers/chat-mock";
 
-// The E2E tests of the chat screen that are not @smoke (spec 003, 8.5). Two mocks, one per kind of
-// check (plan C8):
+// The E2E tests of the chat screen that are not @smoke. Two mocks, one per kind of
+// check:
 //   `routeChat`            answers each request at once, for what the page sends and shows (3.1, 3.3,
-//                          3.4, 3.5, 3.9) and for the failures of the route (5.4, 6.1, 6.3);
+//                          3.4, 3.5, 3.9) and for the failures of the route;
 //   `installStreamingChat` holds a reply open and feeds it piece by piece, for what the page does while
-//                          it responds (3.6, 3.7, 4.1, 4.3, 5.1, 5.2, 5.3, 6.2, 6.3, 6.6).
-// Every test asserts that its own mock received the request (ADR-11), looks elements up by role and
+//                          it responds.
+// Every test asserts that its own mock received the request (ADR 3-11), looks elements up by role and
 // name, and waits on the mock's state or the screen's state, never on a fixed time.
 
 const TEXT_ID = "text-1";
@@ -329,7 +329,7 @@ test.describe("with a reply that arrives at once (routeChat)", () => {
 
     await regenerate.click();
 
-    // The user message stays and the reply lands after it; the error text is gone (6.3).
+    // The user message stays and the reply lands after it; the error text is gone.
     await expect(messages).toHaveText([message("You", "Hello"), message("Assistant", "Recovered")]);
     await expect(generating).toHaveCount(0);
     await expect(errorNotice).toHaveCount(0);
@@ -355,7 +355,7 @@ test.describe("with a reply that arrives at once (routeChat)", () => {
     await input.fill("Hello");
     await send.click();
     await expect(errorNotice).toHaveCount(1);
-    // Sending is accepted again (6.1).
+    // Sending is accepted again.
     await expect(send).toBeEnabled();
 
     await input.fill("Again");
@@ -728,7 +728,7 @@ test.describe("with a reply that is held open (installStreamingChat)", () => {
     // The stream says it failed, with text that the screen must not show.
     await chat.push(streamError(LEAKED_DETAIL));
 
-    // `alert` is the role that assistive technology announces when the element appears (6.6).
+    // `alert` is the role that assistive technology announces when the element appears.
     await expect(errorNotice).toHaveCount(1);
     await expect(errorNotice).toBeVisible();
     await expect(errorNotice).toHaveText(ERROR_TEXT);

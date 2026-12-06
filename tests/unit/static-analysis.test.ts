@@ -12,7 +12,7 @@ import {
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 
 /**
- * Self-checks of the static analysis gates (spec 001, 2.4 and 2.5). Each test copies the real config
+ * Self-checks of the static analysis gates (2.4 and 2.5). Each test copies the real config
  * files into a temporary repository, so a weakened config fails here. node_modules is a symlink to
  * the repository's, and the violating files sit at the real scan paths.
  */
@@ -32,7 +32,7 @@ function writeFiles(dir: string, files: Readonly<Record<string, string>>): void 
   }
 }
 
-// Child processes run real tsc / Biome (spec 001, C6).
+// Child processes run real tsc / Biome.
 describe("static analysis: tsc", { timeout: 120_000 }, () => {
   const tsc = (dir: string) =>
     runCommand([resolveTool("tsc"), "--noEmit", "-p", "tsconfig.json"], {
@@ -71,7 +71,7 @@ describe("static analysis: tsc", { timeout: 120_000 }, () => {
   });
 });
 
-// Child processes run real Biome (spec 001, C6).
+// Child processes run real Biome.
 describe("static analysis: Biome", { timeout: 120_000 }, () => {
   const biome = (dir: string) => runCommand([resolveTool("biome"), "check", "."], { cwd: dir });
   const sandbox = () => populateSandbox(createTempGitRepo(), ["biome.json", ".gitignore"]);

@@ -1,5 +1,5 @@
-// Stage 7: the eval script as a function that takes everything it touches as an argument (spec 007,
-// requirement 4, plan C4, ADR-8). It gets the model, runs the evaluation, prints one line for each case and
+// Stage 7: the eval script as a function that takes everything it touches as an argument (ADR 7-8).
+// It gets the model, runs the evaluation, prints one line for each case and
 // the totals, and gives the exit code. The pass rate never changes that code: it is a figure to compare, not
 // a gate. The unit tests wire it to fakes.
 //

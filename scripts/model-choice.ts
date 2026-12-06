@@ -1,9 +1,9 @@
-// Stage 6: what the manual scripts share (spec 006, plan C5). `chooseModel` gets the model from the one place
+// Stage 6: what the manual scripts share. `chooseModel` gets the model from the one place
 // that chooses it and shows the choice before any call; `connectionHelp` picks the lines that help after a
 // failed call, by provider. Both take everything they touch as an argument, so a unit test needs no model.
 //
 // The scripts never read the environment: `.env.local` and the shell reach `selectModelFromEnv` through Node's
-// `--env-file-if-exists` flag (ADR-7). Nothing here prints a key or a value that was set.
+// `--env-file-if-exists` flag (ADR 6-7). Nothing here prints a key or a value that was set.
 // Only erasable syntax and `import type`, because Node runs this file with its type stripping.
 
 import type { CloudProvider, SelectedModel } from "../src/lib/ai/model.ts";
@@ -20,8 +20,8 @@ export interface ChooseModelDeps {
 
 /**
  * Gets the model and shows the provider and the model ID (both allowlisted, so safe to print), in this order.
- * Invalid settings print the fixed message of the error and give `null`, so the script ends without a call
- * (3.4, 3.5, 4.5). Any other failure is not a settings problem and is thrown again.
+ * Invalid settings print the fixed message of the error and give `null`, so the script ends without a call.
+ * Any other failure is not a settings problem and is thrown again.
  */
 export function chooseModel(deps: ChooseModelDeps): SelectedModel | null {
   let selected: SelectedModel;
@@ -55,7 +55,7 @@ function ollamaHelp(modelId: string, statusCode: number | undefined): readonly s
   return [];
 }
 
-/** A cloud provider has no Ollama guidance. It names the key variable, never the key (4.6, 5.5). */
+/** A cloud provider has no Ollama guidance. It names the key variable, never the key. */
 function cloudHelp(provider: CloudProvider, statusCode: number | undefined): readonly string[] {
   if (statusCode === undefined) {
     return [`Could not connect to ${provider}.`];
@@ -68,8 +68,8 @@ function cloudHelp(provider: CloudProvider, statusCode: number | undefined): rea
 
 /**
  * The lines that help after a failed call, for the provider that was chosen. `statusCode` is the HTTP status
- * of the failure, or `undefined` when the call could not connect. No line holds a key or a value that was set
- * (5.5). An empty array means there is no guidance for this failure; the caller prints its general message.
+ * of the failure, or `undefined` when the call could not connect. No line holds a key or a value that was set.
+ * An empty array means there is no guidance for this failure; the caller prints its general message.
  */
 export function connectionHelp(
   selected: SelectedModel,

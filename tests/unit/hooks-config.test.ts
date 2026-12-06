@@ -12,8 +12,8 @@ import {
 } from "./helpers/sandbox";
 
 /**
- * Configuration of the security task and, in later tasks, of the hooks and CI (spec 001, C12).
- * This part covers `security` (requirements 4.1 to 4.5).
+ * Configuration of the security task and, in later tasks, of the hooks and CI.
+ * This part covers `security`.
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
@@ -35,7 +35,7 @@ function commandOf(name: string): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Recording an exclusion (4.5). The files exist only when an advisory is excluded on purpose, so the
+// Recording an exclusion. The files exist only when an advisory is excluded on purpose, so the
 // rules are functions over text: they are tested on samples, and applied to the real files if present.
 // ---------------------------------------------------------------------------------------------
 
@@ -107,7 +107,7 @@ describe("security task configuration", { timeout: 120_000 }, () => {
     const command = commandOf("security:audit");
     expect(command).toContain("pnpm audit");
     expect(command).toContain("--audit-level=high");
-    // --ignore-registry-errors turns an unreachable registry into success (4.4).
+    // --ignore-registry-errors turns an unreachable registry into success.
     expect(command).not.toContain("--ignore-registry-errors");
     // `|| true` turns any failure into success.
     expect(command).not.toMatch(/\|\|\s*(true|:)/);
@@ -203,7 +203,7 @@ describe("security task configuration", { timeout: 120_000 }, () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// Auxiliary tasks (requirements 5.1 to 5.4, 13.3): runtime, outdated and setup. None of them is part
+// Auxiliary tasks: runtime, outdated and setup. None of them is part
 // of `verify`. These tests only read the task definitions; `setup` is never run from a test, because
 // it installs the git hooks.
 // ---------------------------------------------------------------------------------------------
@@ -311,7 +311,7 @@ function tasksReachedByVerify(found: Set<string> = new Set(), name = "verify"): 
 }
 
 // ---------------------------------------------------------------------------------------------
-// Hook configuration (requirements 7.2 to 7.8). The merged configuration that lefthook really uses
+// Hook configuration. The merged configuration that lefthook really uses
 // is read with `lefthook dump`, so a lefthook-local file or a changed job is seen as it is.
 // ---------------------------------------------------------------------------------------------
 
@@ -441,7 +441,7 @@ describe("git hooks configuration", { timeout: 120_000 }, () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// Running the hooks (requirements 7.1, 7.3, 7.7). A temporary repository gets only the `secrets` job,
+// Running the hooks. A temporary repository gets only the `secrets` job,
 // because the other jobs need this repository's mise config and node_modules. lefthook skips every job
 // when nothing is staged, so each case stages a file first.
 // ---------------------------------------------------------------------------------------------
@@ -525,7 +525,7 @@ describe("running the hooks in a temporary repository", { timeout: 120_000 }, ()
 });
 
 // ---------------------------------------------------------------------------------------------
-// The CI workflow (requirements 10.1, 10.3, 10.4, 10.6, 10.7, 10.9). It is read as text, line by
+// The CI workflow. It is read as text, line by
 // line, because the plan declares no YAML library. Each check looks inside one job's block.
 // ---------------------------------------------------------------------------------------------
 
@@ -586,7 +586,7 @@ describe("CI workflow", { timeout: 120_000 }, () => {
     expect(steps).not.toContain("mise run security");
   });
 
-  // Spec 003, 8.5 (plan C7, ADR-8): the E2E specs without `@smoke` run in the required verify job, once,
+  // Spec 003, 8.5 (ADR 1-8): the E2E specs without `@smoke` run in the required verify job, once,
   // after the network checks and before the check that no tracked file changed.
   it("runs e2e:all once in the verify job, after security and before the git status check (8.5)", () => {
     const steps = runSteps(jobBlock(ciText(), "verify"));
@@ -631,13 +631,13 @@ describe("CI workflow", { timeout: 120_000 }, () => {
     expect(jobBlock(ciText(), "verify")).toMatch(/^ {4}if: github\.event_name != 'schedule'\s*$/m);
   });
 
-  it("does not let verify change tracked files (I-11)", () => {
+  it("does not let verify change tracked files", () => {
     expect(runSteps(jobBlock(ciText(), "verify")).join("\n")).toContain("git status --porcelain");
   });
 });
 
 // ---------------------------------------------------------------------------------------------
-// The daily security workflow (requirement 10.5). It runs the network checks every day, so a new
+// The daily security workflow. It runs the network checks every day, so a new
 // advisory is reported even when no one pushes. Its failure shows as a failed workflow run.
 // ---------------------------------------------------------------------------------------------
 

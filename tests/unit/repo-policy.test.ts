@@ -6,8 +6,8 @@ import vitestConfig from "../../vitest.config";
 import { expectGateSuccess, isolatedEnv, resolveTool, runCommand } from "./helpers/sandbox";
 
 /**
- * Static rules of the repository (spec 001, C12 "repo-policy"). Values are read from tool output or
- * parsed files, and no version number is used as an expected value (9.9).
+ * Static rules of the repository (C12 "repo-policy"). Values are read from tool output or
+ * parsed files, and no version number is used as an expected value.
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
@@ -99,10 +99,10 @@ function git(args: readonly string[]) {
   return runCommand([resolveTool("git"), ...args], { cwd: REPO_ROOT });
 }
 
-// Child processes run mise, git and tsc (spec 001, C6).
+// Child processes run mise, git and tsc.
 describe("repo policy", { timeout: 120_000 }, () => {
   describe("versions and supply chain", () => {
-    /** The dependency names declared before stage 3 (spec 002). Stage 3 adds only the names in plan C1. */
+    /** The dependency names declared before stage 3. Stage 3 adds only the names in plan C1. */
     const STAGE2_DEPENDENCIES = [
       "@ai-sdk/openai-compatible",
       "ai",
@@ -140,10 +140,10 @@ describe("repo policy", { timeout: 120_000 }, () => {
       }
     });
 
-    /** The cloud provider packages that stage 6 adds (spec 006, plan C9, 9.1). */
+    /** The cloud provider packages that stage 6 adds. */
     const STAGE6_DEPENDENCIES = ["@ai-sdk/openai", "@ai-sdk/anthropic", "@ai-sdk/google"];
 
-    /** The coverage provider that stage 7 adds for branch coverage (spec 007, plan C7, 11.1). */
+    /** The coverage provider that stage 7 adds for branch coverage. */
     const STAGE7_DEV_DEPENDENCIES = ["@vitest/coverage-v8"];
 
     it("declares exactly the stage 2 dependencies plus those that stages 3, 6 and 7 add (10.2, 006 9.1, 007 11.1)", () => {
@@ -161,7 +161,7 @@ describe("repo policy", { timeout: 120_000 }, () => {
     });
 
     it("declares no shadcn/ui package or component package (10.4)", () => {
-      // Names that shadcn/ui and its components depend on (spec 003 10.4, plan ADR-1). A name matches by
+      // Names that shadcn/ui and its components depend on (spec 003 10.4, ADR 3-1). A name matches by
       // exact spelling, or by the @radix-ui/ scope.
       const banned = [
         "shadcn",
@@ -300,8 +300,8 @@ describe("repo policy", { timeout: 120_000 }, () => {
 
   describe("test runner settings", () => {
     // The zero-test reporter fails a run with no executed test on its own, so turning passWithNoTests on
-    // left every gate green (spec 007, research R-3, the one mutation raised to the user). These tests pin
-    // the two settings that vitest.config.ts writes out (spec 001, 3.8) and the AGENTS.md rule "never enable
+    // left every gate green (the one mutation raised to the user). These tests pin
+    // the two settings that vitest.config.ts writes out and the AGENTS.md rule "never enable
     // `passWithNoTests`".
     it("keeps passWithNoTests and allowOnly off in vitest.config.ts (spec 001 3.8)", () => {
       expect(vitestConfig.test?.passWithNoTests).toBe(false);
@@ -442,7 +442,7 @@ describe("repo policy", { timeout: 120_000 }, () => {
       );
     });
 
-    it("does not propose TypeScript nightly (-dev) builds (R-7)", () => {
+    it("does not propose TypeScript nightly (-dev) builds", () => {
       // Checks the channel, not a version number: the range must start at a -dev build and stop before an rc.
       expect(entryFor("npm")).toMatch(
         /^\s+ignore:\s*\n\s+- dependency-name:\s*"typescript"\s*\n\s+versions:\s*\[">= [\d.]+-dev, < [\d.]+-rc"\]\s*$/m,
@@ -476,11 +476,11 @@ describe("repo policy", { timeout: 120_000 }, () => {
     });
   });
 
-  // Reads the exported config object, so that no child process runs (stage 6, 6.1, 6.2, ADR-8).
+  // Reads the exported config object, so that no child process runs (stage 6, ADR 1-8).
   describe("Playwright web server environment (stage 6)", { timeout: 1000 }, () => {
     /**
      * The variables that choose the provider and carry the keys. The web server gets each one as an
-     * empty string, so that neither the shell nor `.env.local` of the learner reaches it (6.1, 6.2).
+     * empty string, so that neither the shell nor `.env.local` of the learner reaches it.
      */
     const ISOLATED_NAMES = [
       "AI_PROVIDER",

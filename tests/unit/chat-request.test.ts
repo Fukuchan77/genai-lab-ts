@@ -5,19 +5,19 @@ import { parseChatRequest } from "@/lib/ai/chat-request";
 import { CHAT_RATE_LIMIT, createRateLimiter } from "@/lib/ai/limits";
 
 /**
- * Acceptance tests of the request check and of `handleChatRequest` (spec 003, 2.1 to 2.8, 4.4). Only
+ * Acceptance tests of the request check and of `handleChatRequest`. Only
  * `MockLanguageModelV4` is used: no real model, no Ollama, no network. Each test has a 1000 ms limit
  * (non-functional requirement).
  *
  * The expected codes come from the plan's "judgement table" (Interfaces / Contracts) and from its seven
  * stages, never from what the code under test returned. Every body that must be refused carries `MARKER`
  * (except the two that have no text at all), so that "the response does not hold the request's text"
- * (2.8) is a statement about a response that could have held it.
+ * is a statement about a response that could have held it.
  */
 
 const PER_TEST_TIMEOUT = { timeout: 1000 } as const;
 
-/** Text that only the request holds. Whatever the response says, it must not contain this (2.8). */
+/** Text that only the request holds. Whatever the response says, it must not contain this. */
 const MARKER = "REQUEST-TEXT-MARKER-3c9e";
 const CHAT_URL = "http://localhost/api/chat";
 /** The chat id also carries the marker: it is request text too, so even a refusal without a message holds some. */
@@ -531,7 +531,7 @@ async function expectRefused(label: string, bodyText: string, code: string): Pro
   expect(response.status).toBe(400);
   expect(text).toBe(`{"error":"${code}"}`);
   expect(response.headers.get("content-type")).toMatch(/^application\/json(;|$)/);
-  // The request's own text must not come back (2.8). A guard: the request did carry it.
+  // The request's own text must not come back. A guard: the request did carry it.
   if (!WITHOUT_TEXT.has(label)) expect(bodyText).toContain(MARKER);
   expect(text).not.toContain(MARKER);
   expect(model.doStreamCalls, "the model must not be called").toHaveLength(0);

@@ -41,7 +41,7 @@ describe("types of the options (1.1, 1.2, 1.3)", { timeout: 1000 }, () => {
   it("rejects keys that are not options in an object literal (1.2, 1.3)", () => {
     // The calls are never run: each directive covers one line with one extra key, so no other type error can
     // hide behind it. The tools, the approval rules and the system text are the three things the lab fixes
-    // itself (spec 005, Requirement 1).
+    // itself (Requirement 1).
     const rejects = [
       // @ts-expect-error tools are fixed by the lab, not an option
       () => createGuardedAgent({ model, store, tools: {} }),
@@ -356,7 +356,7 @@ describe("ToolLoopAgent is created in one place (8.5)", { timeout: 1000 }, () =>
   it("finds the pattern in a file that holds it, so a count of 1 means something", () => {
     const directory = mkdtempSync(join(tmpdir(), "agent-contract-"));
     try {
-      // The phrase is built from parts: the repository scan of a later task (plan C4) reads every file under
+      // The phrase is built from parts: the repository scan of a later task reads every file under
       // tests/, so this file must not contain the phrase itself.
       const phrase = (gap: string) => ["new", "ToolLoopAgent"].join(gap);
       writeFileSync(

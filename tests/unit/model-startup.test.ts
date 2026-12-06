@@ -23,7 +23,7 @@ import {
 } from "./helpers/sandbox";
 
 // Keeps the real implementation and records the calls, so that the default `select` of the startup check can
-// be seen without reading the process environment (6.3): a test replaces one call with `mockImplementationOnce`.
+// be seen without reading the process environment: a test replaces one call with `mockImplementationOnce`.
 vi.mock("@/lib/ai/model", { spy: true });
 
 /**
@@ -43,12 +43,12 @@ vi.mock("@/lib/ai/model", { spy: true });
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 const MODEL_STARTUP_PATH = "src/lib/ai/model-startup.ts";
 
-/** Marker values that must never appear in what the check prints. The key is the obviously fake `changeme` (5.7). */
+/** Marker values that must never appear in what the check prints. The key is the obviously fake `changeme`. */
 const PROVIDER_MARKER = "zzz-provider-marker";
 const MODEL_MARKER = "zzz-model-marker";
 const FAKE_KEY = "changeme";
 
-/** A child process gets all five names explicitly, empty, so that the developer's shell cannot reach it (ADR-8). */
+/** A child process gets all five names explicitly, empty, so that the developer's shell cannot reach it (ADR 6-8). */
 const EMPTY_MODEL_ENV = {
   AI_PROVIDER: "",
   AI_MODEL: "",
@@ -254,7 +254,7 @@ describe("the default dependencies (ADR-4)", { timeout: 1000 }, () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// The server-only mark (5.1). plan "Requirements Traceability" puts this check in `model-contract.test.ts`;
+// The server-only mark. plan "Requirements Traceability" puts this check in `model-contract.test.ts`;
 // the task that writes it runs in the same wave as the one that owns that file, so it lives here (tasks.md 3.1).
 // ---------------------------------------------------------------------------------------------
 
@@ -476,7 +476,7 @@ function groupExists(pgid: number): boolean {
   }
 }
 
-// Spec 007, 5.4 and 5.5 (plan C6, research ADR-9). Every child that waits ends by itself after 30 s, so that a
+// Spec 007, 5.4 and 5.5 (ADR 6-9). Every child that waits ends by itself after 30 s, so that a
 // broken `stop` leaves nothing behind for ever.
 describe("stop is one procedure on the process group, run once (007 5.4, 5.5)", {
   timeout: 120_000,
@@ -733,7 +733,7 @@ describe("loopback-probe.mjs (ADR-9)", { timeout: 30_000 }, () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// The Web server (3.1, 3.2, 3.5, 7.6; ADR-9): the real `next dev` with an invalid AI_PROVIDER.
+// The Web server (ADR 6-9): the real `next dev` with an invalid AI_PROVIDER.
 // ---------------------------------------------------------------------------------------------
 
 const NEXT_BIN = join(REPO_ROOT, "node_modules", "next", "dist", "bin", "next");
@@ -750,7 +750,7 @@ describe("an invalid AI_PROVIDER ends next dev before it takes a request (3.1, 3
     const expectedSentence = configError({ AI_PROVIDER: PROVIDER_MARKER }).message;
     const port = freeLoopbackPort();
     // Only AI_PROVIDER is invalid; all five names are given, so that nothing of the developer's shell or
-    // `.env.local` reaches the server (ADR-8). `nested` drops NODE_ENV=test and colour settings.
+    // `.env.local` reaches the server (ADR 6-8). `nested` drops NODE_ENV=test and colour settings.
     const serverEnv = {
       ...isolatedEnv({ nested: true }),
       ...EMPTY_MODEL_ENV,
@@ -784,7 +784,7 @@ describe("an invalid AI_PROVIDER ends next dev before it takes a request (3.1, 3
     const output = `${result.stdout}${result.stderr}`;
 
     // A server that was already running, or a port that was taken, makes everything below meaningless:
-    // name the cause and stop (ADR-9, research I-6).
+    // name the cause and stop (ADR 6-9).
     expect(
       output,
       "another `next dev` already runs in this directory (a `mise run dev`, or a Playwright server): stop it and run this test again",

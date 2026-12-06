@@ -1,8 +1,7 @@
 # 段 2: LLM 呼び出しの基礎
 
 この段では、LLM を 1 回呼ぶ関数 `callModel` を読み、手元の Ollama で動かし、設定を変えて挙動を確かめる。
-学ぶのは `generateText`、system / user の役割、温度と最大トークン、usage、エラーと再試行。仕様は
-[specs/002-llm-call-basics/spec.md](../../specs/002-llm-call-basics/spec.md)。
+学ぶのは `generateText`、system / user の役割、温度と最大トークン、usage、エラーと再試行。設計の背景（読まなくてもよい）は[設計判断の段 2](../design/decisions.md#段-2-llm-呼び出しの基礎)にある。
 
 段 2 の合格条件は、モックモデルで次の 3 つを検証できること。ネットワークも API キーも要らない。
 
@@ -140,7 +139,7 @@ mise run verify    # lint、型、モデル ID、秘密値、単体テスト、E
 次の話題は、この段では扱わない。
 
 - ストリーミング（`streamText`、画面へのトークン単位の表示）: 段 3。
-  [全体計画の学習ロードマップ](../../specs/000-development-plan/plan.md)の §5 の表を見る。
+  [README の全 8 段のロードマップ](../../README.md#全-8-段のロードマップ)の表を見る。
 - 構造化出力（`Output.object`）: 段 4。同じ表を見る。
 - タイムアウトと中断（`abortSignal`、実行時間の停止条件）: 段 5。同じ表を見る。
 - 自作の再試行（間隔や対象を自分で決める再試行）: 卒業先の

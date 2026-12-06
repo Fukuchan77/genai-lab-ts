@@ -34,7 +34,7 @@ describe("model allowlist shape (6.1)", () => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// check:model-ids (spec 001, C8 / 6.3-6.7 / 9.4).
+// check:model-ids (C8 / 6.3-6.7 / 9.4).
 //
 // Every model ID used as test input is built at run time (from the allowlist, or by joining parts),
 // so this file contains no literal that the check would flag in itself.

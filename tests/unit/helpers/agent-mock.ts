@@ -3,7 +3,7 @@ import type { Task } from "@/lib/ai/extract-task";
 import { createTaskStore, type StoredTask, type TaskStore } from "@/lib/ai/task-store";
 
 /**
- * Mock models for the agent tests (spec 005, plan C6). The agent talks to the model once per step, so a mock
+ * Mock models for the agent tests. The agent talks to the model once per step, so a mock
  * is a list of replies: one per generation request, in order. A reply is either text (the model is done) or a
  * list of tool calls (the model wants the loop to go on). Nothing here reaches the network.
  */
@@ -175,7 +175,7 @@ export function reactiveModel(
  * A model that answers the first requests with `before` and then hangs: from request `before.length + 1` on,
  * it does not return until the request's `abortSignal` fires, and then rejects with the signal's reason (what a
  * provider does when its fetch is aborted). The test of a time limit or an abort then depends on the signal
- * only, not on how much real time passes (plan ADR-11). `onHang` runs once the model starts to hang, with the
+ * only, not on how much real time passes (ADR 5-11). `onHang` runs once the model starts to hang, with the
  * request's signal, so a test can abort its own controller at that moment.
  */
 export function hangingModel(

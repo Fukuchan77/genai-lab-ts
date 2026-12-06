@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * relative import (AGENTS.md, "Code rules"). `mise run typecheck` catches a runtime import without it, but not a
  * type-only one: Node strips `import type` before it resolves anything, and tsc's bundler resolution accepts a
  * relative import without an extension. This test checks every relative specifier, type-only ones included, in the
- * scripts and in each file they reach through relative imports (stage 5 R-3, S28).
+ * scripts and in each file they reach through relative imports.
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
@@ -67,7 +67,7 @@ describe("relative imports of code that Node runs directly (AGENTS.md, S28)", {
   });
 
   // src/lib/ai/agent.ts is imported only by the agent script, so finding it shows that script was walked. The script's
-  // own path is not written here: agent-script.test.ts (10.13) fails any other unit test that names it.
+  // own path is not written here: agent-script.test.ts fails any other unit test that names it.
   it("reaches the src/ files that the scripts import (the check is not empty)", () => {
     const { visited } = findMissingExtensions(entries);
 

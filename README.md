@@ -132,9 +132,15 @@ Git フックは worktree 間で共有されるので、worktree で `lefthook i
 - Dependabot の **security updates は cooldown の対象外**で、公開から 24 時間未満の修正版の PR が来ることがある。
   その PR は、修正版の公開から 24 時間たってからマージする。
 
-## 統治文書
+## リポジトリの読み方
 
-- 憲章（プロジェクトの原則。最優先）: [.sdd/memory/constitution.md](.sdd/memory/constitution.md)
-- 全体計画: [specs/000-development-plan/plan.md](specs/000-development-plan/plan.md)
-- steering（製品・技術・構成の規約）: [.sdd/steering/](.sdd/steering/)
-- エージェント向けの作業規則: [AGENTS.md](AGENTS.md)
+学習者が読むのは次の 3 つである。
+
+- [docs/stages/](docs/stages/): 段ごとの解説。ここから始める。
+- [src/](src/) と [tests/](tests/): 解説が案内するコードとテスト。
+- [docs/design/](docs/design/): 設計の背景（何を選び、なぜそうしたか）。気になったときだけ読めばよい。
+
+次は開発の作法を決める文書で、学習には要らない。
+
+- [AGENTS.md](AGENTS.md): コーディングエージェント向けの作業規則
+- [.sdd/](.sdd/): 開発の原則（憲章）と規約（steering）

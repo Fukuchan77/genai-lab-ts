@@ -11,7 +11,7 @@ import {
 } from "./helpers/sandbox";
 
 /**
- * The entry of `mise run eval` (spec 007, 4.1, 4.4, 4.7, 5.1, plan C4). `scripts/eval.ts` is read as text, and
+ * The entry of `mise run eval`. `scripts/eval.ts` is read as text, and
  * started only with an invalid provider under the child network guard, so no model is ever called. What the
  * session prints and its exit codes are tested with fakes in `eval-session.test.ts`; that the script gets its
  * model from `model.ts` is also checked in `model-contract.test.ts`.
@@ -36,7 +36,7 @@ const PROVIDER_MARKER = "marker-provider-value";
 const MODEL_MARKER = "marker-model-value";
 const FAKE_KEY = "changeme";
 
-/** The message of `selectModel` for an unknown provider (spec 006, 3.5), written out from model.test.ts. */
+/** The message of `selectModel` for an unknown provider, written out from model.test.ts. */
 const UNKNOWN_PROVIDER_MESSAGE = [
   "Invalid model settings (the values you set are not shown):",
   "- AI_PROVIDER: must be one of openai, anthropic, google, ollama",

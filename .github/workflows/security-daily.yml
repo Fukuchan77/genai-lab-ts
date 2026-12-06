@@ -1,6 +1,6 @@
-# Daily dependency vulnerability check (spec 001, requirement 10.5). A new advisory against a pinned
+# Daily dependency vulnerability check. A new advisory against a pinned
 # version is reported even on days when no one pushes. A failure shows as a failed run, which GitHub
-# notifies about. The actions are pinned like in ci.yml; see research.md R-1.
+# notifies about. The actions are pinned like in ci.yml; see docs/design/dependency-policy.md.
 name: security-daily
 
 on:
@@ -23,5 +23,5 @@ jobs:
         with:
           version: 2026.11.12
       # osv-scanner and pnpm audit read pnpm-lock.yaml only, so no `pnpm install` is needed (measured
-      # locally on a copy of the work tree without node_modules; research.md R-4).
+      # locally on a copy of the work tree without node_modules).
       - run: mise run security

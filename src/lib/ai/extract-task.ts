@@ -2,7 +2,7 @@
 // is used twice: it tells the model the shape of the reply, and the SDK checks the reply against it.
 // Only erasable syntax: the extract script runs this file through Node's type stripping, and
 // tsconfig.json (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
-// The only imports are `server-only`, `ai`, `zod`, `./basics.ts` and `./limits.ts` (spec 004, 1.1, 1.9; spec 008, 5.1).
+// The only imports are `server-only`, `ai`, `zod`, `./basics.ts` and `./limits.ts`.
 import "server-only";
 import {
   generateText,
@@ -77,7 +77,7 @@ const VIOLATION_ORDER: readonly ExtractViolation[] = [...TASK_FIELDS, "extra-fie
 
 /**
  * The reply was not a task. It has no `cause`: the SDK error holds the raw reply, the values the model wrote
- * and the names of extra keys (spec 004 ADR-4). The message is built from `reason` and `violations` only.
+ * and the names of extra keys (ADR 4-4). The message is built from `reason` and `violations` only.
  */
 export class ExtractFailedError extends Error {
   override readonly name = "ExtractFailedError";
@@ -97,7 +97,7 @@ export class ExtractFailedError extends Error {
 
 /**
  * Maps a validation failure to violations: each issue becomes `extra-field`, the field at the start of its
- * path, or `shape`. Only `code` and `path[0]` are read, never the message, the keys or the input (3.6).
+ * path, or `shape`. Only `code` and `path[0]` are read, never the message, the keys or the input.
  */
 function violationsOf(error: TypeValidationError): ExtractViolation[] {
   if (!(error.cause instanceof z.ZodError)) return ["shape"];
@@ -114,7 +114,7 @@ function violationsOf(error: TypeValidationError): ExtractViolation[] {
 /**
  * Turns what `generateText` threw into one of the two errors that `extractTask` reports after a call. An SDK
  * error about the reply is checked first: it is never wrapped in a RetryError, so stage 2's rule would call it
- * a failed call (spec 004 ADR-3). Everything else is a failed call, classified by stage 2's rule (3.7).
+ * a failed call (ADR 4-3). Everything else is a failed call, classified by stage 2's rule.
  */
 function toExtractError(error: unknown, maxRetries: number): ExtractFailedError | CallFailedError {
   if (NoObjectGeneratedError.isInstance(error)) {
@@ -129,7 +129,7 @@ function toExtractError(error: unknown, maxRetries: number): ExtractFailedError 
 /**
  * A setting was invalid. The model was not called. The message is `<field> must be <requirement>` and never
  * contains the value or the text. It is its own class: stage 2's `CallConfigError` has no `text` or
- * `referenceDate` field (spec 004 ADR-5).
+ * `referenceDate` field (ADR 4-5).
  */
 export class ExtractConfigError extends Error {
   override readonly name = "ExtractConfigError";
@@ -188,7 +188,7 @@ export async function extractTask(
       output: Output.object({ schema: TASK_SCHEMA }),
       maxRetries,
     });
-    // Read inside the same `try`: an empty reply that did not finish with `stop` throws here (research I-2b).
+    // Read inside the same `try`: an empty reply that did not finish with `stop` throws here.
     const { title, priority, dueDate } = result.output;
     return {
       task: { title, priority, dueDate },

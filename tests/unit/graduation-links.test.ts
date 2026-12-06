@@ -3,9 +3,9 @@ import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Offline verification of Stage 8 graduation links and README's 8-stage roadmap table
- * (spec 008, Req 7.1–7.4, 8.7, 9.2). Never touches the network: URL existence was verified
- * during planning and recorded in `specs/008-safety-and-next-steps/research.md` I-3.
+ * Offline verification of Stage 8 graduation links and README's 8-stage roadmap table.
+ * Never touches the network: URL existence was verified
+ * with `gh api` when stage 8 was planned (2026-12-06).
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
@@ -15,7 +15,7 @@ const README_PATH = "README.md";
 const GRADUATION_REPO_URL = "https://github.com/Fukuchan77/from-genai-to-agentic-ai";
 const GRADUATION_BLOB_BASE = `${GRADUATION_REPO_URL}/blob/main/`;
 
-/** Verified paths from `research.md` I-3 (2026-12-06 `gh api`). */
+/** Paths verified with `gh api` on 2026-12-06. */
 const VERIFIED_GRADUATION_URLS = [
   `${GRADUATION_BLOB_BASE}docs/modules/2-1-typescript-native-rag.md`,
   `${GRADUATION_BLOB_BASE}docs/modules/2-2-advanced-rag.md`,

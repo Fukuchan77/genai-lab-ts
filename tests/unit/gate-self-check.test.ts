@@ -13,7 +13,7 @@ import {
 } from "./helpers/sandbox";
 
 /**
- * Self-checks of the gate itself (spec 001, C12). The argv under test is read from the `test` task in
+ * Self-checks of the gate itself. The argv under test is read from the `test` task in
  * mise.toml, so a flag such as --passWithNoTests added to the task makes these tests fail.
  */
 
@@ -23,7 +23,7 @@ function runNested(argv: readonly string[]): CommandResult {
 
 /**
  * The real `test` argv with its own coverage report directory, removed when the test finishes. Vitest
- * refuses a report directory that the parent run already uses (spec 007, research ADR-3).
+ * refuses a report directory that the parent run already uses (ADR 7-3).
  */
 function nestedTestArgv(): string[] {
   const dir = mkdtempSync(join(tmpdir(), "genai-lab-coverage-"));
@@ -33,7 +33,7 @@ function nestedTestArgv(): string[] {
   return editArgv(taskArgv("test"), { coverageDir: dir });
 }
 
-// Nested runs start real Vitest processes (spec 001, C6).
+// Nested runs start real Vitest processes.
 describe("gate self-check: Vitest", { timeout: 120_000 }, () => {
   it("(a) fails when no test file matches", () => {
     const result = runNested([
@@ -55,8 +55,8 @@ describe("gate self-check: Vitest", { timeout: 120_000 }, () => {
     expectGateFailure(result, { output: "no tests were executed" });
   });
 
-  // One small test file covers little of src/lib, so the real threshold is not met (spec 007, 6.2, 6.5).
-  // No number is written here: the threshold is defined in vitest.config.ts only (6.3).
+  // One small test file covers little of src/lib, so the real threshold is not met.
+  // No number is written here: the threshold is defined in vitest.config.ts only.
   it("(g) fails when branch coverage is below the threshold, naming both values", () => {
     const result = runNested([
       ...nestedTestArgv(),
@@ -72,7 +72,7 @@ describe("gate self-check: Vitest", { timeout: 120_000 }, () => {
   });
 });
 
-// Nested Playwright runs (spec 001, C12). They use the fixture config, which loads the real reporter.
+// Nested Playwright runs. They use the fixture config, which loads the real reporter.
 describe("gate self-check: Playwright", { timeout: 120_000 }, () => {
   const FIXTURE_CONFIG = "tests/fixtures/gate/e2e/playwright.fixture.config.ts";
 
@@ -194,7 +194,7 @@ describe("gate self-check: unmocked /api/chat", { timeout: 120_000 }, () => {
 
 // The other side of (f): a same-origin /api/chat that `page.route` answers is served before the
 // guard's context-level route, so the guard neither flags it nor aborts it, and the real loopback
-// server never sees it (spec 003, 8.3: the E2E mock path must stay usable).
+// server never sees it (8.3: the E2E mock path must stay usable).
 describe("gate self-check: mocked /api/chat", { timeout: 120_000 }, () => {
   it("(f-4) passes when page.route answers /api/chat, and the server receives no /api/chat", () => {
     const result = runNested([
