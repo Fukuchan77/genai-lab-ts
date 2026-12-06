@@ -351,13 +351,14 @@ export interface RunningCommand {
   /** Ends the standard input of a process that was started with `stdin: "pipe"`. */
   endInput(): void;
   /**
-   * Ends the process and every process it started: SIGTERM to the whole process group, SIGKILL for what is
-   * left after a grace period. Safe to call again and after the process has ended.
+   * Ends the process and every process it started, by signals to the whole process group only: SIGTERM, then,
+   * once the process has ended or a grace period has passed, one SIGKILL for what is left. Does not fail for a
+   * group that has ended already. The first call does the work; every later call returns the same promise.
    */
   stop(): Promise<FinishedCommand>;
 }
 
-/** How long `stop` waits after SIGTERM, and how long it waits for the group to be empty after the leader ends. */
+/** How long `stop` waits for the process to end after SIGTERM, and how long it watches the group after SIGKILL. */
 const STOP_GRACE_MS = 3000;
 /** How long `finished` waits for the output pipes to close after the process itself has ended. */
 const OUTPUT_DRAIN_MS = 500;
@@ -431,32 +432,47 @@ export function startCommand(
     });
     child.once("close", settle);
   });
+  // The end of the process itself, while `finished` also waits for the output.
+  const leaderEnded = new Promise<void>((resolve) => {
+    child.once("exit", () => resolve());
+    child.once("error", () => resolve());
+  });
 
   const pid = child.pid;
-  /** Sends `name` to the process group, or says that the group is empty (ESRCH). */
+  /**
+   * Sends `name` to the process group; signal 0 sends nothing and only asks. False when the group is empty
+   * (ESRCH). macOS answers EPERM for a group that holds only processes that have ended and are not reaped yet:
+   * there is nothing left to signal, but the group is not empty yet.
+   */
   const signalGroup = (name: NodeJS.Signals | 0): boolean => {
     if (pid === undefined) return false;
     try {
       process.kill(-pid, name);
       return true;
-    } catch {
-      return false;
+    } catch (error) {
+      const code = errorCode(error);
+      if (code === "ESRCH") return false;
+      if (code === "EPERM") return true;
+      throw error;
     }
   };
 
-  const stop = async (): Promise<FinishedCommand> => {
+  // Never asks whether a process is alive in order to signal it afterwards (spec 007, 5.5, research ADR-9). A
+  // group ID is not used again while one process of the group remains, so SIGKILL reaches only what is left.
+  const terminate = async (): Promise<FinishedCommand> => {
     signalGroup("SIGTERM");
-    const ended = await Promise.race([
-      finished.then(() => true),
-      delay(STOP_GRACE_MS).then(() => false),
-    ]);
-    if (!ended) signalGroup("SIGKILL");
+    await Promise.race([leaderEnded, delay(STOP_GRACE_MS)]);
+    signalGroup("SIGKILL");
     const result = await finished;
-    // The leader has ended; what is left in its group gets a moment to end by itself, then is killed.
+    // Only watches: gives the processes that were killed a moment to be reaped.
     const deadline = performance.now() + STOP_GRACE_MS;
     while (signalGroup(0) && performance.now() < deadline) await delay(50);
-    signalGroup("SIGKILL");
     return result;
+  };
+  let stopped: Promise<FinishedCommand> | undefined;
+  const stop = (): Promise<FinishedCommand> => {
+    stopped ??= terminate();
+    return stopped;
   };
 
   const running: RunningCommand = {
