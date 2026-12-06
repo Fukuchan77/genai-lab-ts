@@ -31,12 +31,15 @@ description = "Generate Next.js route types, then type-check with tsc (no emit)"
 run = ["pnpm exec next typegen", "pnpm exec tsc --noEmit"]
 
 [tasks.test]
-description = "Unit tests (Vitest; mock models, no network). Fails when no test runs."
-run = "pnpm exec vitest run"
+description = "Unit tests (Vitest; mock models, no network) with branch coverage of src/lib. Fails when no test runs or the coverage is below the threshold in vitest.config.ts."
+run = "pnpm exec vitest run --coverage"
 
 [tasks.e2e]
-description = "E2E smoke tests (Playwright, @smoke only). Fails when none runs."
-run = "pnpm exec playwright test --grep @smoke"
+description = "E2E smoke tests (Playwright, @smoke only). Fails when none runs, or when the whole run outlasts the time limit."
+# The limit is for the whole run, the start of the web server included (spec 007, 7.1, research I-7, ADR-4). A run took
+# 3.2 to 4.5 seconds locally and 4.6 to 5.6 seconds in CI, so the limit is about ten times the largest. The one place
+# for the value is this line; `e2e:all` has no limit.
+run = "pnpm exec playwright test --grep @smoke --global-timeout=60000"
 
 [tasks."e2e:all"]
 description = "All E2E specs, @smoke included (Playwright). Runs in the CI verify job; not part of verify or the pre-push hook."
@@ -96,6 +99,12 @@ description = "Let the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default
 # condition lets `server-only` load outside Next.js, and `.env.local` is read as for `hello` and `extract`
 # (spec 006, 4.4, ADR-7).
 run = "node --env-file-if-exists=.env.local --conditions=react-server scripts/task-agent.ts"
+
+[tasks.eval]
+description = "Score the model chosen by AI_PROVIDER / AI_MODEL (Ollama by default) on the committed eval set and print the pass rate (not part of verify)"
+# Manual only: verify, security, the git hooks and CI never run it (spec 007, 4.7). The react-server condition
+# lets `server-only` load outside Next.js, and `.env.local` is read as for `hello` (spec 006, 4.4, ADR-7).
+run = "node --env-file-if-exists=.env.local --conditions=react-server scripts/eval.ts"
 
 [tasks.runtime]
 description = "Print the versions of Node, pnpm, TypeScript, Next.js, lefthook, gitleaks and osv-scanner (a record, not a check)"

@@ -991,11 +991,11 @@ describe("createOllamaModel is called in model.ts only (4.3)", { timeout: 5000 }
 });
 
 const ROUTE_PATH = "src/app/api/chat/route.ts";
-/** The mise tasks of the three manual scripts that call a model (4.2). */
-const MANUAL_MODEL_TASKS = ["hello", "extract", "agent"] as const;
+/** The mise tasks of the manual scripts that call a model (4.2; `eval` is spec 007, 4.1). */
+const MANUAL_MODEL_TASKS = ["hello", "extract", "agent", "eval"] as const;
 
 /**
- * The four entries that call a model (4.1, 4.2): the chat route, and the script that each manual task runs.
+ * The five entries that call a model (4.1, 4.2): the chat route, and the script that each manual task runs.
  * The scripts come from the `run` line of each task (`mise tasks ls --json`), so that the check follows what a
  * learner starts; nothing here runs a task (spec 005, 10.13).
  */
@@ -1044,13 +1044,13 @@ function entryImports(source: string): {
   });
 }
 
-// Reading the three tasks starts `mise tasks ls` three times (well under a second each).
-describe("the four entries get their model from selectModelFromEnv (4.1, 4.2)", {
+// Reading the four tasks starts `mise tasks ls` four times (well under a second each).
+describe("the five entries get their model from selectModelFromEnv (4.1, 4.2)", {
   timeout: 10_000,
 }, () => {
-  it("finds four distinct entries: the route, and three scripts under scripts/ that exist", () => {
+  it("finds five distinct entries: the route, and four scripts under scripts/ that exist", () => {
     const paths = entryPaths();
-    expect(new Set(paths).size).toBe(4);
+    expect(new Set(paths).size).toBe(5);
     for (const path of paths.slice(1)) {
       expect(path, "a manual task runs a script under scripts/").toMatch(/^scripts\/[^/]+\.ts$/);
     }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { type ModelEnvName, type SelectedModel, selectModel } from "@/lib/ai/model";
 import { MODEL_ALLOWLIST, PROVIDERS, type Provider } from "@/lib/ai/model-allowlist";
 import { chooseModel, connectionHelp } from "../../scripts/model-choice.ts";
-import { isolatedEnv, runCommand, taskArgv } from "./helpers/sandbox";
+import { isolatedEnv, runScriptTask, taskArgv } from "./helpers/sandbox";
 
 /**
  * Behavior of `scripts/model-choice.ts` (spec 006, 3.4, 3.5, 4.5, 4.6, 4.7, 5.5, 7.5): what the three manual
@@ -18,6 +18,7 @@ import { isolatedEnv, runCommand, taskArgv } from "./helpers/sandbox";
  * The last part runs `scripts/hello.ts` in a child process with an invalid `AI_PROVIDER` (7.7): the script must end
  * before any model call. The child runs the very command of `mise run hello`, in a controlled environment that
  * names all five variables, so that neither the developer's shell nor a `.env.local` can change the result (ADR-8).
+ * It runs under the child network guard, so a connection attempt fails the test (spec 007, 5.1, 5.2).
  *
  * Threat scope (tasks.md, "Scope of the threat"): the leak checks stop an ordinary change from printing a value
  * that was set or a key in a display. They do not try to stop a rewrite written to evade them.
@@ -315,11 +316,15 @@ describe("scripts/hello.ts with an invalid AI_PROVIDER, run as a child process (
     GOOGLE_GENERATIVE_AI_API_KEY: "",
   };
 
+  /**
+   * Runs the command of `mise run hello`, read from mise.toml, so that the child is what a learner starts, under
+   * the child network guard: a child that tries any connection fails the test (spec 007, 5.1, 5.2). `seconds`
+   * covers reading the command too, so it is never less than the time of the child.
+   */
   function runHello() {
-    // The command of `mise run hello`, read from mise.toml, so that the child is what a learner starts.
-    const argv = taskArgv("hello");
+    const env = { ...isolatedEnv(), ...CHILD_ENV };
     const started = performance.now();
-    const result = runCommand(argv, { env: { ...isolatedEnv(), ...CHILD_ENV }, timeoutMs: 30_000 });
+    const result = runScriptTask("hello", { env, timeoutMs: 30_000 });
     return { result, seconds: (performance.now() - started) / 1000 };
   }
 

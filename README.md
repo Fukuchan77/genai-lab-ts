@@ -60,8 +60,8 @@ mise を読み込まない GUI の Git クライアントから commit・push �
 | 依存の脆弱性検査（ネットワークが必要）: osv-scanner、`pnpm audit` | `mise run security` |
 | lint と整形の検査だけ | `mise run check` |
 | 型検査だけ | `mise run typecheck` |
-| 単体テスト | `mise run test` |
-| E2E smoke | `mise run e2e` |
+| 単体テスト（`src/lib` の分岐カバレッジも測り、しきい値を下回ると失敗する） | `mise run test` |
+| E2E smoke（全体が時間の上限を超えると失敗する） | `mise run e2e` |
 | E2E の全 spec（`@smoke` 以外も）。CI の `verify` ジョブが実行する。`verify` とフックには含まれない | `mise run e2e:all` |
 | モデル ID の直書きの検査 | `mise run check:model-ids` |
 | 秘密値の検査（`HEAD` から到達できる履歴） | `mise run check:secrets` |
@@ -70,6 +70,7 @@ mise を読み込まない GUI の Git クライアントから commit・push �
 | `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）を 1 回呼び、プロバイダとモデル ID、応答、usage を表示する。`.env.local` があれば読む（既定では Ollama が、クラウドのプロバイダではその API キーが要る。`verify` には含まれない） | `mise run hello` |
 | `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）に、1 つの文から 1 件のタスクを取り出させ、タスクと usage を表示する。`.env.local` があれば読む（既定では Ollama が、クラウドのプロバイダではその API キーが要る。`verify` には含まれない） | `mise run extract` |
 | `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）に、メモリ上のタスク一覧を操作させ、書き込み（追加・削除）の前に、端末では y/n で承認を尋ね、標準入力が端末でなければ尋ねずにすべて拒否する。`.env.local` があれば読む（既定では Ollama が、クラウドのプロバイダではその API キーが要る。`verify` には含まれない） | `mise run agent` |
+| `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）を、コミット済みの評価ケースで採点し、ケースごとの結果と合格率を表示する。合格率が低くても終了コードは 0。`.env.local` があれば読む（既定では Ollama が、クラウドのプロバイダではその API キーが要る。`verify` には含まれない） | `mise run eval` |
 | 開発サーバーを起動する（http://localhost:3000）。チャットのルートは `AI_PROVIDER` / `AI_MODEL` で選んだモデル（既定は Ollama）を呼び、設定が不正なら起動時に終了する。`verify` には含まれない | `mise run dev` |
 | 単体テストを 1 ファイルだけ | `pnpm exec vitest run tests/unit/<subject>.test.ts` |
 

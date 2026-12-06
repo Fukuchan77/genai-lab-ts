@@ -195,6 +195,16 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   - モックだけのテストは `{ timeout: 1000 }` で 1 秒以内を強制する。
   - エラーの漏えいは、エラー全体を `toEqual` で検査する。
   - 注入する偽物は、本物の失敗の形（reject など）を再現する。
+  - 呼び出しの失敗のモックは、再試行されない失敗（`APICallError` の `isRetryable: false`、たとえば 401）にする。
+    SDK の既定の再試行は待ち時間を持つので、再試行される失敗を使うとテストが遅くなる。再試行の尽きる経路は段 2・4 のテストが持つ。
+  - 子プロセスの遮断（段 7）: テストのプロセスのネットワークガードは子に届かない。手動スクリプトを動かすテストは
+    `tests/unit/helpers/sandbox.ts` の `runScriptTask`（任意の子は `runGuardedNode`）で起動する。これが
+    `tests/unit/helpers/child-network-guard.mjs` を子に先読みさせ、子が接続を試みるとテストを失敗させる。
+  - 分岐カバレッジ（段 7）: `mise run test` だけが `src/lib` の分岐カバレッジを測り、しきい値を下回ると失敗する。
+    しきい値は `vitest.config.ts` の `coverage.thresholds.branches` だけに置く（根拠は spec 007 の research I-2）。
+  - E2E の時間上限（段 7）: `mise run e2e`（`@smoke`）は全体の時間に上限を持つ。上限は `mise.toml` の `e2e` の
+    `--global-timeout` だけに置く（根拠は spec 007 の research I-7）。`e2e:all` には掛けない。
+  - 簡易評価（段 7）: ルールで採点する。評価ケースは `parseEvalSet` が形を検査し、`mise run eval` は合格率で合否を決めない。
 - **Logging**: 生のプロンプト、ツール引数の値、秘密情報をログに出さない。
 - **Commits**: Conventional Commits（英語）。版上げは `build(deps):` / `fix(security):` で、
   advisory ID や release note を本文に書く。
@@ -223,5 +233,5 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   件数・文字数・バイト数・レート・反復回数に明示的な上限を持つ（400 / 413 / 429）。
 - ライブラリの API・版・モデル ID に関する主張は、公式ドキュメントと実インストール・実行で確かめて
   `research.md` の Evidence に残す。記憶や ZIP ガイドの記述を根拠にしない。
-- 未決: 分岐カバレッジのしきい値（TODO(BRANCH_COVERAGE)）、pre-push E2E の時間上限
-  （TODO(E2E_BUDGET)、目安 60 秒）。
+- 分岐カバレッジのしきい値と E2E の時間上限は、`vitest.config.ts` の `coverage.thresholds.branches` と
+  `mise.toml` の `e2e` の `--global-timeout` に置く（憲章 1.2.0）。値はこのファイルに書かない。

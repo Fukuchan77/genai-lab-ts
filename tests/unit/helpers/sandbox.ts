@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, onTestFinished } from "vitest";
 
 /**
@@ -174,6 +175,10 @@ function buildPath(pathDirs: readonly string[] | undefined): string {
  * - `config` and `reporter`: replace the value, or append the flag when it is absent (the real `e2e`
  *   argv has neither; the reporter normally comes from the config file).
  * - `grep`: replace the value only; it is never added.
+ * - `globalTimeout`: replace the value of `--global-timeout` only; it is never added (as `grep`). A nested run of the
+ *   real `e2e` argv gets a short limit this way (spec 007, 7.2).
+ * - `coverageDir`: `--coverage.reportsDirectory`, replaced or appended. A nested Vitest needs its own report
+ *   directory (spec 007, research ADR-3).
  * An existing flag is never duplicated (Playwright takes the last value, which would hide which one
  * wins), so afterwards each edited flag appears exactly once.
  */
@@ -183,6 +188,8 @@ export function editArgv(
     readonly config?: string;
     readonly grep?: string;
     readonly reporter?: string;
+    readonly globalTimeout?: string;
+    readonly coverageDir?: string;
   },
 ): string[] {
   let out = [...argv];
@@ -190,6 +197,10 @@ export function editArgv(
   if (edits.grep !== undefined) out = setFlag(out, "--grep", edits.grep, { append: false });
   if (edits.reporter !== undefined)
     out = setFlag(out, "--reporter", edits.reporter, { append: true });
+  if (edits.globalTimeout !== undefined)
+    out = setFlag(out, "--global-timeout", edits.globalTimeout, { append: false });
+  if (edits.coverageDir !== undefined)
+    out = setFlag(out, "--coverage.reportsDirectory", edits.coverageDir, { append: true });
   return out;
 }
 
@@ -267,6 +278,88 @@ export function runCommand(
   };
 }
 
+/** What `readProcessState` saw: the state letters (empty when no such process), or that `ps` could not be started. */
+export type ProcessState =
+  | { readonly available: true; readonly state: string }
+  | { readonly available: false; readonly spawnError: string };
+
+/**
+ * Reads the state of a process with `ps` (for example `Z` for ended and not reaped). `ps` cannot be started under
+ * `sandbox-exec` (EPERM), so the result says so instead of returning an empty state that looks like "no such process".
+ */
+export function readProcessState(pid: number, psPath = "/bin/ps"): ProcessState {
+  const result = runCommand([psPath, "-o", "stat=", "-p", String(pid)]);
+  if (result.spawnError !== null) return { available: false, spawnError: result.spawnError };
+  return { available: true, state: result.stdout.trim() };
+}
+
+/** The mise tasks of the manual scripts. A unit test starts them through `runScriptTask` only. */
+export const SCRIPT_TASKS = ["hello", "extract", "agent", "eval"] as const;
+
+/** The exit code of a child that tried a connection under the child network guard. */
+export const CHILD_NETWORK_VIOLATION_EXIT_CODE = 97;
+
+const CHILD_NETWORK_GUARD = join(import.meta.dirname, "child-network-guard.mjs");
+
+export interface GuardedResult extends CommandResult {
+  /** The lines of standard error with which the guard reports the connections that the child tried. */
+  readonly networkViolations: readonly string[];
+}
+
+/**
+ * Runs a Node program with the child network guard (spec 007, plan C5): every connection it tries fails, to
+ * loopback too, and is reported. `NODE_OPTIONS` carries the guard and nothing else: one from the parent or
+ * from `env` never reaches the child. As in `runCommand`, `env` replaces the whole environment (default
+ * `isolatedEnv()`). `guard: false` leaves the guard out, for a control that shows that the same program does
+ * reach its target. This only collects the reports; `runScriptTask` fails the test.
+ */
+export function runGuardedNode(
+  argv: readonly string[],
+  options: {
+    readonly env?: Record<string, string>;
+    readonly timeoutMs?: number;
+    readonly guard?: boolean;
+  } = {},
+): GuardedResult {
+  const env = { ...(options.env ?? isolatedEnv()) };
+  delete env.NODE_OPTIONS;
+  // A file URL, so that a space in the path of the clone does not split the option.
+  if (options.guard !== false) {
+    env.NODE_OPTIONS = `--import=${pathToFileURL(CHILD_NETWORK_GUARD).href}`;
+  }
+  const result = runCommand(argv, { env, timeoutMs: options.timeoutMs });
+  const networkViolations = result.stderr
+    .split("\n")
+    .filter((line) => line.startsWith("CHILD_NETWORK_VIOLATION "));
+  return { ...result, networkViolations };
+}
+
+/**
+ * Starts a manual script the way a learner does (the command of `mise run <name>`) with the child network
+ * guard, and fails the test when the script tried to connect anywhere (spec 007, 5.1, 5.2). How the script
+ * ended is for the caller to check.
+ */
+export function runScriptTask(
+  name: (typeof SCRIPT_TASKS)[number],
+  options: { readonly env?: Record<string, string>; readonly timeoutMs?: number } = {},
+): GuardedResult {
+  if (!SCRIPT_TASKS.some((task) => task === name)) {
+    throw new Error(
+      `runScriptTask: "${name}" is not a manual script task (${SCRIPT_TASKS.join(", ")})`,
+    );
+  }
+  // Only these two options: the guard is never left out here.
+  const result = runGuardedNode(taskArgv(name), {
+    env: options.env,
+    timeoutMs: options.timeoutMs,
+  });
+  expect(
+    result.networkViolations,
+    `mise run ${name} tried to connect: ${result.networkViolations.join(", ")}`,
+  ).toEqual([]);
+  return result;
+}
+
 /** What `startCommand` reports when the process has ended. */
 export interface FinishedCommand extends CommandResult {
   /** Milliseconds from the start of the process to its `exit` event, not to the last byte of output. */
@@ -283,13 +376,14 @@ export interface RunningCommand {
   /** Ends the standard input of a process that was started with `stdin: "pipe"`. */
   endInput(): void;
   /**
-   * Ends the process and every process it started: SIGTERM to the whole process group, SIGKILL for what is
-   * left after a grace period. Safe to call again and after the process has ended.
+   * Ends the process and every process it started, by signals to the whole process group only: SIGTERM, then,
+   * once the process has ended or a grace period has passed, one SIGKILL for what is left. Does not fail for a
+   * group that has ended already. The first call does the work; every later call returns the same promise.
    */
   stop(): Promise<FinishedCommand>;
 }
 
-/** How long `stop` waits after SIGTERM, and how long it waits for the group to be empty after the leader ends. */
+/** How long `stop` waits for the process to end after SIGTERM, and how long it watches the group after SIGKILL. */
 const STOP_GRACE_MS = 3000;
 /** How long `finished` waits for the output pipes to close after the process itself has ended. */
 const OUTPUT_DRAIN_MS = 500;
@@ -363,32 +457,47 @@ export function startCommand(
     });
     child.once("close", settle);
   });
+  // The end of the process itself, while `finished` also waits for the output.
+  const leaderEnded = new Promise<void>((resolve) => {
+    child.once("exit", () => resolve());
+    child.once("error", () => resolve());
+  });
 
   const pid = child.pid;
-  /** Sends `name` to the process group, or says that the group is empty (ESRCH). */
+  /**
+   * Sends `name` to the process group; signal 0 sends nothing and only asks. False when the group is empty
+   * (ESRCH). macOS answers EPERM for a group that holds only processes that have ended and are not reaped yet:
+   * there is nothing left to signal, but the group is not empty yet.
+   */
   const signalGroup = (name: NodeJS.Signals | 0): boolean => {
     if (pid === undefined) return false;
     try {
       process.kill(-pid, name);
       return true;
-    } catch {
-      return false;
+    } catch (error) {
+      const code = errorCode(error);
+      if (code === "ESRCH") return false;
+      if (code === "EPERM") return true;
+      throw error;
     }
   };
 
-  const stop = async (): Promise<FinishedCommand> => {
+  // Never asks whether a process is alive in order to signal it afterwards (spec 007, 5.5, research ADR-9). A
+  // group ID is not used again while one process of the group remains, so SIGKILL reaches only what is left.
+  const terminate = async (): Promise<FinishedCommand> => {
     signalGroup("SIGTERM");
-    const ended = await Promise.race([
-      finished.then(() => true),
-      delay(STOP_GRACE_MS).then(() => false),
-    ]);
-    if (!ended) signalGroup("SIGKILL");
+    await Promise.race([leaderEnded, delay(STOP_GRACE_MS)]);
+    signalGroup("SIGKILL");
     const result = await finished;
-    // The leader has ended; what is left in its group gets a moment to end by itself, then is killed.
+    // Only watches: gives the processes that were killed a moment to be reaped.
     const deadline = performance.now() + STOP_GRACE_MS;
     while (signalGroup(0) && performance.now() < deadline) await delay(50);
-    signalGroup("SIGKILL");
     return result;
+  };
+  let stopped: Promise<FinishedCommand> | undefined;
+  const stop = (): Promise<FinishedCommand> => {
+    stopped ??= terminate();
+    return stopped;
   };
 
   const running: RunningCommand = {

@@ -8,8 +8,11 @@ import {
   expectGateFailure,
   expectGateSuccess,
   isolatedEnv,
+  readProcessState,
   resolveTool,
   runCommand,
+  runScriptTask,
+  SCRIPT_TASKS,
   taskArgv,
 } from "./helpers/sandbox";
 
@@ -184,6 +187,46 @@ describe("sandbox helpers", { timeout: 120_000 }, () => {
     expect(flagValues(regrepped, "--config")).toHaveLength(1);
   });
 
+  it("appends --coverage.reportsDirectory when the argv has none", () => {
+    const argv = ["pnpm", "exec", "vitest", "run", "--coverage"];
+    const edited = editArgv(argv, { coverageDir: "/tmp/report" });
+    expect(flagValues(edited, "--coverage.reportsDirectory")).toEqual(["/tmp/report"]);
+    expect(edited.slice(0, argv.length)).toEqual(argv);
+  });
+
+  it("replaces every --coverage.reportsDirectory with one, in both forms", () => {
+    const once = ["vitest", "run", "--coverage.reportsDirectory", "old", "--coverage"];
+    const twice = [...once, "--coverage.reportsDirectory=older"];
+    for (const argv of [once, twice]) {
+      const edited = editArgv(argv, { coverageDir: "new" });
+      expect(flagValues(edited, "--coverage.reportsDirectory")).toEqual(["new"]);
+      expect(edited.filter((token) => token === "--coverage")).toHaveLength(1);
+      expect(edited).not.toContain("old");
+    }
+  });
+
+  it("replaces --global-timeout in both forms with one, and does not add it when absent", () => {
+    const equals = ["playwright", "test", "--global-timeout=60000", "--grep", "@smoke"];
+    const spaced = ["playwright", "test", "--global-timeout", "60000", "--grep", "@smoke"];
+    for (const argv of [equals, spaced]) {
+      const edited = editArgv(argv, { globalTimeout: "1" });
+      expect(flagValues(edited, "--global-timeout")).toEqual(["1"]);
+      expect(flagValues(edited, "--grep")).toEqual(["@smoke"]);
+      expect(edited).not.toContain("60000");
+    }
+    const absent = ["playwright", "test", "--grep", "@smoke"];
+    expect(editArgv(absent, { globalTimeout: "1" })).toEqual(absent);
+  });
+
+  it("starts only the manual script tasks through runScriptTask", () => {
+    expect([...SCRIPT_TASKS]).toEqual(["hello", "extract", "agent", "eval"]);
+    // The short limit keeps a missing check from running the whole test suite in a child.
+    // @ts-expect-error: "test" is not a manual script task, and the check at run time refuses it too.
+    expect(() => runScriptTask("test", { timeoutMs: 1 })).toThrow(
+      '"test" is not a manual script task',
+    );
+  });
+
   it("creates a temporary git repository in a directory outside the working tree", () => {
     const dir = createTempGitRepo();
     expect(statSync(dir).isDirectory()).toBe(true);
@@ -204,3 +247,39 @@ function flagValues(argv: readonly string[], flag: string): string[] {
   });
   return values;
 }
+
+// `readProcessState` is the one way a test reads the state of a process with `ps`. Under `sandbox-exec` a spawn of
+// `/bin/ps` fails with EPERM, and an empty answer must not be mistaken for a state (research R-4 (a)).
+describe("readProcessState", { timeout: 1000 }, () => {
+  it("reports the state letters of a process that exists", (context) => {
+    const observed = readProcessState(process.pid);
+    if (!observed.available) context.skip(`ps cannot be started (${observed.spawnError})`);
+
+    expect(observed).toMatchObject({ available: true });
+    expect(observed.available && observed.state).toMatch(/^[A-Za-z]/);
+  });
+
+  it("reports that ps is unavailable, with the spawn error, when ps cannot be started", () => {
+    expect(readProcessState(process.pid, "/nonexistent/ps")).toEqual({
+      available: false,
+      spawnError: "ENOENT",
+    });
+  });
+
+  it("does not report an unavailable ps as an empty state", () => {
+    expect(readProcessState(process.pid, "/nonexistent/ps")).not.toHaveProperty("state");
+  });
+
+  it("reports an empty state, still available, for a pid that no longer exists", (context) => {
+    const probe = readProcessState(process.pid);
+    if (!probe.available) context.skip(`ps cannot be started (${probe.spawnError})`);
+    const gone = runCommand([
+      resolveTool("node"),
+      "-e",
+      "process.stdout.write(String(process.pid))",
+    ]);
+    const pid = Number(gone.stdout);
+
+    expect(readProcessState(pid)).toEqual({ available: true, state: "" });
+  });
+});

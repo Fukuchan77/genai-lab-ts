@@ -13,7 +13,14 @@ import {
   selectModelFromEnv,
 } from "@/lib/ai/model";
 import { checkModelEnvAtStartup, type StartupDeps } from "@/lib/ai/model-startup";
-import { isolatedEnv, resolveTool, runCommand, startCommand } from "./helpers/sandbox";
+import {
+  isolatedEnv,
+  type RunningCommand,
+  readProcessState,
+  resolveTool,
+  runCommand,
+  startCommand,
+} from "./helpers/sandbox";
 
 // Keeps the real implementation and records the calls, so that the default `select` of the startup check can
 // be seen without reading the process environment (6.3): a test replaces one call with `mockImplementationOnce`.
@@ -433,8 +440,8 @@ describe("startCommand starts a process and always stops it (ADR-9)", { timeout:
       ).catch(() => false);
       expect(gone, "the grandchild must be gone after stop").toBe(true);
     } finally {
-      // A failed test must not leave the grandchild behind either.
-      if (isAlive(grandchild)) process.kill(grandchild, "SIGKILL");
+      // A test that fails before its own call must not leave the grandchild behind either.
+      await running.stop();
     }
   });
 
@@ -447,6 +454,162 @@ describe("startCommand starts a process and always stops it (ADR-9)", { timeout:
 
     expect(first.status).toBe(0);
     expect(second.status).toBe(0);
+  });
+});
+
+/** The pid that a child printed on a line of its own as `<label> <pid>`. */
+async function printedPid(running: RunningCommand, label: string): Promise<number> {
+  const line = new RegExp(`^${label} (\\d+)\\n`, "m");
+  return Number(
+    await waitFor(`the pid of the ${label}`, () => line.exec(running.output().stdout)?.[1]),
+  );
+}
+
+/** Whether the process group still holds a process, one that has ended and is not reaped yet included. */
+function groupExists(pgid: number): boolean {
+  try {
+    process.kill(-pgid, 0);
+    return true;
+  } catch (error) {
+    // macOS answers EPERM, not ESRCH, while only unreaped processes are left.
+    return !(error instanceof Error && "code" in error && error.code === "ESRCH");
+  }
+}
+
+// Spec 007, 5.4 and 5.5 (plan C6, research ADR-9). Every child that waits ends by itself after 30 s, so that a
+// broken `stop` leaves nothing behind for ever.
+describe("stop is one procedure on the process group, run once (007 5.4, 5.5)", {
+  timeout: 120_000,
+}, () => {
+  it("gives the first promise to every later call, before and after the cleanup", async () => {
+    const running = startCommand([
+      resolveTool("node"),
+      "--eval",
+      'console.log("leader", process.pid); setTimeout(() => {}, 30_000);',
+    ]);
+    await printedPid(running, "leader");
+
+    const first = running.stop();
+    const second = running.stop();
+
+    expect(second, "a second call before the first has ended").toBe(first);
+    const result = await first;
+    expect(result.signal, "the signal that ended the leader").toBe("SIGTERM");
+
+    const third = running.stop();
+
+    expect(third, "a call after the cleanup").toBe(first);
+    await expect(third).resolves.toBe(result);
+  });
+
+  it("does not fail for a process that ended first", async () => {
+    const running = startCommand([resolveTool("node"), "--eval", "process.exitCode = 0;"]);
+    await running.finished;
+
+    await expect(running.stop()).resolves.toMatchObject({ status: 0, spawnError: null });
+  });
+
+  it("does not fail for a process that has ended and is not reaped yet", async (context) => {
+    const running = startCommand([
+      resolveTool("node"),
+      "--eval",
+      'console.log("leader", process.pid); setTimeout(() => {}, 30_000);',
+    ]);
+    const leader = await printedPid(running, "leader");
+    // Ends the process, then watches it without giving up the event loop, so that Node cannot reap it before
+    // `stop` has sent its first signal. macOS answers a signal to such a group with EPERM, not with ESRCH.
+    process.kill(-leader, "SIGKILL");
+    const first = readProcessState(leader);
+    if (!first.available) {
+      await running.stop();
+      // The state cannot be observed (ps cannot start under sandbox-exec), so the premise of this test does not hold.
+      context.skip(
+        `ps cannot be started (${first.spawnError}): the zombie state cannot be observed here`,
+      );
+      return;
+    }
+    const deadline = performance.now() + 5000;
+    let seen = first.state;
+    while (!seen.startsWith("Z") && performance.now() < deadline) {
+      const next = readProcessState(leader);
+      seen = next.available ? next.state : "";
+    }
+
+    const stopping = running.stop();
+
+    expect(seen, "the process had ended and was not reaped when stop was called").toMatch(/^Z/);
+    await expect(stopping).resolves.toMatchObject({ signal: "SIGKILL" });
+  });
+
+  it("kills a started process that ignores SIGTERM, and leaves the group empty", async () => {
+    // The grandchild says its pid only after its handler is in place, so that SIGTERM cannot arrive first.
+    const grandchildSource = [
+      'process.on("SIGTERM", () => {});',
+      'console.log("grandchild", process.pid);',
+      "setTimeout(() => {}, 30_000);",
+    ].join("\n");
+    const running = startCommand([
+      resolveTool("node"),
+      "--input-type=module",
+      "--eval",
+      [
+        'import { spawn } from "node:child_process";',
+        'console.log("leader", process.pid);',
+        `spawn(process.execPath, ["--eval", ${JSON.stringify(grandchildSource)}], { stdio: ["ignore", "inherit", "ignore"] });`,
+        "setTimeout(() => {}, 30_000);",
+      ].join("\n"),
+    ]);
+    const leader = await printedPid(running, "leader");
+    const grandchild = await printedPid(running, "grandchild");
+    expect(isAlive(grandchild), "the grandchild runs before stop").toBe(true);
+
+    const result = await running.stop();
+
+    // The leader ended by SIGTERM, so what was left to kill is the grandchild.
+    expect(result.signal, "the signal that ended the leader").toBe("SIGTERM");
+    await waitFor(
+      "the process group to be empty after stop",
+      () => (groupExists(leader) ? undefined : true),
+      2000,
+    );
+  });
+
+  // Real processes cannot make the reaping lag on demand, so the signals are recorded and the first two looks
+  // are answered as if the group still held a process.
+  it("signals only the group, SIGKILL once, then only watches until the group is empty", async () => {
+    const running = startCommand([resolveTool("node"), "--eval", "process.exitCode = 0;"]);
+    await running.finished;
+    const kill = process.kill.bind(process);
+    const targets: number[] = [];
+    const signals: (string | number | undefined)[] = [];
+    vi.spyOn(process, "kill").mockImplementation((target, signal) => {
+      targets.push(target);
+      signals.push(signal);
+      if (signal === 0 && signals.filter((sent) => sent === 0).length <= 2) return true;
+      return kill(target, signal);
+    });
+
+    await running.stop();
+    await running.stop();
+
+    expect(signals, "signals sent by two calls").toEqual(["SIGTERM", "SIGKILL", 0, 0, 0]);
+    expect(
+      targets.every((target) => target < 0),
+      `every signal goes to a group: ${targets.join(", ")}`,
+    ).toBe(true);
+  });
+
+  it("kills a leader that ignores SIGTERM, once the grace period has passed", async () => {
+    const running = startCommand([
+      resolveTool("node"),
+      "--eval",
+      'process.on("SIGTERM", () => {}); console.log("leader", process.pid); setTimeout(() => {}, 30_000);',
+    ]);
+    await printedPid(running, "leader");
+
+    const result = await running.stop();
+
+    expect(result.signal, "the signal that ended the leader").toBe("SIGKILL");
   });
 });
 
