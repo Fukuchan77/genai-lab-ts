@@ -217,3 +217,34 @@ Base 28fa3c1. `/sdd-impl`, one task in the main session.
   boundary: the four product files of task 5.2 only (`verify-offline-contract.test.ts` needed no change)
 - Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave7-codex.md`. One MEDIUM (task 5.2 records
   missing) was raised because the review ran before the records; the records above and in tasks.md resolve it
+
+## Wave 8 (task 5.3)
+
+Base 578ba83. `/sdd-impl`, one task in the main session.
+
+- Test: `tests/unit/gate-values.test.ts` (4 tests, `{ timeout: 1000 }`, argv read once in `beforeAll`). It passed on the first run
+  (tasks 5.1 and 5.2 already hold the values), so each claim was proved by a mutation (the convention for a test that starts green)
+- GREEN: `mise run gate` exit 0, 43 files / 1640 tests, E2E @smoke 2 passed, Branches 94.11% (256/272)
+- PROVE, each restored afterwards (`git status` showed only the new test file):
+
+| Mutation | Observed failure |
+|----------|------------------|
+| a second `--coverage` on the `test` task | `expected [ '--coverage', '--coverage' ] to have a length of 1 but got 2` |
+| `--coverage.thresholds.branches=80` on the `test` task | `expected [ '--coverage.thresholds.branches=80' ] to deeply equal []` |
+| `lines: 80` in `thresholds` | `expected [ 'branches', 'lines' ] to deeply equal [ 'branches' ]` |
+| `enabled: true` in `coverage` | `expected [ 'provider', 'enabled', ... ] to not include 'enabled'` |
+| a second `--global-timeout` on `e2e` | `expected [ '60000', '30000' ] to have a length of 1 but got 2` |
+| `--global-timeout=60s` | `expected '60s' to match /^[1-9]\d*$/` |
+| `globalTimeout: 60_000,` in `playwright.config.ts` | `expected '...' not to contain 'globalTimeout'` |
+| `--global-timeout=60000` on `e2e:all` | `expected [ '60000' ] to deeply equal []` |
+
+- Time: the slowest test of the new `describe` is under 4 ms; `beforeAll` (three `mise tasks ls` reads, default hook limit) takes about 0.4 s
+- Risk triggers: none expected (one new file inside the boundary); to be confirmed by `risk-triggers.sh` at ship
+
+### Ship (wave 8)
+
+- Commit: 6e5e2b3 `test(gate): check that the coverage threshold and the e2e time limit each have one place`
+- Validation: GO. `mise run gate` exit 0, 43 files / 1640 tests, E2E @smoke 2 passed, Branches 94.11% (256/272); model ID grep
+  over the spec and steering: see the commit; boundary: `tests/unit/gate-values.test.ts` only
+- Cross-family review: `.sdd/reviews/007-testing-and-simple-evals-ship-wave8-codex.md`. One MEDIUM (explicit 120 s hook limit)
+  stands and was fixed by dropping it; no re-review of a one-token fix

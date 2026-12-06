@@ -632,7 +632,7 @@ _Traces:_ REQ-006, REQ-007, REQ-008, DES-3.7, DES-3.8, DES-3.9
   入れ子が通る）; 実行の全体に掛かる → `--global-timeout=60000` を 1 件ごとの `--timeout=60000` に替えると (h) が赤; 両方の形 → 空白の形を扱わないと `sandbox.test.ts` が赤; 足さない → 無いときに足すと
   `sandbox.test.ts` が赤; `e2e:all` に掛からない → deferred to 5.3
 
-- [ ] 5.3 しきい値と時間上限の置き場がそれぞれ 1 か所であることを、数値を写さずに確かめる
+- [x] 5.3 しきい値と時間上限の置き場がそれぞれ 1 か所であることを、数値を写さずに確かめる
   - 決定（plan C9 の `gate-values.test.ts`）: `tests/unit/gate-values.test.ts`（モックだけ、`{ timeout: 1000 }`。argv は `beforeAll` で読む）が、
     数値を写さずに置き場の数だけを確かめる: 「`taskArgv("test")` は `--coverage` を 1 つ持ち `--coverage.` で始まる引数（しきい値の上書き）を
     持たない、`vitest.config.ts` の設定オブジェクト（import して読む）の `test.coverage.thresholds` は `branches` の 1 キーだけで正の数、
@@ -666,6 +666,12 @@ _Traces:_ REQ-006, REQ-007, REQ-008, DES-3.7, DES-3.8, DES-3.9
   94.11%（256/272）。`mise run e2e` の時間は 3.8 秒（Playwright 表示 3.3〜3.5 秒、上限 60 秒の約 1/16）。`_Prove:_` の 4 件の変異はすべて赤、
   生き残りなし（pdca/do.md の表）。`e2e:all` に掛からないことは 5.3 の `gate-values.test.ts` が持つ（deferred to 5.3）。新しいテストの最も遅い
   1 件は (h) の 449 ms（上限 120 秒の `describe`）、`sandbox.test.ts` の 1 件は 1 ms 未満。
+
+- タスク 5.3: テストは `gate-values.test.ts` の 4 件（上限 1 秒の `describe`、argv は `beforeAll`）。タスク 5.1・5.2 の後の木で最初から緑
+  だったので、`_Prove:_` の 8 件の変異で赤を確かめた（`--coverage` の重複、`--coverage.thresholds.branches=80`、`lines` のしきい値、
+  `enabled: true`、`--global-timeout` の重複、`60s`、`playwright.config.ts` の `globalTimeout`、`e2e:all` の上限）。8 件ともその 1 件のテストだけが
+  赤になり、戻したあと `git status` は新しいテストファイルだけ。生き残りなし。GREEN は `mise run gate` で 43 ファイル / 1640 テスト、E2E @smoke
+  2 件、分岐カバレッジ 94.11%（256/272）。新しい `describe` の最も遅い 1 件は 4 ms 未満（`beforeAll` の `mise tasks ls` が約 0.4 秒）。
 
 ---
 
