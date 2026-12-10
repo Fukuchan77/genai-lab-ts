@@ -5,8 +5,8 @@ import { parseChatRequest } from "@/lib/ai/chat-request";
 import { CHAT_MAX_ID_CHARS } from "@/lib/ai/limits";
 
 /**
- * Security review 2026-12-10: the `id` / `messageId` length cap (hardening H2) and the loopback bind of every
- * server entry (finding MEDIUM, ADR 8-8 and 8-10). Static and offline: nothing starts a server.
+ * The `id` / `messageId` length cap (ADR 8-11) and the loopback bind of every server entry (ADR 8-8, 8-10).
+ * Static and offline: nothing starts a server.
  */
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");

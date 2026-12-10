@@ -12,8 +12,10 @@ import {
   AGENT_LIMIT_CEILINGS,
   AGENT_MAX_REQUEST_CHARS,
   CHAT_MAX_BODY_BYTES,
+  CHAT_MAX_ID_CHARS,
   CHAT_MAX_MESSAGE_CHARS,
   CHAT_MAX_MESSAGES,
+  CHAT_MAX_OUTPUT_TOKENS,
   CHAT_MAX_TOTAL_CHARS,
   CHAT_RATE_LIMIT,
   CHAT_RATE_LIMIT_KEY,
@@ -71,11 +73,13 @@ function streamRequest(
 }
 
 describe("limits constants", { timeout: 1000 }, () => {
-  it("exports all 10 limit constants and the bucket key with expected values", () => {
+  it("exports all 12 limit constants and the bucket key with expected values", () => {
     expect(CHAT_MAX_BODY_BYTES).toBe(65_536);
     expect(CHAT_MAX_MESSAGES).toBe(40);
     expect(CHAT_MAX_MESSAGE_CHARS).toBe(4_000);
     expect(CHAT_MAX_TOTAL_CHARS).toBe(20_000);
+    expect(CHAT_MAX_ID_CHARS).toBe(128);
+    expect(CHAT_MAX_OUTPUT_TOKENS).toBe(2_048);
     expect(CHAT_RATE_LIMIT).toEqual({ maxRequests: 20, windowMs: 60_000 });
     expect(CHAT_RATE_LIMIT_KEY).toBe("chat");
     expect(EXTRACT_MAX_TEXT_CHARS).toBe(2_000);
