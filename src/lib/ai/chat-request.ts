@@ -3,7 +3,12 @@
 // tsconfig.json (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
 import "server-only";
 import { z } from "zod";
-import { CHAT_MAX_MESSAGE_CHARS, CHAT_MAX_MESSAGES, CHAT_MAX_TOTAL_CHARS } from "./limits.ts";
+import {
+  CHAT_MAX_ID_CHARS,
+  CHAT_MAX_MESSAGE_CHARS,
+  CHAT_MAX_MESSAGES,
+  CHAT_MAX_TOTAL_CHARS,
+} from "./limits.ts";
 
 // ---------------------------------------------------------------------------------------------------
 // The schema: what `useChat` sends and nothing else (ADR 3-3)
@@ -34,14 +39,14 @@ const assistantTextPartSchema = z.strictObject({
 const noMetadata = z.never().optional();
 
 const userMessageSchema = z.strictObject({
-  id: z.string(),
+  id: z.string().max(CHAT_MAX_ID_CHARS),
   role: z.literal("user"),
   parts: z.array(userTextPartSchema),
   metadata: noMetadata,
 });
 
 const assistantMessageSchema = z.strictObject({
-  id: z.string(),
+  id: z.string().max(CHAT_MAX_ID_CHARS),
   role: z.literal("assistant"),
   parts: z.array(assistantTextPartSchema),
   metadata: noMetadata,
@@ -51,11 +56,11 @@ const chatMessageSchema = z.discriminatedUnion("role", [userMessageSchema, assis
 
 const chatRequestSchema = z.strictObject({
   /** The chat's identifier. It is accepted and not used. */
-  id: z.string(),
+  id: z.string().max(CHAT_MAX_ID_CHARS),
   messages: z.array(chatMessageSchema),
   trigger: z.enum(["submit-message", "regenerate-message"]),
   /** Present only when the client names the message to regenerate. */
-  messageId: z.string().optional(),
+  messageId: z.string().max(CHAT_MAX_ID_CHARS).optional(),
 });
 
 /**

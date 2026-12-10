@@ -183,10 +183,11 @@ describe(
     }
 
     it("accepts a valid request whose UTF-8 byte length is exactly CHAT_MAX_BODY_BYTES (including multi-byte chars)", async () => {
-      // 19 messages * 1,000 "あ" (3 UTF-8 bytes, 1 UTF-16 unit each) = 19,000 chars = 57,000 UTF-8 bytes.
-      // Long message IDs add deterministic ASCII JSON bytes without increasing text char counts,
-      // leaving a small remainder (< 1,000 bytes) filled with "あ" + "x" so total chars stay <= 20,000.
-      const idPad = "0".repeat(300);
+      // 19 messages * 990 "あ" (3 UTF-8 bytes, 1 UTF-16 unit each) = 18,810 chars. Message IDs padded to
+      // just under CHAT_MAX_ID_CHARS add deterministic ASCII JSON bytes without increasing text char counts.
+      // The remainder goes into the last message as "あ" (3 bytes), U+0001 (6 bytes as the JSON escape
+      // \u0001) and at most two "x", so the total stays <= CHAT_MAX_TOTAL_CHARS.
+      const idPad = "0".repeat(100);
       const baseMessages: Array<{
         id: string;
         role: "user" | "assistant";
@@ -196,7 +197,7 @@ describe(
         baseMessages.push({
           id: `m${i}-${idPad}`,
           role: i % 2 === 0 ? "user" : "assistant",
-          parts: [{ type: "text", text: "あ".repeat(1_000) }],
+          parts: [{ type: "text", text: "あ".repeat(990) }],
         });
       }
       baseMessages.push({
@@ -207,12 +208,12 @@ describe(
       const skeleton = bodyOf(baseMessages);
       const skeletonBytes = new TextEncoder().encode(skeleton).byteLength;
       const remaining = CHAT_MAX_BODY_BYTES - skeletonBytes;
-      expect(remaining).toBeGreaterThan(3);
-      expect(remaining).toBeLessThan(3_000);
-
-      const jaCount = Math.floor(remaining / 3);
       const asciiCount = remaining % 3;
-      const filler = "あ".repeat(jaCount) + "x".repeat(asciiCount);
+      const escapedCount = (remaining - asciiCount - 3_000) / 3;
+      expect(escapedCount).toBeGreaterThanOrEqual(0);
+      expect(escapedCount).toBeLessThanOrEqual(1_000);
+      const filler =
+        "あ".repeat(1_000 - escapedCount) + "\u0001".repeat(escapedCount) + "x".repeat(asciiCount);
       const lastMessage = baseMessages[baseMessages.length - 1];
       if (lastMessage?.parts[0] !== undefined) {
         lastMessage.parts[0].text = filler;

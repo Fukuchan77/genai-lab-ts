@@ -3,6 +3,7 @@ import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHAT_STREAM_ERROR_TEXT, CHAT_SYSTEM, streamChat } from "@/lib/ai/chat";
 import type { ChatMessage } from "@/lib/ai/chat-request";
+import { CHAT_MAX_OUTPUT_TOKENS } from "@/lib/ai/limits";
 
 /**
  * Acceptance tests of `streamChat`. Only `MockLanguageModelV4`
@@ -343,14 +344,14 @@ describe("what the model receives (1.2, 1.3, 1.6)", PER_TEST_TIMEOUT, () => {
     expect(call?.tools).toBeUndefined();
   });
 
-  it("sets no temperature and no output limit, so the SDK's defaults stay (1.6)", async () => {
+  it("sets no temperature and caps the output at CHAT_MAX_OUTPUT_TOKENS (1.6, ADR 8-11)", async () => {
     const model = modelAnswering(answer("ok"));
 
     await readAll(await streamChat(model, { messages: [user("u1", "Hello")] }));
 
     const call = model.doStreamCalls[0];
     expect(call?.temperature).toBeUndefined();
-    expect(call?.maxOutputTokens).toBeUndefined();
+    expect(call?.maxOutputTokens).toBe(CHAT_MAX_OUTPUT_TOKENS);
   });
 });
 

@@ -19,8 +19,10 @@ import {
   AGENT_LIMIT_CEILINGS,
   AGENT_MAX_REQUEST_CHARS,
   CHAT_MAX_BODY_BYTES,
+  CHAT_MAX_ID_CHARS,
   CHAT_MAX_MESSAGE_CHARS,
   CHAT_MAX_MESSAGES,
+  CHAT_MAX_OUTPUT_TOKENS,
   CHAT_MAX_TOTAL_CHARS,
   CHAT_RATE_LIMIT,
   CHAT_RATE_LIMIT_KEY,
@@ -44,6 +46,8 @@ const LIMIT_CONSTANT_NAMES = [
   "CHAT_MAX_MESSAGES",
   "CHAT_MAX_MESSAGE_CHARS",
   "CHAT_MAX_TOTAL_CHARS",
+  "CHAT_MAX_ID_CHARS",
+  "CHAT_MAX_OUTPUT_TOKENS",
   "CHAT_RATE_LIMIT",
   "CHAT_RATE_LIMIT_KEY",
   "EXTRACT_MAX_TEXT_CHARS",
@@ -195,7 +199,7 @@ function modelIdLiterals(source: string): string[] {
 
 /**
  * Finds variable declarations with initializers (e.g. `const MAX_APPROVAL_ROUNDS = 5;`)
- * for any of the 11 limit constant names. Plain imports and re-exports are allowed.
+ * for any of the 13 limit constant names. Plain imports and re-exports are allowed.
  */
 function duplicateLimitDeclarations(source: string, extension: "ts" | "tsx" = "ts"): string[] {
   return withSourceFile(
@@ -229,6 +233,8 @@ describe("limits.ts invariants and positive finite integers (1.1, 1.2, 1.3)", {
       CHAT_MAX_MESSAGES,
       CHAT_MAX_MESSAGE_CHARS,
       CHAT_MAX_TOTAL_CHARS,
+      CHAT_MAX_ID_CHARS,
+      CHAT_MAX_OUTPUT_TOKENS,
       "CHAT_RATE_LIMIT.maxRequests": CHAT_RATE_LIMIT.maxRequests,
       "CHAT_RATE_LIMIT.windowMs": CHAT_RATE_LIMIT.windowMs,
       EXTRACT_MAX_TEXT_CHARS,
@@ -318,17 +324,17 @@ describe("limits.ts isolation and single point of definition (1.4, 1.5, 5.5, 8.7
     expect(modelIdLiterals(`const m = "${sampleModelId}";`)).toEqual([sampleModelId]);
   });
 
-  it("declares all 11 limit constants in limits.ts and nowhere else under src/ or scripts/", () => {
+  it("declares all 13 limit constants in limits.ts and nowhere else under src/ or scripts/", () => {
     const files = listSourceFiles(["src", "scripts"]);
     expect(files).toContain(LIMITS_PATH);
     expect(files).toContain("src/lib/ai/agent.ts");
     expect(files).toContain("scripts/agent-session.ts");
 
-    // Positive check: limits.ts itself declares all 11 constants
+    // Positive check: limits.ts itself declares all 13 constants
     const inLimits = duplicateLimitDeclarations(readSource(LIMITS_PATH));
     expect([...inLimits].sort()).toEqual([...LIMIT_CONSTANT_NAMES].sort());
 
-    // Negative check: no other file under src/ or scripts/ declares any of the 11 with an initializer
+    // Negative check: no other file under src/ or scripts/ declares any of the 13 with an initializer
     const duplicates: string[] = [];
     for (const file of files) {
       if (file === LIMITS_PATH) continue;

@@ -21,6 +21,16 @@ export const CHAT_MAX_MESSAGE_CHARS = 4_000;
 /** Maximum combined UTF-16 code-unit length across all messages in one `/api/chat` request. */
 export const CHAT_MAX_TOTAL_CHARS = 20_000;
 
+/** Maximum UTF-16 code-unit length of a chat `id` or `messageId` (`useChat` generates 16 characters). */
+export const CHAT_MAX_ID_CHARS = 128;
+
+/**
+ * Maximum number of tokens the model may generate for one `/api/chat` answer. Without it the provider
+ * SDK sends the per-model ceiling (up to 128,000 for some Anthropic models), so one allowed request could
+ * cost far more than its 20,000-character input suggests (ADR 8-11).
+ */
+export const CHAT_MAX_OUTPUT_TOKENS = 2_048;
+
 /** Fixed-window rate limit applied to `/api/chat`. */
 export const CHAT_RATE_LIMIT: Readonly<{
   readonly maxRequests: number;

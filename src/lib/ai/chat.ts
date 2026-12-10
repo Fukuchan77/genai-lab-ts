@@ -16,6 +16,7 @@ import type { ChatMessage } from "./chat-request.ts";
 import { parseChatRequest } from "./chat-request.ts";
 import {
   CHAT_MAX_BODY_BYTES,
+  CHAT_MAX_OUTPUT_TOKENS,
   CHAT_RATE_LIMIT,
   CHAT_RATE_LIMIT_KEY,
   createRateLimiter,
@@ -63,8 +64,9 @@ function failureKind(error: unknown): string {
  * Calls `model` once with the fixed system message and the history, and returns the answer as a UI message
  * stream response.
  *
- * Only these settings reach the SDK, one by one. No tools, temperature, output limit, or retry count is
- * set: the SDK's own defaults apply. `start-step` is dropped from the stream so that the client does
+ * Only these settings reach the SDK, one by one: the system text, the history, the abort signal, and the
+ * output limit `CHAT_MAX_OUTPUT_TOKENS` (ADR 8-11). No tools, temperature, or retry count is set: the SDK's
+ * own defaults apply. `start-step` is dropped from the stream so that the client does
  * not add a content-free `step-start` part to the assistant message, which the request check would then
  * refuse on the next turn (ADR 3-3). `finish-step` stays: the client ignores it.
  */
@@ -77,6 +79,7 @@ export async function streamChat(
     instructions: CHAT_SYSTEM,
     messages: await convertToModelMessages(options.messages),
     abortSignal: options.abortSignal,
+    maxOutputTokens: CHAT_MAX_OUTPUT_TOKENS,
     // Without this, the SDK prints the whole error, which can hold the prompt.
     onError: ({ error }) => {
       console.error(`chat stream failed: ${failureKind(error)}`);
