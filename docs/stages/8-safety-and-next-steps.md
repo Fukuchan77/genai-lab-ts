@@ -37,10 +37,21 @@
 
 ラボ全体の上限数値は [src/lib/ai/limits.ts](../../src/lib/ai/limits.ts) にだけ定義し、他のファイルでは重複定義しない（[tests/unit/limits-contract.test.ts](../../tests/unit/limits-contract.test.ts) が AST 走査で強制する）。すべての上限は 1 以上の有限整数で、「無制限」を表す設定や上限を無効化するオプションは持たない。
 
-一方、本ラボのレート制限器には意図した限界がある。本番運用へ進む前に、次の 2 点を理解しておく必要がある。
+一方、本ラボのレート制限器には意図した限界がある。本番運用へ進む前に、次の 3 点を理解しておく必要がある。
 
+- **バケットは 1 つ**: 1 つのクライアントが 1 分に 20 回送ると、他の呼び出しも `429` になる。サーバーが `127.0.0.1` だけで待ち受けるので、呼べるのは本人のブラウザだけで、1 人用のラボでは問題にならない（設計判断の段 8 ADR 12）。他の機器に公開するなら、認証済みユーザー ID などでバケットを分ける。
 - **インメモリ・単一プロセスの限界**: カウントは Node プロセスのメモリ上にのみ保持されるため、サーバーを再起動するとリセットされ、複数インスタンスやサーバーレス環境ではインスタンス間で共有されない。本番では Redis などの共有ストアや、エッジ／API ゲートウェイ層の分散レート制限を使う。
 - **未検証ヘッダ（`X-Forwarded-For` / `X-Real-IP`）を信用しない理由**: クライアントはこれらのヘッダを自由に偽装できる。検証されていないヘッダでバケットを分けると、リクエストごとに偽の IP を付けるだけでレート制限を完全に回避できてしまう。そのため本ラボの `/api/chat` は既定の単一バケットを使い、本番でクライアント単位に制限したい場合は信頼済みリバースプロキシが付与した接続元情報や認証済みユーザー ID をキーにする。
+
+### 認証のない `/api/chat` を守るもの: 待ち受け先、出力の上限、`id` の上限
+
+`/api/chat` にログインはない。API キーの使われ方を守るのは、次の 3 つである（セキュリティレビューを受けた追加）。
+
+- **待ち受け先**: `mise run dev`、`pnpm dev`、`pnpm start` はどれも `--hostname 127.0.0.1` を付け、同じネットワークの別の機器から届かないようにする（ADR 8-8、8-10）。Next.js の既定は `0.0.0.0` である。
+- **出力の上限**: `streamChat` は `CHAT_MAX_OUTPUT_TOKENS` を `streamText` に渡す。渡さないと、プロバイダ SDK がモデルごとの最大値を送り、1 回の呼び出しの費用が入力の上限から想像できなくなる（ADR 8-11）。
+- **`id` の長さ**: `id` と `messageId` は `CHAT_MAX_ID_CHARS` まで。
+
+別の機器に公開する、複数人で使うといった場合は、認証と、利用者ごとのバケットが要る。[next-agentic-stack](https://github.com/Fukuchan77/next-agentic-stack) へ進む。
 
 ### プロンプトインジェクションに対する構造的防御と、キーワード遮断の限界
 
@@ -149,6 +160,7 @@ pnpm exec vitest run tests/unit/limits.test.ts tests/unit/chat-limits.test.ts
 | --- | --- | --- |
 | 上限定数・レート制限器・UTF-8 本文読み取り器・段 4/5 入力上限 | [tests/unit/limits.test.ts](../../tests/unit/limits.test.ts) | `pnpm exec vitest run tests/unit/limits.test.ts` |
 | `/api/chat` の 429 / 413 / 400・拒否順・偽装ヘッダ耐性・非漏えい | [tests/unit/chat-limits.test.ts](../../tests/unit/chat-limits.test.ts) | `pnpm exec vitest run tests/unit/chat-limits.test.ts` |
+| `id` / `messageId` の長さ上限と、`start` / `dev` が `127.0.0.1` で待ち受けること | [tests/unit/chat-ids-and-bind.test.ts](../../tests/unit/chat-ids-and-bind.test.ts) | `pnpm exec vitest run tests/unit/chat-ids-and-bind.test.ts` |
 | `/api/chat` が別サイトからの要求を 403 / 415 で、レート制限とモデルより前に断る | [tests/unit/same-origin.test.ts](../../tests/unit/same-origin.test.ts) | `pnpm exec vitest run tests/unit/same-origin.test.ts` |
 | `limits.ts` の単一定義・`server-only`・環境変数とモデル ID の不使用 | [tests/unit/limits-contract.test.ts](../../tests/unit/limits-contract.test.ts) | `pnpm exec vitest run tests/unit/limits-contract.test.ts` |
 | 直接・間接プロンプトインジェクションに対する構造的防御（キーワード遮断不在） | [tests/unit/prompt-injection.test.ts](../../tests/unit/prompt-injection.test.ts) | `pnpm exec vitest run tests/unit/prompt-injection.test.ts` |

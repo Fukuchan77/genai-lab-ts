@@ -3,7 +3,12 @@
 // tsconfig.json (`erasableSyntaxOnly`, `verbatimModuleSyntax`) makes `mise run typecheck` enforce it.
 import "server-only";
 import { z } from "zod";
-import { CHAT_MAX_MESSAGE_CHARS, CHAT_MAX_MESSAGES, CHAT_MAX_TOTAL_CHARS } from "./limits.ts";
+import {
+  CHAT_MAX_ID_CHARS,
+  CHAT_MAX_MESSAGE_CHARS,
+  CHAT_MAX_MESSAGES,
+  CHAT_MAX_TOTAL_CHARS,
+} from "./limits.ts";
 
 // ---------------------------------------------------------------------------------------------------
 // The schema: what `useChat` sends and nothing else (ADR 3-3)
@@ -30,18 +35,25 @@ const assistantTextPartSchema = z.strictObject({
   state: z.enum(["streaming", "done"]).optional(),
 });
 
+/**
+ * An `id` or `messageId`: at most `CHAT_MAX_ID_CHARS` UTF-16 code units (ADR 8-11). Zod's `.max()` counts
+ * Unicode code points, so a string of emoji would pass it at twice the length; `.length` counts code units,
+ * the same unit as the other character limits in `limits.ts`.
+ */
+const idSchema = z.string().refine((value) => value.length <= CHAT_MAX_ID_CHARS);
+
 /** `metadata` may be left out and nothing else: `useChat` sets none, and JSON drops `undefined`. */
 const noMetadata = z.never().optional();
 
 const userMessageSchema = z.strictObject({
-  id: z.string(),
+  id: idSchema,
   role: z.literal("user"),
   parts: z.array(userTextPartSchema),
   metadata: noMetadata,
 });
 
 const assistantMessageSchema = z.strictObject({
-  id: z.string(),
+  id: idSchema,
   role: z.literal("assistant"),
   parts: z.array(assistantTextPartSchema),
   metadata: noMetadata,
@@ -51,11 +63,11 @@ const chatMessageSchema = z.discriminatedUnion("role", [userMessageSchema, assis
 
 const chatRequestSchema = z.strictObject({
   /** The chat's identifier. It is accepted and not used. */
-  id: z.string(),
+  id: idSchema,
   messages: z.array(chatMessageSchema),
   trigger: z.enum(["submit-message", "regenerate-message"]),
   /** Present only when the client names the message to regenerate. */
-  messageId: z.string().optional(),
+  messageId: idSchema.optional(),
 });
 
 /**

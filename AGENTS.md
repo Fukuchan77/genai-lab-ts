@@ -124,8 +124,8 @@ that cannot start (as under `sandbox-exec`) as unavailable, so the tests that ne
 failing. The stage guide is [docs/stages/7-testing-and-simple-evals.md](docs/stages/7-testing-and-simple-evals.md).
 
 Stage 8 (safety and next steps) is complete. Its PR (#26) was merged into `main` on 2026-12-06 (merge commit
-`6b42a2c`), with no new third-party dependency. It adds `src/lib/ai/limits.ts` as the single point of definition for the 10 limit constants and the default chat bucket key (`CHAT_MAX_BODY_BYTES`, `CHAT_MAX_MESSAGES`,
-`CHAT_MAX_MESSAGE_CHARS`, `CHAT_MAX_TOTAL_CHARS`, `CHAT_RATE_LIMIT`, `CHAT_RATE_LIMIT_KEY`,
+`6b42a2c`), with no new third-party dependency. It adds `src/lib/ai/limits.ts` as the single point of definition for the limit constants (10 at stage 8, 12 since ADR 8-11) and the default chat bucket key (`CHAT_MAX_BODY_BYTES`, `CHAT_MAX_MESSAGES`,
+`CHAT_MAX_MESSAGE_CHARS`, `CHAT_MAX_TOTAL_CHARS`, `CHAT_MAX_ID_CHARS`, `CHAT_MAX_OUTPUT_TOKENS`, `CHAT_RATE_LIMIT`, `CHAT_RATE_LIMIT_KEY`,
 `EXTRACT_MAX_TEXT_CHARS`, `AGENT_MAX_REQUEST_CHARS`, `DEFAULT_AGENT_LIMITS`, `AGENT_LIMIT_CEILINGS`,
 `MAX_APPROVAL_ROUNDS`), along with `LimitConfigError`, the injectable-clock in-memory fixed-window rate limiter
 `createRateLimiter`, and the bounded UTF-8 body reader `readBodyWithinLimit`. `handleChatRequest`
@@ -142,6 +142,14 @@ blocklist filter), mocked `413` / `429` E2E tests in `tests/e2e/chat.spec.ts`, t
 `from-genai-to-agentic-ai` module links for all six out-of-scope domains, the 8-stage roadmap table in `README.md`,
 and offline link verification (`tests/unit/graduation-links.test.ts`). The commands below are the tasks that
 `mise tasks ls` lists.
+
+Security review 2026-12-10 (unplanned work, after stage 8): an unauthenticated `/api/chat` was reachable from the
+network under `next start`, which binds `0.0.0.0` by default. `package.json` `start` and `dev` now pass
+`--hostname 127.0.0.1` (ADR 8-10). `streamChat` now passes `CHAT_MAX_OUTPUT_TOKENS` (2,048) to
+`streamText`, and `id` / `messageId` are capped at `CHAT_MAX_ID_CHARS` (128) (ADR 8-11); both constants are in
+`limits.ts`. The LOW (one global rate-limit bucket) is kept as a recorded choice for a one-learner,
+loopback-only lab (ADR 8-12). A browser must open `http://127.0.0.1:3000`, not `localhost`, because
+`request.url` follows the bind host and the same-origin check compares `Origin` with it.
 
 ## Sources of truth
 
@@ -241,7 +249,7 @@ imports `app`. Gate scripts live in `scripts/`. As of stage 8, `src/` holds:
   runtime only, it loads `model-startup.ts` and runs the startup check. It reads `NEXT_RUNTIME` and no other
   environment variable.
 - `src/lib/ai/model-allowlist.ts`, `model.ts` (`selectModel`, `selectModelFromEnv`, `ModelConfigError`,
-  `PROVIDER_BASE_URLS`), `model-startup.ts` (`checkModelEnvAtStartup`), `limits.ts` (all 10 limit constants +
+  `PROVIDER_BASE_URLS`), `model-startup.ts` (`checkModelEnvAtStartup`), `limits.ts` (all 12 limit constants +
   `CHAT_RATE_LIMIT_KEY`, `LimitConfigError`, `createRateLimiter`, `readBodyWithinLimit`), `basics.ts` (`callModel`,
   `toCallFailedError`), `chat.ts` (`streamChat`, `handleChatRequest`), `same-origin.ts` (`checkSameOriginJson`, the 403 / 415 check that `handleChatRequest` runs before the rate limit), `chat-request.ts` (`parseChatRequest`),
   `extract-task.ts` (`extractTask`, `TASK_SCHEMA`), `agent.ts` (`createGuardedAgent`, `STOP_REASONS`,
@@ -267,7 +275,7 @@ All five rows are in place:
 | Ollama address and model object (`OLLAMA_BASE_URL`, `OLLAMA_MODEL_ID`, `createOllamaModel`) | `src/lib/ai/ollama.ts` | `tests/unit/chat-contract.test.ts` scan: `createOpenAICompatible(` and `11434` appear in no other file under `src/`, `scripts/`, `tests/` (fixtures excepted) | in place (stage 3) |
 | Agent construction | `createGuardedAgent` in `src/lib/ai/agent.ts` | `tests/unit/agent-scans.test.ts` scan: `new ToolLoopAgent` appears in no other file under `src/`, `scripts/`, `tests/`, as a whole word and comments included (the scan test itself and fixtures excepted); `tests/unit/agent-contract.test.ts` checks that `agent.ts` holds exactly one such call, and its `@ts-expect-error` lines, which `mise run typecheck` checks, pin that the options accept only `model`, `store`, and `limits` | in place (stage 5) |
 | Provider/model selection (`AI_PROVIDER`, `AI_MODEL`, the three API key variables, `selectModel`, `PROVIDER_BASE_URLS`) | `src/lib/ai/model.ts` | `tests/unit/model-contract.test.ts` scan: `createOpenAI(`, `createAnthropic(`, `createGoogleGenerativeAI(` and the specifiers of `@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google` appear in no other file under `src/`, `scripts/`, `tests/`, and none of the five variables is read by name outside `model.ts`; no environment object is reached in `src/` or `scripts/` outside `model.ts`, except `process.env.NEXT_RUNTIME` in `src/instrumentation.ts`; fixtures under `tests/fixtures/` are not scanned. `tests/unit/model-startup.test.ts` startup check: an invalid `AI_PROVIDER` ends `next dev` with a fixed sentence before it takes a request | in place (stage 6) |
-| Input limits and rate limiting (all 10 limit constants, `CHAT_RATE_LIMIT_KEY`, `createRateLimiter`, `readBodyWithinLimit`) | `src/lib/ai/limits.ts` | `tests/unit/limits.test.ts`, `tests/unit/chat-limits.test.ts` (429 / 413 / 400 and rejection precedence), and `tests/unit/limits-contract.test.ts` (`server-only`, isolation scans, positive finite integer invariants, and AST scan forbidding duplicate declarations of all 11 constants in `src/` and `scripts/`) | in place (stage 8) |
+| Input limits and rate limiting (all 12 limit constants, `CHAT_RATE_LIMIT_KEY`, `createRateLimiter`, `readBodyWithinLimit`) | `src/lib/ai/limits.ts` | `tests/unit/limits.test.ts`, `tests/unit/chat-limits.test.ts` (429 / 413 / 400 and rejection precedence), and `tests/unit/limits-contract.test.ts` (`server-only`, isolation scans, positive finite integer invariants, and AST scan forbidding duplicate declarations of all 12 constants and the bucket key in `src/` and `scripts/`) | in place (stage 8) |
 
 Tests live in `tests/unit/` (Vitest) and `tests/e2e/` (Playwright). Never put tests next
 to the sources. E2E tests import `test` and `expect` from `tests/e2e/fixtures.ts`, whose
