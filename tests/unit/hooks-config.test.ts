@@ -560,30 +560,22 @@ describe("CI workflow", { timeout: 120_000 }, () => {
     const text = ciText();
     expect(text).toMatch(/^ {2}push:\s*\n {4}branches:\s*\[main, "exp\/\*\*"\]/m);
     expect(text).toMatch(/^ {2}pull_request:\s*$/m);
-    expect(text).toMatch(/^ {2}schedule:\s*\n {4}- cron: "[^"]+"/m);
+    expect(text).not.toMatch(/^ {2}schedule:/m);
     expect(text).toMatch(/^ {2}workflow_dispatch:\s*$/m);
   });
 
   it("grants nothing at the top and only `contents: read` to each job (10.9)", () => {
     const text = ciText();
     expect(text).toMatch(/^permissions: \{\}\s*$/m);
-    for (const job of ["verify", "verify-node27"]) {
-      expect(jobBlock(text, job), `${job} needs its own permissions`).toMatch(
-        /^ {4}permissions:\s*\n {6}contents: read\s*$/m,
-      );
-    }
+    expect(jobBlock(text, "verify"), "verify needs its own permissions").toMatch(
+      /^ {4}permissions:\s*\n {6}contents: read\s*$/m,
+    );
   });
 
   it("runs verify and security in the required verify job (10.1)", () => {
     const steps = runSteps(jobBlock(ciText(), "verify"));
     expect(steps).toContain("mise run verify");
     expect(steps).toContain("mise run security");
-  });
-
-  it("runs verify, and not security, in the Node 27 job (10.3)", () => {
-    const steps = runSteps(jobBlock(ciText(), "verify-node27"));
-    expect(steps).toContain("mise run verify");
-    expect(steps).not.toContain("mise run security");
   });
 
   // Spec 003, 8.5 (ADR 1-8): the E2E specs without `@smoke` run in the required verify job, once,
@@ -614,33 +606,24 @@ describe("CI workflow", { timeout: 120_000 }, () => {
     expect(build, "build comes before the git status check").toBeLessThan(status);
   });
 
-  it("does not run e2e:all in the Node 27 job, which keeps running verify only (8.5, ADR-8)", () => {
-    const steps = runSteps(jobBlock(ciText(), "verify-node27"));
-    expect(steps).toContain("mise run verify");
-    expect(steps).not.toContain("mise run e2e:all");
-  });
-
-  it("lets only the Node 27 job fail without failing the workflow (10.4)", () => {
+  it("has no Node 27 lane and no job that may fail the workflow (the lane lives in next-agentic-stack)", () => {
     const text = ciText();
-    expect(jobBlock(text, "verify-node27")).toMatch(/^ {4}continue-on-error: true\s*$/m);
-    expect(jobBlock(text, "verify")).not.toContain("continue-on-error");
+    expect(text).not.toContain("verify-node27");
+    expect(text).not.toContain("MISE_ENV");
+    expect(text).not.toContain("continue-on-error");
   });
 
   it("checks out the full history in the verify job, for the history scan (10.6)", () => {
     expect(jobBlock(ciText(), "verify")).toMatch(/^ {10}fetch-depth: 0\s*$/m);
   });
 
-  it("installs only from the lockfile, in every job (10.7)", () => {
+  it("installs only from the lockfile, in the CI job (10.7)", () => {
     const text = ciText();
     const installs = [...text.matchAll(/pnpm install\b.*$/gm)].map((match) => match[0]);
-    expect(installs.length, "both jobs install dependencies").toBeGreaterThanOrEqual(2);
+    expect(installs.length, "the verify job installs dependencies").toBeGreaterThanOrEqual(1);
     for (const install of installs) {
       expect(install).toContain("--frozen-lockfile");
     }
-  });
-
-  it("keeps the verify job off the weekly schedule, which is for Node 27 only", () => {
-    expect(jobBlock(ciText(), "verify")).toMatch(/^ {4}if: github\.event_name != 'schedule'\s*$/m);
   });
 
   it("does not let verify change tracked files", () => {

@@ -11,11 +11,12 @@ keys or network access.
 
 Stage 1 (development environment
 and gates) is complete. Its PR (#2) was merged into `main` on 2026-11-25, and the required
-CI check `verify` is enforced by the `protect-main` ruleset. The Node 27 lane
-(`verify-node27`) is informational: its E2E step fails on Node 27 alpha, and that failure is
-recorded in [docs/node27/2026-11-23-initial-lane.md](docs/node27/2026-11-23-initial-lane.md).
+CI check `verify` is enforced by the `protect-main` ruleset. Verification of newer
+runtimes (Node 27 alpha and similar) is not done here: it lives in
+[next-agentic-stack](https://github.com/Fukuchan77/next-agentic-stack), the verification repo
+(`docs/beta-lane/` there). This repo stays on exact stable pins so the learning path is one clear line.
 Stage 1 brings the foundation: the toolchain and dependency pins (`mise.toml`,
-`mise.node27.toml`, `package.json`, `pnpm-lock.yaml`), the git hooks (`lefthook.yml`), the
+`package.json`, `pnpm-lock.yaml`), the git hooks (`lefthook.yml`), the
 CI workflows, a placeholder home page (stage 3 replaced it with the chat screen), the model ID
 allowlist, the gate scripts in `scripts/`, and tests that check the gates themselves.
 
@@ -188,7 +189,6 @@ mise-managed tools from `PATH`, so mise must be active in the shell.
 | Score the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) on the committed eval set and print one line per case, the pass rate, and usage; the exit code is 0 whenever the run reaches the last case, whatever the pass rate; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run eval` |
 | Let the model chosen by `AI_PROVIDER` / `AI_MODEL` (Ollama by default) work on an in-memory task list, asking y/n before each write in a terminal, and denying every write without asking when standard input is not a terminal; reads `.env.local` if present (the default needs Ollama, a cloud provider needs its API key; not part of `verify`) | `mise run agent` |
 | Start the development server at http://127.0.0.1:3000, bound to the loopback address only (the chat route calls the model chosen by `AI_PROVIDER` / `AI_MODEL`, Ollama by default; the server ends at start when the settings are invalid; not part of `verify`) | `mise run dev` |
-| Node 27 alpha lane | `MISE_ENV=node27 mise install`, then `MISE_ENV=node27 mise run verify` |
 
 `mise run verify` runs its steps one after another and stops at the first failure:
 `check` → `typecheck` → `check:model-ids` → `check:secrets` → `test` → `e2e`. It must
@@ -225,8 +225,6 @@ fails instead of passing.
 
 - `ci.yml`, job `verify` (required): `mise run runtime`, `mise run verify`,
   `mise run security`, `mise run e2e:all`, `mise run build`, then fails if tracked files changed.
-- `ci.yml`, job `verify-node27` (informational, `continue-on-error`, also weekly):
-  `mise run verify` with `MISE_ENV=node27`.
 - `security-daily.yml`: `mise run security` every day.
 
 CI runs the same mise tasks as the hooks, so a hook skip never removes a check. Skip a
@@ -313,8 +311,8 @@ and never cite requirement numbers, task numbers, or working-file paths. Stages 
 before the rule existed; their working files are in the history at `6b42a2c`.
 
 Stages 001–008 are implemented in order. Unplanned work uses 009 and later. One stage
-is one PR; a large stage can have a spec PR and an implementation PR. Node 27
-verification notes go to `docs/node27/YYYY-MM-DD-<topic>.md`.
+is one PR; a large stage can have a spec PR and an implementation PR. Verification
+notes for Node 27 and other prerelease runtimes go to next-agentic-stack (`docs/beta-lane/`), not here.
 
 ## Code rules that tests and gates enforce
 

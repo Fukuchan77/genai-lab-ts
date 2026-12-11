@@ -42,8 +42,8 @@ describe("sandbox helpers", { timeout: 120_000 }, () => {
     vi.stubEnv("GIT_INDEX_FILE", "/nonexistent-index");
     vi.stubEnv("GITLEAKS_CONFIG", "/nonexistent-gitleaks.toml");
     vi.stubEnv("LEFTHOOK", "0");
-    vi.stubEnv("MISE_ENV", "node27");
-    // process.execPath, not resolveTool("node"): with MISE_ENV=node27 stubbed, `mise which` would
+    vi.stubEnv("MISE_ENV", "experiment");
+    // process.execPath, not resolveTool("node"): with MISE_ENV stubbed, `mise which` would
     // resolve a different node.
     const result = runCommand([
       process.execPath,

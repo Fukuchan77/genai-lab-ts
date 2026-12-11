@@ -4,7 +4,7 @@
 MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitution.md)。ここでは
 その原則を「どう書くか」の形で示す。
 
-> 状態（2026-12-06 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、`mise.node27.toml`、
+> 状態（2026-12-06 確認）: 段 1（spec 001）で足場を取り込み済み（`mise.toml`、
 > `package.json`、`lefthook.yml`、CI、`src/` / `tests/` の基盤）。段 2（spec 002）は PR #10 でマージ済みで、
 > AI SDK（`ai`）、Ollama 用の `@ai-sdk/openai-compatible`、`server-only`、`zod`（`ai` の peer）を導入した。
 > 段 3（spec 003）は PR #11 でマージ済み（2026-11-29）。`@ai-sdk/react`（`useChat`）と
@@ -35,7 +35,7 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
 
 | Layer | Choice | Notes |
 |-------|--------|-------|
-| Runtime | Node.js 26 LTS（既定）/ Node 27 alpha（検証レーン） | `mise.toml` / `mise.node27.toml`（`MISE_ENV=node27`） |
+| Runtime | Node.js 26 LTS | `mise.toml`（先行版の検証は next-agentic-stack） |
 | Package manager | pnpm 12.22 以上 | `mise.toml` と `package.json#packageManager` を一致させる |
 | Language | TypeScript 7.1 beta（Go ネイティブ） | `strict`。stable / RC が出たら切り替える |
 | Framework | Next.js 16.5 canary（App Router / Turbopack）+ React 19.3 | RSC 既定 |
@@ -59,9 +59,8 @@ MUST / MUST NOT の正本は [.sdd/memory/constitution.md](../memory/constitutio
   `check:model-ids` で直書きを検出する。`model.ts` も `ollama.ts` も ID を書かず、allowlist の値を引いて使う。
   `check:model-ids` は `src/`・`scripts/`・`tests/`・`docs/`・`.github/`、`README.md`、`.env.example`、ルートの設定ファイルを読み、
   `.sdd/`（steering）と `AGENTS.md` は読まない。読まれない文書にも ID を書かず、`grep -F` で allowlist のどの値も無いことを確かめる。
-- **Node 27 は分離検証** — main は Node 26 LTS が必須 CI。Node 27 alpha は `mise.node27.toml`
-  （`MISE_ENV=node27`）と CI の `verify-node27`（`continue-on-error`）で分離検証する。`exp/node27` は
-  Node 27 でだけ必要な修正が生じた時点で作る（憲章 Additional Constraints）。
+- **先行版の検証はここでしない** — main は Node 26 LTS が必須 CI。Node 27 alpha などは検証用リポジトリ
+  next-agentic-stack の beta レーンで検証する（憲章 Additional Constraints）。
 
 ## Conventions
 
