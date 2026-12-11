@@ -152,7 +152,11 @@ describe("the eval task and scripts/eval.ts, read as text (4.1, 4.7)", { timeout
   it.each(AUTOMATION_FILES)("is not started by %s (4.7)", (path) => {
     const text = readText(path);
 
-    expect(text, `${path} starts mise tasks`).toMatch(/\bmise run \S+/);
+    // The mise-run match is the control that the scan reads real automation. codeql.yml is the exception:
+    // CodeQL analyzes the source itself and runs no project task, so it is checked for the eval start only.
+    if (path !== `${WORKFLOW_DIR}/codeql.yml`) {
+      expect(text, `${path} starts mise tasks`).toMatch(/\bmise run \S+/);
+    }
     expect(text).not.toMatch(STARTS_EVAL);
   });
 
