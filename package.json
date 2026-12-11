@@ -2,7 +2,7 @@
   "name": "genai-lab-ts",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=26.13.1 || >=27.0.0-alpha"
   },
@@ -16,8 +16,8 @@
     "@ai-sdk/google": "4.0.134",
     "@ai-sdk/openai": "4.0.131",
     "@ai-sdk/openai-compatible": "3.0.101",
-    "@ai-sdk/react": "4.0.197",
-    "ai": "7.1.2",
+    "@ai-sdk/react": "4.0.199",
+    "ai": "7.1.4",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
