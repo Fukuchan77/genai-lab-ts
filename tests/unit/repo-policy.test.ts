@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import playwrightConfig from "../../playwright.config";
@@ -62,12 +62,10 @@ interface MiseTool {
 
 /**
  * Tools from `mise ls --current --json`, limited to those declared in this repository's own mise files.
- * `lane` selects the environment: the default lane runs without MISE_ENV (isolatedEnv drops it), and the
- * node27 lane sets MISE_ENV=node27 explicitly, the way the CI verify-node27 job does.
+ * It runs without MISE_ENV (isolatedEnv drops it), so only the default lane is read.
  */
-function repoMiseTools(lane: "default" | "node27" = "default"): Map<string, MiseTool[]> {
+function repoMiseTools(): Map<string, MiseTool[]> {
   const env = isolatedEnv();
-  if (lane === "node27") env.MISE_ENV = "node27";
   const result = runCommand([resolveTool("mise"), "ls", "--current", "--json"], {
     cwd: REPO_ROOT,
     env,
@@ -188,40 +186,12 @@ describe("repo policy", { timeout: 120_000 }, () => {
       }
     });
 
-    it("pins node to an exact Node 27 version in the node27 lane, from mise.node27.toml (1.1, 11.1)", () => {
-      const node = repoMiseTools("node27").get("node") ?? [];
+    it("pins node to the Node 26 LTS line and ships no Node 27 lane file (1.1; the lane lives in next-agentic-stack)", () => {
+      const node = repoMiseTools().get("node") ?? [];
       expect(node, "node must come from this repository's mise config").toHaveLength(1);
-      expect(node[0]?.sourcePath).toBe(join(REPO_ROOT, "mise.node27.toml"));
-      expect(node[0]?.requestedVersion).toMatch(EXACT_VERSION);
-      expect(node[0]?.requestedVersion).toMatch(/^27\./);
-    });
-
-    it("changes only node between the two lanes; every other tool keeps its mise.toml version (11.1)", () => {
-      const lanes = { default: repoMiseTools("default"), node27: repoMiseTools("node27") };
-      for (const name of ["pnpm", "lefthook", "gitleaks", "osv-scanner"]) {
-        const inDefault = lanes.default.get(name)?.[0];
-        const inNode27 = lanes.node27.get(name)?.[0];
-        expect(inNode27?.requestedVersion, `${name} in the node27 lane`).toBe(
-          inDefault?.requestedVersion,
-        );
-        expect(inNode27?.sourcePath, `${name} in the node27 lane`).toBe(
-          join(REPO_ROOT, "mise.toml"),
-        );
-      }
-      expect(lanes.node27.get("node")?.[0]?.requestedVersion).not.toBe(
-        lanes.default.get("node")?.[0]?.requestedVersion,
-      );
-    });
-
-    it("declares nothing but node in mise.node27.toml (11.1)", () => {
-      const lines = readText("mise.node27.toml")
-        .split("\n")
-        .map((line) => line.trim())
-        .filter((line) => line !== "" && !line.startsWith("#"));
-      expect(lines[0]).toBe("[tools]");
-      expect(
-        lines.filter((line) => !line.startsWith("[")).map((line) => line.split("=")[0]?.trim()),
-      ).toEqual(["node"]);
+      expect(node[0]?.sourcePath).toBe(join(REPO_ROOT, "mise.toml"));
+      expect(node[0]?.requestedVersion).toMatch(/^26\./);
+      expect(existsSync(join(REPO_ROOT, "mise.node27.toml"))).toBe(false);
     });
 
     it("keeps the 24h release-age gate and the install-script gates explicit (1.4, 1.5)", () => {
@@ -313,7 +283,7 @@ describe("repo policy", { timeout: 120_000 }, () => {
         .filter((name) => /\.ya?ml$/.test(name))
         .map((name) => `.github/workflows/${name}`);
       expect(workflows.length, "no workflow to check").toBeGreaterThan(0);
-      const files = ["mise.toml", "mise.node27.toml", "package.json", "lefthook.yml", ...workflows];
+      const files = ["mise.toml", "package.json", "lefthook.yml", ...workflows];
       // Both spellings of each flag: --passWithNoTests and --pass-with-no-tests, --allowOnly and --allow-only.
       const flag = /pass-?with-?no-?tests|allow-?only/i;
       const found = files.flatMap((path) =>
@@ -574,7 +544,6 @@ describe("repo policy", { timeout: 120_000 }, () => {
       ".lefthook-local.yml",
       "next-env.d.ts",
       "mise.local.toml",
-      "mise.node27.local.toml",
       ".vitest/",
       ".build/",
     ])("git ignores %s (13.6)", (path) => {

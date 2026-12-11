@@ -1,6 +1,6 @@
 # mise.toml — 既定レーン（Node 26 LTS）。検査の定義はこのファイルの [tasks] に 1 か所だけ置く。
 # 版は exact pin。採用時点（公開から 24 時間以上）の方針は docs/design/dependency-policy.md。
-# Node 27 alpha の検証レーンは mise.node27.toml（MISE_ENV=node27）で node だけを上書きする。
+# Node 27 などの先行版の検証は next-agentic-stack が担う（このリポジトリは stable 固定の学習用）。
 
 [tools]
 node = "26.15.0"

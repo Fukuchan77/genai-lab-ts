@@ -1,8 +1,8 @@
 <!--
 SYNC IMPACT REPORT
-Version Change: 1.2.0 → 2.0.0（MAJOR。原則 2 の「段を完成させる 4 点」を再定義するため）
+Version Change: 2.0.0 → 2.1.0（MINOR。Node のレーンの置き場を next-agentic-stack に移すため）
   経緯: 1.0.0（2026-11-22、初版制定）→ 1.1.0（2026-11-25、MINOR）→ 1.1.1（2026-11-28、PATCH）→ 1.2.0（2026-12-06、MINOR）
-        → 2.0.0（2026-12-06、MAJOR）
+        → 2.0.0（2026-12-06、MAJOR）→ 2.1.0（2026-12-11、MINOR）
 Modified Principles:
   - 原則 2: 段の 4 点のうち「spec」を「設計判断の記録（docs/design/）」に替える。spec・plan・tasks などの作業ファイルと
     レビューの記録は段のブランチにだけ置き、マージ前に docs/design/ へ要点を移して消す（学習者を迷わせないため）
@@ -230,11 +230,10 @@ CI ジョブ、外部サービス、インフラの追加も同じ規律に従�
 固定する。コマンドは `mise run <task>` → `pnpm exec <cmd>` の順で実行し、素のツールを直接実行しない。
 フックは mise 管理のツールを PATH から呼ぶため、mise を有効にした環境を前提とする（README に明記）。
 
-**Node のレーン**: 既定は Node 26 LTS（`mise.toml`）で、必須 CI とする。Node 27 alpha は
-`mise.node27.toml`（`MISE_ENV=node27`）と CI の `verify-node27` で分離検証し、CI では `continue-on-error`
-とする。`exp/node27` は Node 27 でだけ必要な修正が生じた時点で作る。
-Node 27 でだけ必要な修正は Node 26 で壊れないことを確認してから main に入れる。検証結果は失敗を含めて
-`docs/node27/YYYY-MM-DD-<topic>.md` に 1 検証 1 ファイルで残す。
+**Node のレーン**: Node は 26 LTS（`mise.toml`）の 1 本で、必須 CI とする。Node 27 alpha などの先行版の
+検証は、検証用リポジトリ next-agentic-stack の beta レーン（`docs/beta-lane/`）が担い、このリポジトリには
+先行版のレーン（`mise.<name>.toml`、`continue-on-error` のジョブ、検証記録）を置かない。先行版でだけ
+必要な修正が分かった場合も、stable で壊れないことを確認してから main に入れる。
 
 **フックの回避**: フックが環境要因で失敗した場合は、ベースブランチで同じ失敗が再現するなど環境要因で
 あることを先に示す。そのうえで回避（`--no-verify` 等）を 1 回だけ提案し、CI が担う検査と回避の事実を
@@ -298,3 +297,4 @@ PR 本文に記録する。
 **Version**: 2.0.0 |
 **Ratified**: 2026-11-22 |
 **Last amended**: 2026-12-06
+| 2.1.0 | 2026-12-11 | MINOR | Additional Constraints の Node のレーンを改訂: 先行版（Node 27 alpha など）の検証用レーン（`mise.node27.toml`、`verify-node27`、`docs/node27/`、`exp/node27`）をこのリポジトリから外し、検証用リポジトリ next-agentic-stack の beta レーンへ移す。このリポジトリは stable 固定の学習用で、学習の道筋を 1 本に保つ（Kaz の判断 2026-12-11、hub `docs/dependency-policy.md` §9.7） |

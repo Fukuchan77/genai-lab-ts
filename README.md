@@ -121,33 +121,12 @@ mise を読み込まない GUI の Git クライアントから commit・push �
 | commit-msg | Conventional Commits の形式の検査 |
 | pre-push（順に。最初の失敗で止まる） | osv-scanner、`pnpm audit`、単体テスト、E2E smoke |
 
-## Node 27 レーンの検証(任意。学習には不要)
+## 先行機能（Node 27 など）を試すには
 
-既定レーンを壊さずに Node 27 alpha で同じ検査を実行するには、別の git worktree を作る。`node_modules` は
-既定レーンと**共有しない**（worktree ごとに install する）。worktree は commit から作るので、先に作業ツリーの
-変更を commit しておく。
-
-```bash
-git worktree add --detach ../genai-lab-ts-node27 HEAD
-cd ../genai-lab-ts-node27
-
-export MISE_ENV=node27                 # mise.node27.toml で node だけを上書きする（このシェルの中だけ）
-mise trust
-mise install
-pnpm install --frozen-lockfile        # この worktree 専用の node_modules
-pnpm exec playwright install chromium webkit
-
-mise run runtime
-mise run verify
-
-cd - && git worktree remove ../genai-lab-ts-node27
-unset MISE_ENV                         # 既定レーン（Node 26）に戻す
-```
-
-`MISE_ENV` を残したままだと、元の作業ツリーでも Node 27 で動き続ける。
-
-Git フックは worktree 間で共有されるので、worktree で `lefthook install` はしない。結果は
-`docs/node27/YYYY-MM-DD-<topic>.md` に記録する（例: [docs/node27/](docs/node27/)）。
+このリポジトリは stable の版に固定した学習用で、学習の道筋は [docs/stages/](docs/stages/) の 1 本だけである。
+Node 27 alpha や TypeScript の先行版のような「まだ stable でないもの」の検証は、検証用リポジトリの
+[next-agentic-stack](https://github.com/Fukuchan77/next-agentic-stack) が担う。結果は同リポジトリの `docs/beta-lane/` に日付ごとに記録される。
+stable になったものは、このリポジトリの版の更新（下の「依存の更新」）で取り込み、段の解説に反映する。
 
 ## 依存の更新
 

@@ -47,10 +47,9 @@ tests/unit/agent-approval.test.ts      # 合格判定テスト（解説から参
 | `tests/fixtures/` | テストが入力として使うファイル。`gate/` はゲートの自己検査（`gate-self-check.test.ts`、`network-guard.test.ts`）が入れ子の Vitest / Playwright で実行する fixture と専用設定で、通常の `mise run test` / `mise run e2e` の対象には含めない。`forbidden-apis/` は禁止 API の走査（`forbidden-apis.test.ts`）が検出を確かめる入力（`uses-forbidden-api.txt`。`.txt` なので Biome と `tsc` の対象外。走査テスト自身と並んで、禁止 API の名前を書いてよい置き場）。`agent-scans/` はエージェントの走査（`agent-scans.test.ts`）が検出を確かめる入力（`uses-forbidden-agent-code.txt`。同じく `.txt` で、エージェントの生成と文字列のコード評価のパターンを書いてよい置き場）。`model-scans/` は環境変数・プロバイダの生成・`createOllamaModel` の走査（`model-contract.test.ts`）が検出を確かめる入力（`uses-provider-and-env.txt`。同じく `.txt` で、これらの書き方を書いてよい置き場。テストは検出を行番号で固定するので、行を変えるときはテストの一覧と一緒に変える） |
 | `scripts/` | 実行用の小さなスクリプトとリポジトリ検査（例: `check-model-ids.mjs`）。段 7 の `eval.ts` は `mise run eval` で評価を動かし、表示と終了コードは `eval-session.ts` が決める（モデルも環境変数も持たず、依存を引数で受け取る）。`hello.ts`・`extract-task.ts`・`task-agent.ts` は `AI_PROVIDER` / `AI_MODEL` が選ぶ実モデル（既定は Ollama）を呼ぶ手動の実行例で、それぞれ `mise run hello`・`mise run extract`・`mise run agent` からだけ動かし、`verify`・フック・CI は実行しない。`agent-session.ts` は `task-agent.ts` の承認の往復で、モデルも端末も持たずに依存を引数で受け取る（単体テストが偽の依存で動かす）。`model-choice.ts`（段 6）は 4 本のスクリプト（段 7 の `eval.ts` を含む）の共通部分で、`chooseModel`（`selectModelFromEnv` を引数で受け取り、モデルを呼ぶ前にプロバイダとモデル ID を表示する。不正な設定は固定の文を出して `null` を返す）と `connectionHelp`（失敗の後の案内をプロバイダごとに選ぶ）を持つ。環境変数は読まない。4 本の mise タスクは `.env.local` を `--env-file-if-exists` で読む |
 | `docs/stages/` | 段ごとの解説（`1-dev-environment-and-gates.md`〜`8-safety-and-next-steps.md`） |
-| `docs/node27/` | Node 27 alpha の検証記録（1 検証 1 ファイル） |
 | `docs/design/` | 設計の背景: 設計判断（`decisions.md`）、依存の方針（`dependency-policy.md`）、教訓（`lessons.md`）。学習者は読まなくてよい |
 | `specs/`（段のブランチだけ） | 作業中の段の spec・plan・tasks など。マージ前に要点を `docs/design/` へ移して消す（憲章 原則 2） |
-| `.github/workflows/` | `ci.yml`（verify / verify-node27）、`security-daily.yml` |
+| `.github/workflows/` | `ci.yml`（verify）、`security-daily.yml` |
 
 ルート直下の設定ファイル（`mise.toml`、`package.json`、`pnpm-workspace.yaml`、`lefthook.yml`、
 `biome.json`、`tsconfig.json`、各テストランナー設定）は版とゲートの正本。`.env.example` はモデルの設定の 5 つの変数名だけを持つ（値を書かない）。`playwright.config.ts` の `webServer.env` はその 5 つを空の文字列にして、学習者の環境が E2E の Web サーバーに届かないようにする。
@@ -72,8 +71,6 @@ tests/unit/agent-approval.test.ts      # 合格判定テスト（解説から参
 
 - **spec**: `specs/<NNN>-<slug>/`（段のブランチだけに置く作業ファイル）。NNN は段番号（001〜008）、計画外の作業は 009 以降を順に使う。
 - **解説**: `docs/stages/<n>-<slug>.md`。`n` は先頭ゼロなしの段番号、`slug` は spec と揃える。
-- **Node 27 記録**: `docs/node27/YYYY-MM-DD-<topic>.md`。見出しは「結論 / 検証した版 / 通したゲート /
-  未解決事項 / 再現手順」。
 - **ソース・テスト**: kebab-case のファイル名（`extract-task.ts`、`agent-approval.test.ts`）。
   テストは `<subject>.test.ts`。
 - **シンボル**: 関数・変数は camelCase（`createGuardedAgent`）、型は PascalCase。

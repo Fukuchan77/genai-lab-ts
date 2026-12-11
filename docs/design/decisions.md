@@ -26,8 +26,9 @@
   E2E は fixture がテスト対象以外のオリジンへの要求を止めて記録する。MSW は依存が増え、`net` を直接使う経路を捕まえない。
 - **ADR-6 `check:model-ids` は git が扱うファイルだけを走査する。** gitignore 済みの `.env.local` を読まないため。検出は
   「allowlist の全 ID」と「プロバイダの命名形式の正規表現」の 2 通り。
-- **ADR-7 CI は `verify` と `verify-node27` を別のジョブにする。** matrix だと必須チェックの名前が不安定になる。Node 27 の
-  ジョブは `continue-on-error` で、合否を決めない。
+- **ADR-7 CI の必須ジョブは `verify` 1 本にする。** matrix だと必須チェックの名前が不安定になる。当初あった Node 27 alpha の
+  情報用ジョブ（`verify-node27`）は 2026-12-11 に next-agentic-stack の beta レーンへ移した。学習用の本リポジトリは stable 固定の
+  1 本道に保つため。
 - **ADR-8 commit-msg はリポジトリ内のスクリプトで検査する。** commitlint は依存が多い。見るのは 1 行目の形式だけ。
 - **ADR-9 元の足場（ZIP）のアプリコードは、使い捨ての環境で検証した。** リポジトリに入れると履歴に残るため。
 

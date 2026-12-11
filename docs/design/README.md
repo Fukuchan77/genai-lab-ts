@@ -6,7 +6,7 @@
 | ファイル | 中身 |
 | --- | --- |
 | [decisions.md](decisions.md) | 全体の方針と、段ごとの設計判断（何を選び、何を選ばなかったか） |
-| [dependency-policy.md](dependency-policy.md) | 版の固定、供給網の防御、TypeScript と Node 27 の扱い、モデル ID の確認記録 |
+| [dependency-policy.md](dependency-policy.md) | 版の固定、供給網の防御、TypeScript の扱い、先行版の検証の置き場、モデル ID の確認記録 |
 | [lessons.md](lessons.md) | 作る途中で分かった、テストとゲートの書き方の教訓 |
 
 コードのコメントにある `ADR 6-7` のような印は、[decisions.md](decisions.md) の「段 6」の「ADR-7」を指す。

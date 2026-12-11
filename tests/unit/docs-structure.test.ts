@@ -10,9 +10,6 @@ import { TASK_PRIORITIES } from "@/lib/ai/extract-task";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 
-/** The five headings every Node 27 verification record carries, in this order. */
-const NODE27_HEADINGS = ["結論", "検証した版", "通したゲート", "未解決事項", "再現手順"] as const;
-
 /** The four sections every stage guide carries, in this order: read, run, modify, pass the tests. */
 const STAGE_HEADINGS = ["読む", "動かす", "改造する", "テストで合格を確かめる"] as const;
 
@@ -25,11 +22,8 @@ const STAGE_FILE_NAME = /^\d+-[a-z0-9][a-z0-9-]*\.md$/;
  */
 const TEST_PATH = /\btests\/[\w./-]*\w/g;
 
-/** Commands the README must show: mise activation, one-step setup, and the Node 27 worktree. */
-const README_COMMANDS = ["mise activate", "mise run setup", "git worktree add"] as const;
-
-/** `YYYY-MM-DD-<topic>.md` */
-const NODE27_FILE_NAME = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*\.md$/;
+/** Commands the README must show: mise activation and one-step setup. */
+const README_COMMANDS = ["mise activate", "mise run setup"] as const;
 
 function listMarkdown(dir: string): string[] {
   try {
@@ -62,26 +56,9 @@ function headingIndices(headings: string[], expected: readonly string[]): number
   return expected.map((heading) => headings.indexOf(heading));
 }
 
-describe("docs/node27 verification records (11.5)", () => {
-  const files = listMarkdown("docs/node27");
-
-  it("holds at least one record", () => {
-    expect(files.length, "docs/node27/ has no .md record").toBeGreaterThanOrEqual(1);
-  });
-
-  it("names every record YYYY-MM-DD-<topic>.md", () => {
-    for (const name of files) {
-      expect(name, `${name} does not match YYYY-MM-DD-<topic>.md`).toMatch(NODE27_FILE_NAME);
-    }
-  });
-
-  it.each(files)("%s has the five headings in order", (name) => {
-    const headings = level2Headings(readFileSync(join(REPO_ROOT, "docs/node27", name), "utf8"));
-    const found = headingIndices(headings, NODE27_HEADINGS);
-    expect(found, `${name}: missing heading among ${NODE27_HEADINGS.join(" / ")}`).not.toContain(
-      -1,
-    );
-    expect(found, `${name}: headings are out of order`).toEqual([...found].sort((a, b) => a - b));
+describe("docs/node27 is gone (verification records live in next-agentic-stack)", () => {
+  it("has no docs/node27 directory", () => {
+    expect(existsSync(join(REPO_ROOT, "docs", "node27"))).toBe(false);
   });
 });
 
