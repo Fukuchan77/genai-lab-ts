@@ -38,6 +38,8 @@
 - `mise run security` は osv-scanner と `pnpm audit --audit-level=high` を順に走らせる。どちらもネットワークが要るので、
   オフラインの `verify` には入れない。pre-push、CI の必須ジョブ、毎日の `security-daily.yml` が走らせる。
 - `pnpm audit` に `--ignore-registry-errors` は付けない。registry に届かないことを「問題なし」と扱わないため。
+- `codeql.yml` が CodeQL で TypeScript のコードとワークフローを解析する（push、PR、毎週）。必須チェックではなく、結果は
+  code scanning で見る。理由は [decisions.md](decisions.md) の ADR-13。
 - `pnpm outdated` は更新の候補があると終了コード 1 になる。これは故障ではなく「候補がある」という答えである。
 
 ## TypeScript
