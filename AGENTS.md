@@ -226,6 +226,7 @@ fails instead of passing.
 - `ci.yml`, job `verify` (required): `mise run runtime`, `mise run verify`,
   `mise run security`, `mise run e2e:all`, `mise run build`, then fails if tracked files changed.
 - `security-daily.yml`: `mise run security` every day.
+- `codeql.yml`: CodeQL for `javascript-typescript` and `actions` (not a required check; ADR 8-13).
 
 CI runs the same mise tasks as the hooks, so a hook skip never removes a check. Skip a
 hook only after showing the failure is environmental (it reproduces on the base branch),
